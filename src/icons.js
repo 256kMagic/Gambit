@@ -1,4 +1,5 @@
 'use strict';
+const { icon, logo } = (() => {
 const paths = {
  left:'m15 6-6 6 6 6',
  home:'M3 10l9-7 9 7v10h-6v-7H9v7H3Z',
@@ -63,3 +64,5 @@ function logo(id,size=27) {
   else return icon(id==='local'?'terminal':'import',size);
   return '<svg class="logo '+id+'" aria-hidden="true" viewBox="0 0 32 32" width="'+size+'" height="'+size+'">'+body+'</svg>';
 }
+return { icon, logo };
+})();

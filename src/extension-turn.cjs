@@ -2,6 +2,45 @@
 
 const {randomUUID}=require('node:crypto');
 
+// Parse either raw JSON or a single fenced JSON block containing the tool tag.
+// Never extract a tool call embedded inside prose.
+function parseToolRequest(text) {
+  const trimmed = typeof text === 'string' ? text.trim() : '';
+  if (!trimmed) return null;
+  let candidate = trimmed;
+  const fenced = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(trimmed);
+  if (fenced) candidate = fenced[1].trim();
+  try { return JSON.parse(candidate); } catch { return null; }
+}
+
+// Buffer only while output could still be a JSON (or fenced JSON) tool request.
+// Once normal prose begins, stream live deltas so users do not stare at a blank turn.
+function makeSafeDelta(onDelta, allowDirect) {
+  if (typeof onDelta !== 'function') return undefined;
+  if (allowDirect) return onDelta;
+  let decided = false, streaming = false, buffer = '';
+  return chunk => {
+    if (typeof chunk !== 'string' || !chunk) return;
+    if (decided) {
+      if (streaming) onDelta(chunk);
+      return;
+    }
+    buffer += chunk;
+    const first = buffer.trimStart()[0];
+    if (!first) return;
+    decided = true;
+    if (first === '{' || first === '`') {
+      streaming = false;
+      buffer = '';
+      return;
+    }
+    streaming = true;
+    const flush = buffer;
+    buffer = '';
+    onDelta(flush);
+  };
+}
+
 // The three print CLIs and text-only loopback servers have different MCP settings.
 // Offer only opted-in Gambit tools via a bounded text protocol on stdin. Native
 // plugins and provider-managed approvals remain in their interactive terminal.
@@ -22,14 +61,15 @@ async function assistedCli(send, options, toolbox) {
     for(let round=0;round<=4;round++){
       options.signal.throwIfAborted();
       options.onStatus?.(round?'Reviewing tool result…':'Working with selected tools…');
-      const reply=await send({...options,prompt,onDelta:undefined,
+      const spentSingleUse=toolbox.singleUse&&round>0;
+      const onDelta=makeSafeDelta(options.onDelta,spentSingleUse);
+      const reply=await send({...options,prompt,onDelta,
         ...(options.textMcp&&!toolbox.singleUse&&{reviewedMessages:messages.slice()})});
       options.signal.throwIfAborted();
       quota=reply.quota||quota;
       if(reply.usage){metered=true;usage.input+=reply.usage.input;usage.output+=reply.usage.output;}
-      if(!reply.text?.includes(tag))return {...reply,quota,...(metered&&{usage})};
-      let doc;
-      try{doc=JSON.parse(reply.text);}catch{}
+      if(spentSingleUse||!reply.text?.includes(tag))return {...reply,quota,...(metered&&{usage})};
+      const doc=parseToolRequest(reply.text);
       const call=doc?.[tag];
       if(!call || Object.keys(doc).length!==1 || typeof call.name!=='string' ||
         !toolbox.tools.some(t=>t.name===call.name) || !call.arguments || typeof call.arguments!=='object' || Array.isArray(call.arguments))
@@ -57,4 +97,4 @@ async function assistedCli(send, options, toolbox) {
     throw e;
   }
 }
-module.exports={assistedCli};
+module.exports={assistedCli,parseToolRequest};

@@ -1,6 +1,6 @@
 {
   "name": "gambit-workspace",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "productName": "Gambit",
   "description": "One local conversation across coding assistants and chat services",
   "private": true,
@@ -8,6 +8,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test --test-concurrency=1 test/*.test.cjs",
+    "check": "node tools/check.cjs",
     "build": "node build.cjs",
     "smoke": "electron test/smoke.cjs"
   },

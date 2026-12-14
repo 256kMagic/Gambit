@@ -107,7 +107,7 @@ function attachFiles(win,host){
   });
   let choosing=false;
   async function choose(paths){
-    if(choosing||host.active||host.lock)throw Error('Please finish the current operation.');
+    if(choosing||host.exclusive||host.lock)throw Error('Please finish the current operation.');
     choosing=true;
     try{return await files.open(paths||await host.dialog.files());}
     finally{choosing=false;}

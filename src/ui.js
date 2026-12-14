@@ -10,7 +10,7 @@ const all = [...agents,'nyquest','openai','anthropic','local'];
 const shortTime = t => new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const stamp = t => new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const leaf = p => p.split(/[\\/]/).filter(Boolean).at(-1);
-let state, timer, toastTimer, pendingPreview, browseId, query='', sending=false, importList=[], writing=Promise.resolve();
+let state, timer, toastTimer, streamRenderTimer, pendingPreview, browseId, query='', sending=false, importList=[], writing=Promise.resolve();
 let dispatching, navigating=false, preparing=false;
 const say = message => {
   const target = dlg.open ? $('#error') : $('#toast');
@@ -283,9 +283,10 @@ function accessDialog(c){
     <div role="radiogroup" aria-label="Access for this chat">
     ${choice('read','Inspect files and suggest changes.')}
     ${choice('edit','Let the agent change project files and run permitted checks.')}
-    ${choice('full','Allow project edits, commands and online work. Include HTTPS links in your Antigravity request.')}
+    ${choice('full','Allow project edits, commands and online work. Antigravity can run commands without asking, even outside the sandbox, with your Windows account’s access. Use only for trusted projects.')}
     </div>
     <p>Saved for this chat and folder across restarts and assistant switches. Provider limits apply. Review shared tool calls in chat.</p>
+    ${c.id==='antigravity'?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Ask in chat before running Antigravity commands (Project edits mode)</label>`:''}
     ${count>1?`<label class="toggle"><input type="checkbox" id="accessProject">Apply to all ${count} chats in this folder</label>`:''}
     <label>New chats in this folder<select id="accessDefault">
     <option value="keep">Keep current default · ${accessLabel[state.projectAccessDefault]||'Read only'}</option>
@@ -305,10 +306,13 @@ function composer() {
   $('#chips').innerHTML=apiChip()+
     (skill?btn('clearSkill','book','<span class="ell">'+esc(skill)+' · next reply</span>'+icon('close',13),'chip','Remove '+skill):'')+
     (tools.length?btn('clearTools','plug','<span class="ell">'+esc(tools.length===1?tools[0]:tools.length+' MCP tools')+'</span>'+sharedChip+icon('close',13),'chip',detach+' · '+tools.join(', ')):'')+
-    c.files.map(f=>btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)).join('');
+    c.files.map(f=>f.refreshable
+      ?'<span class="chip-group">'+btn('refreshSnapshot','sync','','chip-refresh','Refresh '+f.name+' from disk',f.uuid)+btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)+'</span>'
+      :btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)).join('');
   $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
-    (agents.includes(id)?btn('folder','folder',state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project','folder',c.folder||'Choose a local project'):'')+
+    (agents.includes(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
+      (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
     (agents.includes(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
     '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open interactive CLI'):'')+
     (running?btn('stop','stop','','send stop','Stop reply'):btn('send','up','','send primary','Send message'));
@@ -323,7 +327,13 @@ function notices() {
     if(c.failure && (!c.failedProvider || c.failedProvider===c.id)) {
       const legacy='Antigravity did not finish. Check agy in a terminal and verify usage before retrying.';
       const recover=c.id==='antigravity' && (c.failureCode==='AGY_PERMISSION'||c.failure.startsWith(legacy));
-      if(recover){
+      if(c.id==='antigravity' && (c.failureCode==='AGY_COMMAND'||
+          (c.folder && c.failureCode==='AGY_PERMISSION' && c.failure.startsWith('Antigravity needed tool approval.')))){
+        const canEnableReview=c.failureCode==='AGY_COMMAND' && !!c.folder && state.accessLevel==='edit' && state.prefs.reviewCommands!==true;
+        html+='<div class="notice warn"><span>'+esc(c.failure)+'</span>'+
+          (canEnableReview?btn('enableCommandReview','shield','Review commands in chat'):'')+
+          btn('terminal','terminal','Open terminal')+btn('edits','shield','Project access')+action+'</div>';
+      }else if(recover){
         const message=c.failure.replace(legacy,'Antigravity returned no answer. Check any changes before retrying.');
         html+='<div class="notice warn"><span>'+esc(message)+'</span>'+
           btn('retryContext','eye','Use chat only')+btn('attach','attach','Attach excerpt')+'</div>';
@@ -355,34 +365,119 @@ function rich(text) {
       link.title=url.href;
     } catch {link.replaceWith(document.createTextNode(link.textContent));}
   }
+  for(const pre of tmp.content.querySelectorAll('pre')) {
+    const wrap=document.createElement('div');
+    wrap.className='code-block';
+    const bar=document.createElement('div');
+    bar.className='code-bar';
+    const copy=document.createElement('button');
+    copy.type='button';
+    copy.className='code-copy';
+    copy.dataset.do='copyCode';
+    copy.setAttribute('aria-label','Copy code block');
+    copy.textContent='Copy';
+    bar.append(copy);
+    pre.replaceWith(wrap);
+    wrap.append(bar,pre);
+  }
   return tmp.innerHTML;
 }
-function transcript(jump) {
-  const stream=$('#stream'), c=state.chat;
-  const position=stream.scrollTop;
-  if(!c.turns.length&&!c.pending) {
-    stream.innerHTML=`<div id="welcome">${boardArt()}<h1>What’s your next move?</h1>
-      <p>Start with <b>${metalabel(c.id)}</b> or switch assistants as you go.</p>
-      <div class="starts">${btn('projects','folders',state.project?esc(state.project.name):'Projects')+btn('swarm','swarm','Start a swarm')+btn('library','grid','Explore tools')}</div></div>`;
-    return;
-  }
-  const items=c.pending?[...c.turns,c.pending]:c.turns;
-  stream.innerHTML='<div class="messages">'+items.map((t,n)=>{
-    const pending=!t.answer && t===c.pending;
-    return `${n&&items[n-1].id!==t.id?'<div class="bridge">'+icon('hand',15)+' Continued with '+metalabel(t.id)+'</div>':''}
+function renderStreamNow() {
+  clearTimeout(streamRenderTimer);
+  streamRenderTimer=null;
+  const el=$('#streaming');
+  if(!el)return;
+  const text=state?.stream||'';
+  if(!text){el.textContent='';return;}
+  el.innerHTML=rich(text).trim();
+}
+function scheduleStreamRender() {
+  if(streamRenderTimer)return;
+  streamRenderTimer=setTimeout(()=>{
+    const s=$('#stream'), follow=s&&s.scrollHeight-s.scrollTop-s.clientHeight<90;
+    renderStreamNow();
+    if(follow&&s)s.scrollTop=s.scrollHeight;
+  },120);
+}
+function turnKey(c,t,n,prevId) {
+  const hasSwarm=!!(t.swarm&&state.swarms?.some(r=>r.uuid===t.swarm));
+  return [c.uuid,n,t.at||0,t.id,prevId||'',t.manual?1:0,(t.question||'').length,(t.answer||'').length,
+    t.model||'',t.effort||'',t.tool||'',t.skill||'',t.mcp?.length||0,t.verification?1:0,
+    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||''].join('|');
+}
+function renderTurnHtml(c,t,n,prevId) {
+  return `${n&&prevId!==t.id?'<div class="bridge">'+icon('hand',15)+' Continued with '+metalabel(t.id)+'</div>':''}
     <article id="turn-${n}"><div class="question">${esc(t.question)}</div>
     <div class="speaker">${logo(t.id,24)}<b>${metalabel(t.id)}</b>${t.manual?'Pasted reply':''} <span class="ell">${esc(t.model||'')}${t.effort?' · '+esc(levelName(t.effort))+' effort':''}${t.tool?' · '+esc(apiInfo(t.id,t.tool)?.title):''}</span><small>${t.at?shortTime(t.at):''}</small></div>
     ${t.skill?'<div class="extTrace">'+icon('book',15)+esc(t.skill)+'</div>':''}
     ${t.verification?'<div class="extTrace">'+icon(t.verification.proof&&t.verification.skill?'check':'info',15)+
       (t.verification.proof?'MCP code matched':t.verification.called?'MCP ran · Code missing or incorrect':'MCP code missing')+' · '+(t.verification.skill?'Skill followed':'Skill marker missing')+'</div>':''}
     ${t.mcp?.length?'<div class="extTrace">'+icon('plug',15)+esc(t.mcp.map(x=>x.title).join(' · '))+'</div>':''}
-    ${pending?'<div id="streaming">'+esc(state.stream)+'</div><div id="working" role="status">'+esc(state.status||'Working…')+'</div>':
-      '<div class="answer">'+(t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||''))+'</div><div class="actions">'+mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
+    <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
-      (t.usage?'<small>'+Number(t.usage.input+t.usage.output).toLocaleString()+' tokens</small>':'')+'</div>'}
+      (t.usage?'<small>'+Number(t.usage.input+t.usage.output).toLocaleString()+' tokens</small>':'')}</div>
     </article>`;
-  }).join('')+'</div>';
+}
+function transcript(jump) {
+  const stream=$('#stream'), c=state.chat;
+  const position=stream.scrollTop;
+  if(!c.turns.length&&!c.pending) {
+    clearTimeout(streamRenderTimer);streamRenderTimer=null;
+    stream.dataset.chat='';
+    stream.innerHTML=`<div id="welcome">${boardArt()}<h1>What’s your next move?</h1>
+      <p>Start with <b>${metalabel(c.id)}</b> or switch assistants as you go.</p>
+      <div class="starts">${btn('projects','folders',state.project?esc(state.project.name):'Projects')+btn('swarm','swarm','Start a swarm')+btn('library','grid','Explore tools')}</div></div>`;
+    return;
+  }
+  let wrap=stream.dataset.chat===c.uuid?stream.querySelector(':scope > .messages'):null;
+  if(!wrap) {
+    clearTimeout(streamRenderTimer);streamRenderTimer=null;
+    stream.dataset.chat=c.uuid;
+    wrap=document.createElement('div');
+    wrap.className='messages';
+    stream.replaceChildren(wrap);
+  }
+  const existingTurns=Array.from(wrap.querySelectorAll(':scope > .turn-slot'));
+  for(let n=0;n<c.turns.length;n++) {
+    const t=c.turns[n], prevId=n?c.turns[n-1].id:'';
+    const key=turnKey(c,t,n,prevId);
+    let slot=existingTurns[n];
+    if(slot&&slot.dataset.key===key)continue;
+    const fresh=document.createElement('div');
+    fresh.className='turn-slot';
+    fresh.dataset.key=key;
+    fresh.innerHTML=renderTurnHtml(c,t,n,prevId);
+    if(slot)slot.replaceWith(fresh);
+    else {
+      const pendingNode=wrap.querySelector(':scope > .pending-slot');
+      if(pendingNode)wrap.insertBefore(fresh,pendingNode);
+      else wrap.append(fresh);
+    }
+  }
+  for(let n=c.turns.length;n<existingTurns.length;n++) existingTurns[n].remove();
+  const pendingSlot=wrap.querySelector(':scope > .pending-slot');
+  if(c.pending) {
+    const n=c.turns.length, prevId=n?c.turns[n-1].id:'';
+    if(!pendingSlot||pendingSlot.dataset.request!==c.pending.request) {
+      if(pendingSlot)pendingSlot.remove();
+      const slot=document.createElement('div');
+      slot.className='pending-slot';
+      slot.dataset.request=c.pending.request;
+      const t=c.pending;
+      slot.innerHTML=`${n&&prevId!==t.id?'<div class="bridge">'+icon('hand',15)+' Continued with '+metalabel(t.id)+'</div>':''}
+        <article id="turn-${n}"><div class="question">${esc(t.question)}</div>
+        <div class="speaker">${logo(t.id,24)}<b>${metalabel(t.id)}</b> <span class="ell">${esc(t.model||'')}${t.effort?' · '+esc(levelName(t.effort))+' effort':''}${t.tool?' · '+esc(apiInfo(t.id,t.tool)?.title):''}</span><small>${t.at?shortTime(t.at):''}</small></div>
+        <div id="streaming"></div><div id="working" role="status">${esc(state.status||'Working…')}</div></article>`;
+      wrap.append(slot);
+    }
+    renderStreamNow();
+    const w=$('#working');
+    if(w)w.textContent=state.status||'Working…';
+  } else if(pendingSlot) {
+    clearTimeout(streamRenderTimer);streamRenderTimer=null;
+    pendingSlot.remove();
+  }
   stream.scrollTop=jump?stream.scrollHeight:position;
 }
 function draw(next,jump=false) {
@@ -399,7 +494,7 @@ function draw(next,jump=false) {
   if(changed||next.running||sending||document.activeElement!==box) box.value=next.chat.draft||'';
   document.body.classList.toggle('busy',state.running);
   sidebar(); chatTabs(changed); topbar(); inspector(); transcript(jump||changed); composer();
-  if(state.review&&!dlg.open&&!webId&&!document.querySelector('dialog[open]'))extensionUI.review('extensionReview',state.review);
+  if(state.review)extensionUI.review('extensionReview',state.review,changed);
   if(!state.running&&!dlg.open&&!webId&&jump) box.focus();
 }
 
@@ -478,7 +573,7 @@ function usage() {
   modal('Usage',`<p>Warnings start at ${threshold}% of a daily budget or known provider limit. Gambit counts send attempts since local midnight, including failures. Token counts may be incomplete.</p>
     ${colabUI.row()}
     <div class="usageRow headings"><span>Assistant</span><span>Gambit today</span><span>Provider readings</span></div>${rows}${mediaUsageRow()}
-    <p>Local readings can cover multiple accounts. Fetch limits contacts the selected service. API rate limits measure short periods, separate from subscriptions.</p>`,btn('prefs','settings','Alert settings','outline')+btn('dismiss','','Done','primary'),true);
+    <p>Local readings can cover multiple accounts. Fetch limits contacts the selected service. API rate limits measure short periods, separate from subscriptions.</p>`,btn('diagnostics','info','Diagnostics','outline')+btn('prefs','settings','Alert settings','outline')+btn('dismiss','','Done','primary'),true);
 }
 function mcpPreview({mcp,destination}) {
   if(!mcp?.names.length)return '';
@@ -504,10 +599,12 @@ async function preview(ready=false,contextOnly=false) {
   const c=state.chat;
   const compact=p.skipped+p.compacted;
   const attached=c.files.length;
-  modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${p.prompt.length.toLocaleString()} characters</b>
+  modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters</b>
     <p>${p.last?'Last used on turn '+p.last+'. '+p.since+' newer turn(s).':'First handoff to this assistant.'}</p></div></div>
     ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Pin essential details before continuing.</div>':''}
-    <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+(p.accessLevel==='full'?'Full access · commands and online work':p.accessLevel==='edit'?'Project edits enabled':'Read-only request'):'Text only'}</p>
+    <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:'Text only'}</p>
+    ${p.accessLevel==='full'&&c.id==='antigravity'?'<div class="notice warn">Antigravity can run commands with your Windows permissions outside this folder.</div>':''}
+    ${p.commandReview?'<div class="notice">Per-command review is enabled. Gambit will pause and ask in chat before running any project command.</div>':''}
     ${p.contextOnly?'<div class="notice">This sends one new request using the text below. Antigravity can explain the steps. Project access, edits, skills and MCP calls are off for this reply. Your usual settings return for the next message.</div>':''}
     ${p.reviewBrief?'<div class="notice">Review the shared brief for '+esc(p.project)+' before sending.</div>':''}
     ${p.skill?'<details class="extHint"><summary>Skill for this reply · '+esc(p.skill.title)+'</summary><pre class="exCode">'+esc(p.skill.text)+'</pre></details>':''}
@@ -519,8 +616,13 @@ async function preview(ready=false,contextOnly=false) {
     (box.value.trim()&&state.connections[c.id].available?btn('confirm','up','Send to '+p.destination,'primary'):btn('dismiss','','Close','primary')),true);
 }
 function preferences() {
-  const p=state.prefs;
+  const p=state.prefs, capValue=p.contextCap||64000;
   modal('Settings',`<div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
+    <label>Handoff context limit<select id="contextCap">
+      <option value="64000" ${capValue===64000?'selected':''}>Standard · 64,000 characters (~16k tokens)</option>
+      <option value="128000" ${capValue===128000?'selected':''}>Extended · 128,000 characters (~32k tokens)</option>
+      <option value="256000" ${capValue===256000?'selected':''}>Large · 256,000 characters (~64k tokens)</option>
+    </select></label>
     <label>Warn when usage reaches (%)<input type="number" id="threshold" min="1" max="100" value="${p.threshold}"></label>
     <label class="toggle"><input id="logs" type="checkbox" ${p.readLogs?'checked':''}> Read recent Codex and Claude usage from this PC</label>
     <p>Gambit scans portions of recent session files for usage numbers and discards message text. Set daily budgets in Connections.</p>
@@ -528,9 +630,24 @@ function preferences() {
     <p>Checks use each CLI’s account connection without sending a prompt.</p>
     <label class="toggle"><input id="autoWebMedia" type="checkbox" ${p.autoWebMedia===true?'checked':''}> Run media requests in Gemini without review</label>
     <p>Media requests use your Google account in Gambit. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
+    <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Ask in chat before running Antigravity project commands (Project edits mode)</label>
+    <p>Lets Antigravity request one shell command at a time via an inline Gambit approval card instead of granting blanket Full access.</p>
     <p>Gambit ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
-    btn('savePrefs','check','Save settings','primary'));
+    btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
+}
+let lastDiagnostics=null;
+async function showDiagnostics() {
+  lastDiagnostics=await call('diagnostics');
+  const rows=lastDiagnostics.entries||[];
+  const table=rows.length
+    ? '<table class="diagTable"><thead><tr><th>Time</th><th>Provider</th><th>Action</th><th>Result</th><th>Timing</th><th>Model</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><td>'+esc(shortTime(r.at))+'</td><td>'+esc(metalabel(r.provider)||r.provider)+'</td><td>'+esc(r.kind)+'</td><td class="diag-'+esc(r.outcome)+'">'+
+        esc([r.outcome,r.httpStatus?'HTTP '+r.httpStatus:'',r.code].filter(Boolean).join(' · '))+'</td><td>'+esc(r.durationMs+' ms')+'</td><td class="ell">'+esc(r.model||'—')+'</td></tr>').join('')+
+      '</tbody></table>'
+    : '<p>No activity recorded yet in this session.</p>';
+  modal('Local diagnostics','<p>Memory-only session telemetry for troubleshooting. Prompts, replies, API keys, file paths and tool arguments are never recorded.</p>'+table,
+    (rows.length?btn('clearDiagnostics','trash','Clear','outline')+btn('copyDiagnostics','copy','Copy summary','outline'):'')+btn('dismiss','','Done','primary'),true);
 }
 function choose() {
   modal('Switch assistant','<p>Your draft and files stay with this conversation. Selecting an assistant sends nothing.</p><div class="choices">'+
@@ -625,13 +742,14 @@ async function openBrowserProject(key){
   state.quickProjects=(await call('projectVisited',{key})).quickProjects;
   sidebar();
 }
+const planningBusy = () => typeof isPlanning === 'function' ? isPlanning() : false;
 async function act(op,arg='') {
   if(['minimize','maximize','close'].includes(op)) { if(op==='close')await saveDraft(); return call(op); }
   if(webId==='generation')return geminiControl(op,arg);
   if(op.startsWith('site') || op==='allowSave' || op==='browser' || op==='openChatGPT')
     return browserWorkspace.action(op,arg);
   if(op==='side'||op==='inspect') { $('#layout').classList.toggle(op==='side'?'fold':'hide'); return; }
-  if(op==='dismiss'&&!generating&&!planningNow) {
+  if(op==='dismiss'&&!generating&&!planningBusy()) {
     if(projectPending()&&!$('#discardBrief')){
       const discard=document.createElement('button');discard.type='button';discard.id='discardBrief';discard.dataset.do='discardBrief';discard.textContent='Discard edits';
       $('.dlgfoot').append(discard);say('The brief has unsaved changes.');return;
@@ -642,15 +760,16 @@ async function act(op,arg='') {
   if(op==='discardBrief')return closeDialog();
   if(op==='stop') return call('stop',{uuid:state.chat.uuid,request:state.chat.pending?.request});
   if(op==='reviewCall'){
-    if(state.review)extensionUI.review('extensionReview',state.review);
+    if(state.review)extensionUI.review('extensionReview',state.review,true);
     return;
   }
   if(op==='extStop') return call('extensionStop');
-  if(planningNow)return;
+  if(planningBusy())return;
   if(swarmActive()&&op.startsWith('swarm'))return swarmAction(op,arg);
   const parallel=state.running&&!state.exclusive&&!swarmActive();
   const whileBusy=['new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
     'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage',
+    'diagnostics','clearDiagnostics','copyDiagnostics',
     'projectImport','projectPin','projectVisited','projectLabel','projectResetLabel','projectEditLabel','projectDone',
     'menu','rename','star','export','branch','retry'];
   if(sending||preparing||(state.running&&(!parallel||!whileBusy.includes(op))))
@@ -736,7 +855,7 @@ async function act(op,arg='') {
     case 'open':
       if(arg===state.chat.uuid){
         if(dlg.open)closeDialog();
-        if(state.review)extensionUI.review('extensionReview',state.review);
+        if(state.review)extensionUI.review('extensionReview',state.review,true);
         else if(!state.running)box.focus();
         return;
       }
@@ -769,8 +888,15 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked});
     case 'usage': return usage();
+    case 'diagnostics': return showDiagnostics();
+    case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
+    case 'copyDiagnostics': {
+      const text=JSON.stringify(lastDiagnostics||await call('diagnostics'),null,2);
+      await call('copy',text);
+      return say('Redacted diagnostics copied');
+    }
     case 'colabUsage':return colabUI.panel();
     case 'colabProject':return colabUI.project();
     case 'colabLink':return colabUI.link(false);
@@ -805,12 +931,15 @@ async function act(op,arg='') {
     case 'edits':return accessDialog(c);
     case 'saveAccess':{
       const defaults=$('#accessDefault');
+      const reviewBox=$('#accessReviewCommands');
       return change('edits',{uuid:arg,folder:defaults.dataset.folder,level:$('input[name=accessLevel]:checked').value,
-        applyProject:!!$('#accessProject')?.checked,...(defaults.value==='keep'?{}:{rememberProject:defaults.value==='set'})});
+        applyProject:!!$('#accessProject')?.checked,...(reviewBox?{reviewCommands:reviewBox.checked}:{}),...(defaults.value==='keep'?{}:{rememberProject:defaults.value==='set'})});
     }
+    case 'enableCommandReview': return change('reviewCommands',{enabled:true}).then(()=>say('Per-command review enabled for Antigravity Project edits'));
     case 'attach':case 'files':return openFiles();
     case 'readerBuild':return proposeReaderBuild();
     case 'detach':return change('detach',{uuid:arg});
+    case 'refreshSnapshot':return change('refreshSnapshot',{uuid:arg}).then(()=>say('Snapshot refreshed from disk'));
     case 'notes':return notes();
     case 'pinReply':return notes(c.turns[Number(arg)].answer);
     case 'saveNotes':return change('notes',{text:$('#notes').value});
@@ -854,6 +983,15 @@ async function invoke(op,arg) {
 document.addEventListener('click',e=>{
   const link=e.target.closest('.answer a');
   if(link){e.preventDefault();call('openLink',link.href).catch(e=>say(e.message));return;}
+  const copyCode=e.target.closest('button[data-do="copyCode"]');
+  if(copyCode){
+    const code=copyCode.closest('.code-block')?.querySelector('pre')?.textContent??'';
+    call('copy',code).then(()=>{
+      copyCode.textContent='Copied';
+      setTimeout(()=>{if(copyCode.isConnected)copyCode.textContent='Copy';},1500);
+    }).catch(err=>say(err.message));
+    return;
+  }
   const b=e.target.closest('button[data-do]');
   if(b&&!b.disabled)invoke(b.dataset.do,b.dataset.arg);
 });
@@ -885,7 +1023,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'search':'new');}
   if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke('send');}
 });
-box.addEventListener('input',()=>{clearTimeout(timer);resize();timer=setTimeout(saveDraft,350);});
+box.addEventListener('input',()=>{clearTimeout(timer);resize();timer=setTimeout(saveDraft,600);});
 box.addEventListener('blur',saveDraft);
 window.relay.onEvent((key,value)=>{
   if(key==='colabUsage'&&state){
@@ -903,7 +1041,7 @@ window.relay.onEvent((key,value)=>{
       if(state.review?.ticket===value.ticket)state.review=null;
     }else if(value.ticket){
       state.review=value;
-      if(!document.querySelector('dialog[open]')&&!webId)extensionUI.review(key,value);
+      extensionUI.review(key,value);
     }
     notices();
     return;
@@ -931,7 +1069,7 @@ window.relay.onEvent((key,value)=>{
   const s=$('#stream'), follow=s.scrollHeight-s.scrollTop-s.clientHeight<90;
   if(key==='delta'){
     state.stream=(state.stream||'')+value.text;
-    $('#streaming').textContent=state.stream;
+    scheduleStreamRender();
   }
   if(key==='status')$('#working').textContent=state.status=value.text;
   if(follow)s.scrollTop=s.scrollHeight;

@@ -1,5 +1,6 @@
 'use strict';
 // A plan remains a draft until the signed, per-worker prompt preview is accepted.
+const { swarmActive, isPlanning, incomingSwarm, swarmAction } = (() => {
 let teamDraft,teamPreview,liveRun,boardRun,launching=false;
 const ongoing=run=>!!run&&['queued','running','synthesizing'].includes(run.status);
 const swarmActive=()=>launching||ongoing(liveRun);
@@ -366,3 +367,5 @@ async function askPlanner(){
   if(error)throw error;
   say('Tasks drafted. Review each assignment before starting.');
 }
+return { swarmActive, isPlanning: () => planningNow, incomingSwarm, swarmAction };
+})();

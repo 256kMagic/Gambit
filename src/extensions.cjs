@@ -296,7 +296,8 @@ class Extensions {
     check(!this.pendingByChat.has(uuid),'Another tool needs review in this chat.');
     signal.throwIfAborted();
     const ticket=randomUUID();
-    const review={uuid,request,ticket,provider:labels[id],server:entry.server,tool:entry.tool.name,details:safeText(args)};
+    const expiresAt=Date.now()+180000;
+    const review={uuid,request,ticket,expiresAt,provider:labels[id],server:entry.server,tool:entry.tool.name,details:safeText(args)};
     return new Promise((resolve,reject)=>{
       const finish=ok=>{
         if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;
@@ -306,6 +307,30 @@ class Extensions {
         this.host.push('extensionClosed',{uuid,request,ticket});
         if(ok)resolve();
         else reject(Error('MCP request declined or expired. No further tools will run.'));
+      };
+      const abort=()=>finish(false);
+      const timer=setTimeout(abort,180000);
+      this.pendingByChat.set(uuid,{review,finish});
+      signal.addEventListener('abort',abort,{once:true});
+      this.host.push('extensionReview',this.chat.uuid===uuid?{...review}:{uuid,request});
+    });
+  }
+  approveCommand({cwd,command,reason},signal,{uuid,id,request}) {
+    check(!this.pendingByChat.has(uuid),'Another tool needs review in this chat.');
+    signal.throwIfAborted();
+    const ticket=randomUUID();
+    const expiresAt=Date.now()+180000;
+    const detailLines=['Folder: '+cwd,'Command: '+command,...(reason?['Reason: '+reason]:[])];
+    const review={uuid,request,ticket,expiresAt,kind:'command',cwd,provider:labels[id],server:'Project command',tool:'Run shell command',details:detailLines.join('\n')};
+    return new Promise((resolve,reject)=>{
+      const finish=ok=>{
+        if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;
+        this.pendingByChat.delete(uuid);
+        signal.removeEventListener('abort',abort);
+        clearTimeout(timer);
+        this.host.push('extensionClosed',{uuid,request,ticket});
+        if(signal.aborted)reject(new DOMException('Stopped.','AbortError'));
+        else resolve(ok===true);
       };
       const abort=()=>finish(false);
       const timer=setTimeout(abort,180000);
@@ -654,9 +679,15 @@ class Extensions {
   async command(data){
     check(!this.host.lock&&!this.host.active&&!this.controller,'Finish the current action first.');
     this.controller=new AbortController();
-    this.host.lock=true;
+    const useForeground='foreground' in this.host;
+    if(useForeground)this.host.foreground=true;
+    else this.host.lock=true;
     try{return await this.dispatch(data);}
-    finally{this.controller=null;this.host.lock=false;}
+    finally{
+      this.controller=null;
+      if(useForeground)this.host.foreground=false;
+      else this.host.lock=false;
+    }
   }
 }
 

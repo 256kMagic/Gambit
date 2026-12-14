@@ -9,6 +9,18 @@ const projects = require('./projects.cjs');
 const active = new WeakMap();
 const pending = new Set(['queued', 'running', 'synthesizing']);
 const retention = 31 * 86_400_000;
+const maxSwarms = 40;
+
+function pruneSwarms(swarms) {
+  if (!Array.isArray(swarms) || swarms.length <= maxSwarms) return swarms || [];
+  const kept = [];
+  let completed = 0;
+  for (const run of swarms) {
+    if (pending.has(run.status)) { kept.push(run); continue; }
+    if (completed < maxSwarms) { kept.push(run); completed++; }
+  }
+  return kept;
+}
 
 function check(ok, message) {
   if (!ok) throw Error(message);
@@ -275,7 +287,7 @@ async function run(host, input) {
   // profile write must never leave an untracked or automatically replayed send.
   const previous = { swarms:db.swarms, usage:db.usage };
   const entries = record.workers.map(reserve);
-  db.swarms = [record, ...(db.swarms || [])];
+  db.swarms = pruneSwarms([record, ...(db.swarms || [])]);
   db.usage = [...db.usage.filter(e => e.at >= record.started - retention), ...entries];
   try { host.save(); }
   catch (error) { Object.assign(db, previous); throw error; }

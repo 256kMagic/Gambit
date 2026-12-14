@@ -1,8 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.17.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.17.2 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
 
-[Windows test release](https://github.com/256kMagic/Gambit/releases/tag/v0.17.1) · [Second PC checklist](START-HERE.txt) · [Build from source](SETUP.md) · [Get started](#get-started) · [Plugins & MCP](EXTENSIONS.md) · [Opening files](FILES.md) · [Plan and research](PLAN.md)
+[Windows test release](https://github.com/256kMagic/Gambit/releases/tag/v0.17.2) · [Second PC checklist](START-HERE.txt) · [Build from source](SETUP.md) · [Get started](#get-started) · [Plugins & MCP](EXTENSIONS.md) · [Opening files](FILES.md) · [Plan and research](PLAN.md)
 
 **New in 0.17.1** · Try the portable x64 package with a fresh Windows profile. It includes the terminal runtime. Basic file previews work without Codex Python. Gambit keeps three encrypted profile backups and shows the running version in Settings.
 
@@ -137,9 +137,13 @@ Choose a trusted local folder in **Projects**, select Codex, Claude Code or Anti
 
 To set the same level across a project, wait for active replies to finish and check **Apply to all … chats in this folder** when multiple chats share the folder. To use the level for future chats too, choose **New chats in this folder → Use the selected level**. Click **Save access**. Changing the default alone leaves other existing chats as they were. To reduce access, choose **Read only** and update both settings as needed.
 
-With **Full access**, Codex gets search and network access in its workspace-write sandbox. Claude Code gets shell and web tools in automatic permission mode. Antigravity uses sandboxed commands and can read eligible HTTPS hosts you include in the current prompt. Provider rules can still block actions. Websites, API connections, terminals and swarms have separate controls. [MCP tools](EXTENSIONS.md#saved-tool-selections) require review at every level and can act outside the project. [Colab](EXTENSIONS.md#google-colab) also requires browser consent.
+With **Full access**, Codex gets search and network access in its workspace-write sandbox. Claude Code gets shell and web tools in automatic permission mode. Antigravity can run commands without prompting, even when the Windows sandbox is unavailable. These commands can reach files outside your project and the network with your Windows account’s permissions. Only use Full access for trusted projects. Antigravity’s built-in URL reader can read eligible HTTPS hosts you include in the current prompt. Provider rules can still block actions. Websites, API connections, terminals and swarms have separate controls. [MCP tools](EXTENSIONS.md#saved-tool-selections) require review at every level and can act outside the project. [Colab](EXTENSIONS.md#google-colab) also requires browser consent.
 
-Review changes in your own version control. Stopping a request cannot reverse actions already taken. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically.
+If Antigravity stops at a terminal command, check the folder beside the message box. An **(empty)** label means Gambit found no entries there. To work on existing code, select the folder that contains it. The command permission applies only to Antigravity requests in a project with **Full access**, including saved choices. Gambit leaves the global Antigravity settings alone.
+
+In a Codex, Claude Code or Antigravity CLI chat, each progress update restarts a 15-minute inactivity timer. Long tasks can keep working while the agent reports progress. A silent command can still time out. Use **Stop** to end a run sooner.
+
+Review changes in your own version control. Stopping a request cannot reverse actions already taken. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
 
 ## Watching usage
 

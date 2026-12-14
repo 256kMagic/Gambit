@@ -550,32 +550,69 @@ const extensionUI = (() => {
     if(e.target.getAttribute('aria-busy')==='true')call('extensionStop').catch(()=>{});
     e.target.replaceChildren();
   },true);
-  function review(key,value){
+  let reviewTimer, deferredTicket='';
+  function clearReview(el){
+    clearInterval(reviewTimer);
+    reviewTimer=null;
+    if(el)el.remove();
+  }
+  function formatCountdown(expiresAt){
+    const left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));
+    const m=Math.floor(left/60),s=String(left%60).padStart(2,'0');
+    return {left,text:left?m+':'+s+' left':'Expiring…'};
+  }
+  function review(key,value,force=false){
     const previous=document.querySelector('#exReview');
     if(key==='extensionClosed'){
-      if(previous?.dataset.ticket===value.ticket){previous.close();previous.remove();}
+      if(deferredTicket===value.ticket)deferredTicket='';
+      if(previous?.dataset.ticket===value.ticket)clearReview(previous);
       return;
     }
-    if(!value.ticket||value.uuid!==state.chat.uuid||value.request!==state.chat.pending?.request)return;
-    if(previous?.dataset.ticket===value.ticket)return;
-    if(previous){previous.close();previous.remove();}
-    const el=document.createElement('dialog');
-    el.id='exReview';el.dataset.ticket=value.ticket;
-    el.setAttribute('aria-label','Review MCP call');
-    el.innerHTML='<div class="eyebrow">Review MCP call · '+esc(value.provider)+'</div><small>'+esc(state.chat.title)+'</small><h2>'+esc(value.server)+' / '+esc(value.tool)+'</h2>'+
+    if(!value?.ticket||value.uuid!==state.chat.uuid||value.request!==state.chat.pending?.request)return;
+    if(force&&deferredTicket===value.ticket)deferredTicket='';
+    if(!force&&deferredTicket===value.ticket)return;
+    if(previous?.dataset.ticket===value.ticket&&previous.isConnected){
+      if(force)previous.scrollIntoView({block:'nearest',behavior:'smooth'});
+      return;
+    }
+    if(previous)clearReview(previous);
+    const el=document.createElement('section');
+    const isCommand=value.kind==='command';
+    el.id='exReview';el.className='exReviewCard';el.dataset.ticket=value.ticket;
+    el.setAttribute('open','');
+    el.setAttribute('role','region');el.setAttribute('aria-label',isCommand?'Review project command':'Review MCP call');
+    const hasExpiry=Number.isFinite(value.expiresAt);
+    const initial=hasExpiry?formatCountdown(value.expiresAt):null;
+    el.innerHTML='<div class="exReviewHead"><div><div class="eyebrow">'+(isCommand?'Review project command':'Review MCP call')+' · '+esc(value.provider)+'</div>'+
+      '<h3>'+esc(value.server)+' / '+esc(value.tool)+'</h3></div>'+
+      (initial?'<span class="exTimer'+(initial.left<=30?' urgent':'')+'">'+esc(initial.text)+'</span>':'')+'</div>'+
+      (isCommand?'<p class="notice warn">This command will run in your project folder with your Windows account permissions. Inspect it carefully before allowing.</p>':'')+
       (value.server==='Google Colab'&&value.tool==='run_code_cell'?'<p class="notice warn">Review the cell in Colab. Running code can spend compute units. Disconnect and delete the runtime in Colab when finished.</p>':'')+
-      '<p>This tool can change files or external data. Gambit will send these arguments to the server and return its result to '+esc(value.provider)+'.</p>'+
-      '<pre class="exCode">'+esc(value.details)+'</pre><div class="exActions"><button data-review-defer class="link">Review later</button><button autofocus class="outline">Decline</button><button class="primary">Allow once</button></div>';
-    document.body.append(el);
+      '<p>'+(isCommand?'Allowing runs this command once and returns its bounded output to '+esc(value.provider)+'. Declining lets '+esc(value.provider)+' finish without running it.'
+        :'This tool can change files or external data. Gambit will send these arguments to the server and return its result to '+esc(value.provider)+'.')+'</p>'+
+      '<pre class="exCode">'+esc(value.details)+'</pre><div class="exActions"><button type="button" data-review-defer class="link">Review later</button><button type="button" class="outline">Decline</button><button type="button" class="primary">Allow once</button></div>';
+    const working=document.querySelector('#working');
+    const hostNode=working?.parentElement||document.querySelector('#stream .messages')||document.querySelector('#stream')||document.body;
+    if(working&&working.parentElement===hostNode)hostNode.insertBefore(el,working);
+    else hostNode.append(el);
+    if(hasExpiry){
+      const badge=el.querySelector('.exTimer');
+      reviewTimer=setInterval(()=>{
+        if(!el.isConnected){clearInterval(reviewTimer);reviewTimer=null;return;}
+        const next=formatCountdown(value.expiresAt);
+        badge.textContent=next.text;
+        badge.classList.toggle('urgent',next.left<=30);
+        if(next.left<=0){clearInterval(reviewTimer);reviewTimer=null;}
+      },1000);
+    }
     const submit=allow=>{
       el.querySelectorAll('button').forEach(b=>b.disabled=true);
-      call('extensionDecision',{ticket:value.ticket,uuid:value.uuid,request:value.request,allow}).catch(error=>{el.close();el.remove();say(error.message);});
+      call('extensionDecision',{ticket:value.ticket,uuid:value.uuid,request:value.request,allow}).catch(error=>{clearReview(el);say(error.message);});
     };
-    el.querySelector('[data-review-defer]').onclick=()=>{el.close();el.remove();};
+    el.querySelector('[data-review-defer]').onclick=()=>{deferredTicket=value.ticket;clearReview(el);};
     el.querySelector('.outline').onclick=()=>submit(false);
     el.querySelector('.primary').onclick=()=>submit(true);
-    el.oncancel=e=>{e.preventDefault();submit(false);};
-    el.showModal();
+    el.scrollIntoView({block:'nearest'});
   }
   return {action,review};
 })();

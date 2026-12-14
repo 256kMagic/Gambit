@@ -120,17 +120,36 @@ function location(host,data) {
   if(data.area==='run'||data.area==='worker')runFor(host,data);
   return files.location(p.dir,data.area,data.runId,data.worker);
 }
-async function command(host,op,data) {
+async function prepare(host,op,data) {
+  const db=host.db,chat=current(db);
+  switch(op) {
+    case 'projectRoot':
+      return { dir: data.reset===true?host.projectRoot:await host.dialog.directory() };
+    case 'projectCreate': {
+      check(typeof data.name==='string','Give your project a name.');
+      const source=data.link===true?await host.dialog.directory():data.current===true?chat.folder:'';
+      return { source };
+    }
+    case 'projectFiles': {
+      const p=context(host);
+      const paths=await host.dialog.files(data.source?p.source:p.dir);
+      const selected=files.selectInputs(p.dir,p.source,paths);
+      return { selected, paths: paths||[] };
+    }
+    default: return null;
+  }
+}
+async function command(host,op,data,staged) {
   const db=host.db,chat=current(db);
   switch(op) {
     case 'projectRoot': {
-      const dir=data.reset===true?host.projectRoot:await host.dialog.directory();
+      const dir=staged ? staged.dir : (data.reset===true?host.projectRoot:await host.dialog.directory());
       if(dir)db.prefs.projectRoot=files.ensureRoot(dir);
       break;
     }
     case 'projectCreate': {
       check(typeof data.name==='string','Give your project a name.');
-      const source=data.link===true?await host.dialog.directory():data.current===true?chat.folder:'';
+      const source=staged ? staged.source : (data.link===true?await host.dialog.directory():data.current===true?chat.folder:'');
       if(data.link===true&&!source)break;
       if(data.current===true)check(source&&!chat.projectDir,'Choose a working folder first.');
       if(source)files.verifySource(source);
@@ -153,11 +172,11 @@ async function command(host,op,data) {
     case 'projectDetach':detach(host);break;
     case 'projectFiles':{
       const p=context(host);
-      const paths=await host.dialog.files(data.source?p.source:p.dir);
-      const selected=files.selectInputs(p.dir,p.source,paths);
+      const paths=staged ? staged.paths : await host.dialog.files(data.source?p.source:p.dir);
+      const selected=staged ? staged.selected : files.selectInputs(p.dir,p.source,paths);
       if(!selected.length)break;
       const names=new Set(selected.map(f=>f.name.toLowerCase()));
-      const updated=[...chat.files.filter(f=>!names.has(f.name.toLowerCase())),...selected.map(f=>({...f,at:Date.now(),uuid:randomUUID()}))];
+      const updated=[...chat.files.filter(f=>!names.has(f.name.toLowerCase())),...selected.map((f,i)=>({...f,at:Date.now(),uuid:randomUUID(),...(paths[i]&&{sourcePath:path.resolve(paths[i])})}))];
       check(updated.length<=12&&updated.reduce((n,f)=>n+f.text.length,0)<=40000,'Attach up to 12 snapshots totaling 40,000 characters.');
       chat.files=updated;
       break;
@@ -177,11 +196,21 @@ async function command(host,op,data) {
     default: throw Error('Unknown project action.');
   }
 }
+// A displayed project name can differ from the directory the CLI receives.
+// Check a single entry, including hidden files. An unreadable folder is unknown.
+function folderEmpty(folder){
+  if(!folder||!path.isAbsolute(folder)||/^[\\/]{2}/.test(folder))return;
+  try{
+    const dir=fs.opendirSync(folder,{bufferSize:1});
+    try{return dir.readSync()===null;}finally{dir.closeSync();}
+  }catch{return;}
+}
 function view(host){
   const project=summary(host);
   const swarms=project?(host.db.swarms||[]).filter(run=>same(run.project,project.dir)):[];
-  const folder=current(host.db).folder;
+  const {folder,id}=current(host.db);
   const projectChatCount=folder?host.db.threads.filter(t=>same(t.folder,folder)).length:0;
-  return {project,projectRoot:root(host),swarms,quickProjects:catalog.quick(host),projectChatCount};
+  return {project,projectRoot:root(host),swarms,quickProjects:catalog.quick(host),projectChatCount,
+    folderEmpty:agents.includes(id)?folderEmpty(folder):undefined};
 }
-module.exports={root,projects,location,context,shared,view,command,detach,access,setAccess,inheritAccess,folderKey};
+module.exports={root,projects,location,context,shared,view,prepare,command,detach,access,setAccess,inheritAccess,folderKey};

@@ -114,7 +114,7 @@ function animationFixture({auto=false,turns=[webImage()],files=[]}={}){
         throw Error('Stopped');
       }
     }},
-    setInterval(){},setTimeout(){},clearTimeout(){},planningNow:false,swarmActive:()=>false,
+    setInterval(){},setTimeout(){},clearTimeout(){},isPlanning:()=>false,swarmActive:()=>false,
     themeSample:'',applyTheme(){},selectedTool:()=> 'api-tool',logo:()=>'',icon:()=>'',libraryIcon:()=>'',
     show(title,body,footer){
       popup.open=true;

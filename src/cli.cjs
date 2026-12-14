@@ -300,9 +300,15 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
     deny.push('read_file(*)');
     if (chatAccess === 'context') deny.push('read_url(*)');
   }
+  // Without a terminal sandbox agy falls back to interactive review. The
+  // Full access command rule still works there, scoped to this invocation.
+  // Keep native MCP and browser actions separate from shell permission.
   const settings = full ? {
     agentMode: 'accept-edits', enableTerminalSandbox: true, toolPermission: 'proceed-in-sandbox',
-    permissions: { allow: agyWebReads(question), deny: ['mcp(*)', 'execute_url(*)', 'unsandboxed(*)'] }
+    permissions: {
+      allow: ['command(*)', ...agyWebReads(question)],
+      deny: ['mcp(*)', 'execute_url(*)']
+    }
   } : !edits ? { permissions: { deny } } : null;
   if (chatAccess) {
     // A native approval prompt in print mode can end a turn without a reply.
@@ -313,12 +319,14 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
       : [
           chatAccess === 'empty' ? 'No project is attached. Do not access local files.'
             : 'Limit local file access to this project. Never inspect parent directories, user profiles or global configuration.',
-          edits ? 'Stay within granted project permissions.'
+          edits ? 'Use the built-in file search, read and edit tools first. Work directly on the requested changes within this project. If the folder is empty and the request needs existing source, say so instead of searching elsewhere.'
             : 'This is a read-only request. Do not write files, run commands, use native MCP tools or delegate work. For installation or configuration requests, explain the steps from the available context.',
           'If Gambit offers reviewed tools below, follow its text protocol.'
         ].join(' ');
     prompt = 'Gambit chat cannot display native tool approval prompts. ' + scope +
-      ' If access is missing, give the best answer you can and ask for the specific excerpt or approval needed. Never claim an action you did not perform.\n\n' + prompt;
+      (edits ? ' Complete as much as possible with available tools. Report any blocked work and checks you could not run.'
+        : ' If access is missing, give the best answer you can and ask for the specific excerpt needed.') +
+      ' Never claim an action you did not perform.\n\n' + prompt;
   }
   return {
     args: ['--input-format', 'stream-json', '--output-format', 'stream-json', '--sandbox',
@@ -372,11 +380,28 @@ function agyReason(value) {
     .map(x => String(x).slice(0, 512)).join(' ');
 }
 
+// The stream and final result use different names for the same operation.
+// Keep only the operation class, never commands, paths or tool arguments.
+function agyDenial(action) {
+  const name = typeof action === 'string' ? action : action?.permission || action?.tool || action?.tool_name || action?.name;
+  if (typeof name === 'string') {
+    if (/^read_?file\b/i.test(name)) return 'read';
+    if (/^(?:bash|powershell|command|run_?command|unsandboxed)\b/i.test(name)) return 'command';
+  }
+  return 'tool';
+}
+
 function agyFailure(reason, denied, finished) {
   const refusal = /auto-denied|soft-denying|headless mode cannot prompt|tool (?:permission|approval) required/i.test(reason);
   if (denied || refusal) {
-    const read = denied === 'read' || (refusal && /read_?file/i.test(reason));
-    return Object.assign(new Error(read
+    if (!denied || denied === 'tool') {
+      const name = /(?:required the |tool confirmation )["'](\w+)["']/i.exec(reason)?.[1];
+      denied = agyDenial(name);
+    }
+    if (denied === 'command') {
+      return Object.assign(new Error('Antigravity blocked a terminal command. Check project access and any changes before resending.'), { code: 'AGY_COMMAND' });
+    }
+    return Object.assign(new Error(denied === 'read' || (refusal && /read_?file/i.test(reason))
       ? 'Antigravity needed approval for a file read. Attach a reviewed excerpt or use the chat context.'
       : 'Antigravity needed tool approval. Review any changes before trying again.'), { code: 'AGY_PERMISSION' });
   }
@@ -398,7 +423,7 @@ function terminate(child) {
 }
 
 // Single shared process lifecycle for agent runs and quota reads.
-async function execute({ id, cwd, signal, timeout, args, input, onChunk, finish, effort }) {
+async function execute({ id, cwd, signal, timeout, idle = false, args, input, onChunk, finish, effort }) {
   signal?.throwIfAborted();
   const cli = await findCli(id);
   if (!cli.available) throw new Error(cli.detail);
@@ -413,7 +438,15 @@ async function execute({ id, cwd, signal, timeout, args, input, onChunk, finish,
     let settled = false;
     let size = 0;
     let stderr = '';
-    const timer = setTimeout(() => stop(new Error('CLI timed out. Check usage before retrying.')), timeout);
+    // Chat work can outlast a single deadline. Only parsed progress from
+    // this run renews it. Account, catalog and extension checks stay bounded.
+    function expire() {
+      if (!idle) return stop(new Error('CLI timed out. Check usage before retrying.'));
+      const message = CLIS[id].name + ' reported no progress for ' + timeout / 60_000 +
+        ' minutes. Changes may be saved. Check your project before continuing.';
+      stop(Object.assign(new Error(message), { code: 'CLI_IDLE_TIMEOUT' }));
+    }
+    let timer = setTimeout(expire, timeout);
     function clear() {
       settled = true;
       clearTimeout(timer);
@@ -437,7 +470,13 @@ async function execute({ id, cwd, signal, timeout, args, input, onChunk, finish,
       if (settled) return;
       size += Buffer.byteLength(chunk);
       if (size > 32 * 1024 * 1024) return stop(new Error('CLI output exceeded 32 MB.'));
-      try { onChunk(chunk, child.stdin); } catch (error) { stop(error); }
+      try {
+        const progressed = onChunk(chunk, child.stdin);
+        if (idle && progressed && !settled) {
+          clearTimeout(timer);
+          timer = setTimeout(expire, timeout);
+        }
+      } catch (error) { stop(error); }
     });
     child.on('close', code => {
       if (settled) return;
@@ -453,14 +492,16 @@ function lines(onEvent) {
   let buffer = '';
   return (chunk, stdin) => {
     buffer += chunk;
+    let progressed = false;
     let index;
     while ((index = buffer.indexOf('\n')) !== -1) {
       const line = buffer.slice(0, index).trim();
       buffer = buffer.slice(index + 1);
       let event;
       try { event = JSON.parse(line); } catch { continue; }
-      if (event && typeof event === 'object') onEvent(event, stdin);
+      if (event && typeof event === 'object' && onEvent(event, stdin)) progressed = true;
     }
+    return progressed;
   };
 }
 
@@ -508,8 +549,11 @@ async function runCli({ id, prompt, model, effort, cwd, allowEdits, signal, onDe
       }
       if (e.type === 'turn.completed') { done = true; error = ''; usage = tokens(id, e.usage); }
       if (e.type === 'error' || e.type === 'turn.failed') error = e.error?.message || e.message || 'failed';
+      return e.type === 'turn.completed' || (e.item && ['item.started','item.updated','item.completed'].includes(e.type));
     } else if (id === 'claude') {
-      if (e.parent_tool_use_id) return;
+      const progress = e.type === 'assistant' || e.type === 'user' || e.type === 'result' ||
+        (e.type === 'stream_event' && /^(?:content_block|message)_(?:start|delta|stop)$/.test(e.event?.type));
+      if (e.parent_tool_use_id) return progress;
       // Claude can resolve an alias, remap an older ID or change models
       // mid-turn. Preserve the main assistant's actual version in history.
       const reported = e.type === 'assistant' ? e.message?.model :
@@ -537,13 +581,14 @@ async function runCli({ id, prompt, model, effort, cwd, allowEdits, signal, onDe
         if (used.length === 1 && MODEL_ID.test(used[0])) replyModel = used[0];
         replyModel ||= model;
       }
+      return progress;
     } else {
       const step = e.step_update;
       if (e.event === 'step_update' && step?.step_type === 'agent_response') emit(step.text_delta);
       if (e.event === 'step_update' && step?.step_type === 'tool') {
         onStatus?.('Using Antigravity tools');
         if (step.state === 'ERROR' && /permission denied|approval required|auto-denied/i.test(agyReason(step.tool_info?.error))) {
-          denied = /^read_?file$/i.test(step.tool_name) ? 'read' : denied || 'tool';
+          denied = agyDenial(step.tool_name);
         }
       }
       if (e.event === 'error') error = agyReason(e.error) || agyReason(e) || 'failed';
@@ -556,17 +601,17 @@ async function runCli({ id, prompt, model, effort, cwd, allowEdits, signal, onDe
         // agy can exit 0 with SUCCESS, denied_actions and a blank response.
         // A complete answer that worked around a denial is still valid.
         if (Array.isArray(result.denied_actions) && result.denied_actions.length) {
-          denied ||= 'tool';
           for (const action of result.denied_actions.slice(0, 32)) {
-            const name = typeof action === 'string' ? action : action?.tool || action?.tool_name || action?.name || action?.permission;
-            if (typeof name === 'string' && /^read_?file\b/i.test(name)) denied = 'read';
+            const kind = agyDenial(action);
+            if (!denied || kind !== 'tool') denied = kind;
           }
         }
         usage = tokens(id, result.usage);
       }
+      return e.event === 'result' || (e.event === 'step_update' && !!step?.step_type);
     }
   });
-  return execute({ id, cwd, signal, timeout: 15 * 60_000, args, input, onChunk, effort,
+  return execute({ id, cwd, signal, timeout: 15 * 60_000, idle: true, args, input, onChunk, effort,
     finish(code, stderr) {
       onChunk('\n');
       const stats = { ...(usage && { usage }), ...(quota.size && { quota: [...quota.values()] }) };

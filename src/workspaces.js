@@ -1,6 +1,7 @@
 'use strict';
 // Only identifiers from the current library go back to the host. Native folder
 // pickers supply all new roots and linked working directories.
+const { projectPending, projectTitle, saveProject, projects, projectAction } = (() => {
 let libraryState,projectIntent=false;
 const storageLabels=['Source','Docs','References','Assets','Deliverables','Swarm'];
 const projectSources={gambit:'Gambit',codex:'Codex',claude:'Claude',antigravity:'Antigravity',nyquest:'Nyquest',
@@ -296,3 +297,5 @@ async function projectAction(op,arg){
     }
   }
 }
+return { projectPending, projectTitle, saveProject, projects, projectAction };
+})();

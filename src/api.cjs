@@ -28,8 +28,8 @@ function validateTool(id, key, model) {
   // Nyquest grounds the prompt in its own router before model dispatch.
   if (id === 'nyquest') return;
   const supported = id === 'openai'
-    ? /^gpt-(?:6(?:\.[23])?-astra|6(?:\.[12])?-sol|6\.1-terra|6-luna|5\.6(?:-sol|-terra|-luna)?|5\.5|5\.4(?:-mini|-nano)?)(?:-\d{4}-\d{2}-\d{2})?$/
-    : /^claude-(?:(?:sonnet|opus|haiku)-5-5|(?:fable|mythos)-5(?:-[12])?|(?:sonnet|opus)-5|opus-4-[5-8]|sonnet-4-[56]|haiku-4-5)(?:-\d{8})?$/;
+    ? /^gpt-(?:(?:[6-9]|\d{2,})(?:\.\d+)?-(?:astra|sol|terra|luna)|5\.6(?:-sol|-terra|-luna)?|5\.5|5\.4(?:-mini|-nano)?)(?:-\d{4}-\d{2}-\d{2})?$/
+    : /^claude-(?:(?:sonnet|opus|haiku)-(?:5-[5-9]|5-\d{2,}|[6-9](?:-\d+)?)|(?:fable|mythos)-[5-9](?:-\d+)?|(?:sonnet|opus)-5|opus-4-[5-8]|sonnet-4-[56]|haiku-4-5)(?:-\d{8})?$/;
   if (!supported.test(name)) {
     throw new ApiError('This tool is unavailable for the selected model. Choose the provider default or turn off the tool.');
   }
@@ -53,9 +53,9 @@ const extended = [...basic, 'xhigh'];
 const full = [...extended, 'max'];
 const rules = {
   openai: [
-    [/^gpt-(?:6(?:\.2|\.3)?-astra|6\.2-sol)$/, full],
     [/^gpt-6\.1-sol$/, full, 'medium'],
     [/^gpt-(?:6-sol|6\.1-terra|6-luna|5\.6(?:-sol|-terra|-luna)?)$/, ['none', ...full], 'medium'],
+    [/^gpt-(?:(?:6(?:\.[2-9]|\.\d{2,})?|[7-9](?:\.\d+)?)-(?:astra|sol)|(?:6(?:\.[2-9]|\.\d{2,})|[7-9](?:\.\d+)?)-(?:terra|luna))$/, full],
     [/^gpt-5\.5$/, ['none', ...extended], 'medium'],
     [/^gpt-5\.(?:4(?:-mini|-nano)?|2)$/, ['none', ...extended], 'none'],
     [/^gpt-5\.1$/, ['none', ...basic], 'none'],
@@ -65,7 +65,7 @@ const rules = {
   ],
   anthropic: [
     [/^claude-(?:opus|haiku)-5-5$/, full, 'medium'],
-    [/^claude-(?:sonnet-5(?:-5)?|opus-5|opus-4-[78]|(?:fable|mythos)-5(?:-[12])?)$/, full, 'high'],
+    [/^claude-(?:sonnet-5(?:-5)?|opus-5|opus-4-[78]|(?:fable|mythos)-[5-9](?:-\d+)?|(?:sonnet|opus|haiku)-(?:5-[6-9]|5-\d{2,}|[6-9](?:-\d+)?))$/, full, 'high'],
     [/^claude-(?:opus|sonnet)-4-6$/, [...basic, 'max'], 'high'],
     [/^claude-opus-4-5$/, basic, 'high']
   ],
@@ -628,7 +628,7 @@ async function runTools(options, route, data) {
   if (options.tool) throw new ApiError('Use either provider tools or MCP tools for this message.');
   const { tools, schemas } = describeTools(id, toolbox);
   data.tools = tools;
-  if (id === 'openai') data.input = [{ role: 'user', content: data.input }];
+  if (id === 'openai' && !Array.isArray(data.input)) data.input = [{ role: 'user', content: data.input }];
   const seen = new Set(), result = { text: '' };
   let round = 0;
   try {
@@ -712,6 +712,13 @@ async function runTools(options, route, data) {
   }
 }
 
+function structuredMessages(options) {
+  const list = options.messages;
+  if (!Array.isArray(list) || list.length < 2) return null;
+  if (!list.every(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())) return null;
+  return list.map(({ role, content }) => ({ role, content }));
+}
+
 async function runApi(options) {
   const { id, prompt, onStatus, effort = '', tool = '' } = options;
   if (!Object.hasOwn(defaults, id)) throw new ApiError('Choose an API provider.');
@@ -724,9 +731,10 @@ async function runApi(options) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw new ApiError('Enter a message.');
   const data = { model, stream: true };
   let route = '/chat/completions';
+  const multi = !options.textMcp && !(id === 'nyquest' && tool === 'webSearch') ? structuredMessages(options) : null;
   if (id === 'openai') {
     route = '/responses';
-    data.input = prompt;
+    data.input = multi || prompt;
     data.store = false;
     if (effort) data.reasoning = { effort };
     if (tool) {
@@ -737,10 +745,18 @@ async function runApi(options) {
     }
   } else {
     data.messages = id === 'local' && options.textMcp && options.reviewedMessages ?
-      options.reviewedMessages : [{ role: 'user', content: prompt }];
+      options.reviewedMessages : multi || [{ role: 'user', content: prompt }];
     if (id === 'anthropic') {
       route = '/messages';
       data.max_tokens = 16384;
+      // Place an ephemeral cache breakpoint at the end of the stable history
+      // prefix so multi-turn chats reuse Anthropic prompt caching.
+      if (multi && multi.length >= 3) {
+        const bp = multi.length - 2;
+        data.messages = multi.map((m, i) => i === bp
+          ? { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] }
+          : m);
+      }
       if (effort) data.output_config = { effort };
       if (tool) data.tools = [tool === 'webSearch'
         ? { type: 'web_search_20250305', name: 'web_search', max_uses: 3 }

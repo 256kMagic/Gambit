@@ -198,6 +198,36 @@ test('Antigravity reports a denied read on empty SUCCESS without retrying or los
   assert.equal(calls.length, 1);
 });
 
+test('a blocked Antigravity shell command is distinct from a read, without leaking arguments or replaying a turn', async t => {
+  const samples = [
+    { step: 'Bash', actions: [{}] },
+    { actions: [{ permission: 'command(SECRET)', tool: 'unknown' }] },
+    { actions: ['RunCommand'] },
+    { stderr: 'Print mode: soft-denying tool confirmation "Bash" at step 2' },
+    { stderr: 'a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.' }
+  ];
+  let index = 0;
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    const { step, actions, stderr } = samples[index++];
+    if (step) child.send({ event:'step_update', step_update:{step_type:'tool', state:'ERROR',
+      tool_name:step, tool_info:{error:'Permission denied: SECRET'}} });
+    if (stderr) child.stderr.write(stderr);
+    child.send({event:'result', result:{status:'SUCCESS',response:'',denied_actions:actions,
+      usage:{input_tokens:12,output_tokens:3}}});
+    child.finish();
+  }));
+  for (const sample of samples) {
+    await assert.rejects(runCli({id:'antigravity',cwd,prompt,allowEdits:true,accessLevel:'full',chatAccess:'project'}), e => {
+      assert.equal(e.code,'AGY_COMMAND');
+      assert.match(e.message,/terminal command/);
+      assert.doesNotMatch(e.message,/SECRET|excerpt/);
+      assert.deepEqual(e.usage,{input:12,output:3});
+      return true;
+    },JSON.stringify(sample));
+  }
+  assert.equal(calls.length,samples.length);
+});
+
 test('Antigravity accepts a complete answer even when a file read was denied', async t => {
   const calls = installMock(t, child => child.stdin.on('finish', () => {
     child.send({ event: 'result', result: { status: 'SUCCESS', response: 'Please attach the document.',
@@ -289,16 +319,24 @@ test('full project access uses provider-scoped network and command options for o
       assert.equal(config.agentMode,'accept-edits');
       assert.equal(config.enableTerminalSandbox,true);
       assert.equal(config.toolPermission,'proceed-in-sandbox');
-      assert.deepEqual(config.permissions.allow,['read_url(docs.example.org)']);
-      assert.deepEqual(config.permissions.deny,['mcp(*)','execute_url(*)','unsandboxed(*)']);
+      assert.deepEqual(config.permissions.allow,['command(*)','read_url(docs.example.org)']);
+      assert.match(JSON.parse(input).message.content,/built-in file search/);
+      assert.deepEqual(config.permissions.deny,['mcp(*)','execute_url(*)']);
     }
     // Another chat runs immediately with a different grant on this provider.
-    for (const override of [{accessLevel:'read'},{accessLevel:'edit'},{allowEdits:false},{allowEdits:'true'},
-      {accessLevel:'FULL'},{chatAccess:'context'},{chatAccess:'empty'}]) {
+    const readOnly = [{accessLevel:'read'},{allowEdits:false},{allowEdits:'true'},
+      {accessLevel:'FULL'},{chatAccess:'context'},{chatAccess:'empty'}];
+    const editsOnly = [{accessLevel:'edit'}];
+    if(id==='antigravity') editsOnly.push({chatAccess:undefined},{formatSearch:true},{accessLevel:undefined});
+    for (const override of [...readOnly,...editsOnly]) {
       await assert.rejects(runCli({...access,...override}), /did not finish/);
       const other=calls.at(-1);
       assert.doesNotMatch(other.args.join(' '),/--search|network_access|Bash|PowerShell|WebFetch|WebSearch|proceed-in-sandbox|read_url\(docs/);
-      if (override.accessLevel!=='edit') {
+      if (other.args.includes('--settings')) {
+        const allow=JSON.parse(other.args[other.args.indexOf('--settings')+1]).permissions.allow;
+        assert.ok(!allow?.includes('command(*)'));
+      }
+      if (readOnly.includes(override)) {
         assert.ok(other.args.includes({codex:'read-only',claude:'dontAsk',antigravity:'plan'}[id]));
       }
     }
@@ -316,7 +354,7 @@ test('Antigravity full access only grants bounded HTTPS domain reads from the cu
   const grants=async values=>{
     await assert.rejects(runCli({...opts,...values}), /did not finish/);
     const {args}=calls.at(-1);
-    return JSON.parse(args[args.indexOf('--settings')+1]).permissions.allow;
+    return JSON.parse(args[args.indexOf('--settings')+1]).permissions.allow.filter(rule=>rule.startsWith('read_url('));
   };
   assert.deepEqual(await grants({question}),['read_url(docs.example.org)','read_url(example.com)']);
   assert.deepEqual(await grants({}),[]);
@@ -337,6 +375,73 @@ test('incomplete and failed runs never become replies, nor expose raw diagnostic
   await assert.rejects(runCli({ id: 'codex', prompt, cwd }), /did not finish/);
   await assert.rejects(runCli({ id: 'claude', prompt, cwd }), e => e.status === 429 && !e.message.includes('SECRET'));
   await assert.rejects(runCli({ id: 'antigravity', prompt, cwd }), e => /sign-in/.test(e.message) && !e.message.includes('SECRET'));
+});
+
+test('a CLI chat can work past 15 minutes when its own provider keeps reporting progress', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const minute=60_000;
+  const samples=[
+    ['antigravity',{event:'step_update',step_update:{step_type:'tool',tool_name:'Edit',state:'RUNNING'}},
+      [{event:'result',result:{status:'SUCCESS',response:'Finished'}}]],
+    ['codex',{type:'item.started',item:{type:'command_execution'}},
+      [{type:'item.completed',item:{type:'agent_message',text:'Finished'}},{type:'turn.completed'}]],
+    ['claude',{type:'stream_event',event:{type:'content_block_delta',delta:{text_delta:'Finished'}}},
+      [{type:'result',subtype:'success',result:'Finished'}]]
+  ];
+  let sample;
+  const calls=installMock(t,child=>child.stdin.on('finish',()=>{
+    const [,progress,final]=sample;
+    t.mock.timers.tick(10*minute);
+    child.send(progress);
+    t.mock.timers.tick(10*minute);
+    child.send(progress);
+    t.mock.timers.tick(10*minute);
+    for(const event of final)child.send(event);
+    child.finish();
+  }));
+  for(sample of samples){
+    const result=await runCli({id:sample[0],cwd,prompt,chatAccess:'project',accessLevel:'full',allowEdits:true});
+    assert.equal(result.text,'Finished');
+    t.mock.timers.tick(16*minute);
+    assert.equal(calls.at(-1).killArgs,undefined);
+  }
+  assert.equal(calls.length,samples.length);
+});
+
+test('only real progress extends a chat, and a stalled run stops once without replaying partial work', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const minute=60_000;
+  const calls=installMock(t,child=>child.stdin.on('finish',()=>{
+    t.mock.timers.tick(10*minute);
+    child.send({event:'step_update',step_update:{step_type:'agent_response',text_delta:'partial'}});
+    t.mock.timers.tick(14*minute);
+    child.stderr.write('diagnostic noise');
+    child.stdout.write('not JSON\n');
+    child.send({event:'heartbeat'});
+    t.mock.timers.tick(minute);
+    child.send({event:'result',result:{status:'SUCCESS',response:'late'}});
+    child.finish();
+  }));
+  await assert.rejects(runCli({id:'antigravity',cwd,prompt}),e=>{
+    assert.equal(e.code,'CLI_IDLE_TIMEOUT');
+    assert.match(e.message,/Antigravity.*15 minutes/);
+    assert.doesNotMatch(e.message,/partial|late|noise/);
+    return true;
+  });
+  assert.equal(calls.length,1);
+  if(process.platform==='win32')assert.ok(calls[0].killArgs);
+  else assert.equal(calls[0].child.killed,true);
+});
+
+test('CLI metadata requests keep a fixed deadline even if they produce output', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  installMock(t,child=>child.stdin.on('finish',()=>{
+    t.mock.timers.tick(19_000);
+    child.stdout.write('{"quota":{}}\n');
+    t.mock.timers.tick(1_000);
+    child.finish();
+  }));
+  await assert.rejects(readQuota({id:'antigravity',cwd}),/CLI timed out/);
 });
 
 test('stopping a run targets its own process and prevents late callbacks', async t => {

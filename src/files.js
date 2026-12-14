@@ -1,6 +1,7 @@
 'use strict';
 // Everything in this dialog stays outside the transcript until a reviewed
 // excerpt is attached, or the user requests a separate format-only chat.
+const { openFiles, proposeReaderBuild } = (() => {
 const viewer=document.createElement('dialog');
 viewer.id='filesView';
 viewer.setAttribute('aria-label','Local file viewer');
@@ -224,3 +225,5 @@ document.addEventListener('drop',e=>{
   e.preventDefault();
   if(!viewer.open&&!document.querySelector('dialog[open]'))openFiles([...e.dataTransfer.files]);
 });
+return { openFiles, proposeReaderBuild };
+})();

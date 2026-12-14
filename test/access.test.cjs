@@ -33,6 +33,16 @@ function fixture(t){
   return {...load(),dialog,folder,other,calls,load};
 }
 
+test('composer identifies an empty working folder without confusing an unavailable path or hidden file with an empty folder',async t=>{
+  const {cmd,host,folder}=fixture(t);
+  assert.equal(host.view().folderEmpty,undefined);
+  assert.equal((await cmd('folder')).folderEmpty,true);
+  fs.writeFileSync(path.join(folder,'.gitignore'),'build');
+  assert.equal(host.view().folderEmpty,false);
+  fs.renameSync(folder,folder+'-old');
+  assert.equal(host.view().folderEmpty,undefined);
+});
+
 test('a chat remembers the selected access per actual folder across agents, tab changes and restart',async t=>{
   const {cmd,grant,host,load,folder,other,dialog,calls}=fixture(t);
   const a=(await cmd('folder')).chat.uuid;

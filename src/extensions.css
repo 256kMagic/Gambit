@@ -55,10 +55,14 @@ details.extHint summary {padding:9px 11px;border-radius:8px;cursor:pointer;backg
 .exPager{justify-content:center;margin-top:16px}
 .exCode,#popup .exPane textarea {font:13px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .exCode {overflow:auto;padding:15px;border:1px solid var(--edge);border-radius:11px;background:var(--well);max-height:33vh}
-#exReview{max-width:min(92vw,620px);color:var(--text);background:var(--bg);border:1px solid var(--edge);border-radius:16px;box-shadow:0 14px 54px var(--shadow);padding:24px;overflow-wrap:anywhere}
-#exReview .eyebrow{margin:0;color:var(--accent)}
-#exReview h2{margin:13px 0}
-#exReview::backdrop{background:#0b12246e;backdrop-filter:blur(3px)}
+#exReview.exReviewCard{margin:14px 0;padding:18px 20px;border:1px solid color-mix(in srgb,var(--warn) 55%,var(--edge));border-radius:15px;background:var(--well);box-shadow:0 6px 24px var(--shadow);overflow-wrap:anywhere}
+#exReview .exReviewHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
+#exReview .eyebrow{margin:0 0 4px;color:var(--warn)}
+#exReview h3{margin:0;font-size:16px;font-weight:650}
+#exReview p{margin:0 0 10px;color:var(--sub);font-size:13px;line-height:1.5}
+#exReview .exCode{margin:0 0 12px;max-height:240px}
+#exReview .exTimer{flex:none;padding:3px 9px;border-radius:12px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--soft);color:var(--accent)}
+#exReview .exTimer.urgent{background:var(--warning);color:var(--warn)}
 .exWindow[aria-busy=true] .exShell{cursor:progress;opacity:.72;pointer-events:none}
 .exWindow[aria-busy=true] .exShell.checking{cursor:auto;opacity:1;pointer-events:auto}
 .exShell.checking button:not([data-do="ext:page"]){opacity:.56;cursor:progress}
