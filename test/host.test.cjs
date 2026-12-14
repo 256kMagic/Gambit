@@ -629,7 +629,7 @@ test('a newer backup prevents recovery from an older profile generation', t => {
   const { host, open, vault, dir } = fixture(t);
   open();
   open();
-  const newer = vault.encryptString(JSON.stringify({...host.db,schema:2}));
+  const newer = vault.encryptString(JSON.stringify({...host.db,schema:3}));
   fs.writeFileSync(host.profile + '.bak1', newer);
   fs.writeFileSync(host.profile, 'corrupt');
   const before = fs.readdirSync(dir).sort();
@@ -672,7 +672,7 @@ test('a damaged or missing profile reopens from the newest readable backup and k
 
   // A profile from a newer build is intact. It must stay in place untouched.
   const saved = JSON.parse(vault.decryptString(fs.readFileSync(host.profile)));
-  const newer = vault.encryptString(JSON.stringify({ ...saved, schema: 2 }));
+  const newer = vault.encryptString(JSON.stringify({ ...saved, schema: 3 }));
   fs.writeFileSync(host.profile, newer);
   assert.throws(() => open(), /newer version/);
   assert.deepEqual(fs.readFileSync(host.profile), newer);

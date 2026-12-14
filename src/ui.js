@@ -769,10 +769,10 @@ async function act(op,arg='') {
   const parallel=state.running&&!state.exclusive&&!swarmActive();
   const whileBusy=['new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
     'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage',
-    'diagnostics','clearDiagnostics','copyDiagnostics',
+    'diagnostics','clearDiagnostics','copyDiagnostics','extensions',
     'projectImport','projectPin','projectVisited','projectLabel','projectResetLabel','projectEditLabel','projectDone',
     'menu','rename','star','export','branch','retry'];
-  if(sending||preparing||(state.running&&(!parallel||!whileBusy.includes(op))))
+  if(sending||preparing||(state.running&&(!parallel||(!whileBusy.includes(op)&&!op.startsWith('ext:')))))
     throw Error(parallel?'Open another chat to do this while the reply runs.':'Wait for the current operation to finish.');
   const c=state.chat, id=c.id;
   if(op==='send'||op==='confirm') return transmit(op==='confirm');

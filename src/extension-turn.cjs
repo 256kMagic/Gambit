@@ -13,11 +13,49 @@ function parseToolRequest(text) {
   try { return JSON.parse(candidate); } catch { return null; }
 }
 
-// Buffer only while output could still be a JSON (or fenced JSON) tool request.
-// Once normal prose begins, stream live deltas so users do not stare at a blank turn.
-function makeSafeDelta(onDelta, allowDirect) {
+function sharesPrefix(actual, expected) {
+  const len = Math.min(actual.length, expected.length);
+  return actual.slice(0, len) === expected.slice(0, len);
+}
+
+// Check whether buffered output could still become a JSON or fenced-JSON tool
+// envelope for this turn's one-time tag. Normal prose, inline code, non-JSON
+// fences, and ordinary JSON objects fail immediately and stream live.
+function couldBeToolRequestPrefix(text, tag) {
+  const s = text.trimStart();
+  if (!s) return true;
+  const key = JSON.stringify(tag);
+  let body = s;
+  if (s[0] === '`') {
+    if (s.length < 3) return '`'.repeat(s.length) === s;
+    if (!s.startsWith('```')) return false;
+    const nl = s.indexOf('\n');
+    if (nl === -1) {
+      const header = s.slice(3).replace(/\r$/, '');
+      const trimmed = header.replace(/[ \t]+$/, '');
+      if (!trimmed) return true;
+      const lower = trimmed.toLowerCase();
+      if (lower.length > 4 || !'json'.startsWith(lower)) return false;
+      if (header.length > trimmed.length && lower !== 'json') return false;
+      return true;
+    }
+    const header = s.slice(3, nl).replace(/\r$/, '').trim().toLowerCase();
+    if (header && header !== 'json') return false;
+    body = s.slice(nl + 1).trimStart();
+    if (!body) return true;
+  }
+  if (body[0] !== '{') return false;
+  const rest = body.slice(1).trimStart();
+  if (!rest) return true;
+  return sharesPrefix(rest, key);
+}
+
+// Buffer only while output could still be a tool request for this turn's tag.
+// Once normal prose, code, or ordinary JSON begins, stream live deltas.
+function makeSafeDelta(onDelta, allowDirect, tag) {
   if (typeof onDelta !== 'function') return undefined;
   if (allowDirect) return onDelta;
+  const key = JSON.stringify(tag);
   let decided = false, streaming = false, buffer = '';
   return chunk => {
     if (typeof chunk !== 'string' || !chunk) return;
@@ -26,10 +64,15 @@ function makeSafeDelta(onDelta, allowDirect) {
       return;
     }
     buffer += chunk;
-    const first = buffer.trimStart()[0];
-    if (!first) return;
+    if (buffer.includes(tag) || buffer.includes(key)) {
+      decided = true;
+      streaming = false;
+      buffer = '';
+      return;
+    }
+    if (buffer.length <= 512 && couldBeToolRequestPrefix(buffer, tag)) return;
     decided = true;
-    if (first === '{' || first === '`') {
+    if (buffer.includes('gambit_')) {
       streaming = false;
       buffer = '';
       return;
@@ -62,7 +105,7 @@ async function assistedCli(send, options, toolbox) {
       options.signal.throwIfAborted();
       options.onStatus?.(round?'Reviewing tool result…':'Working with selected tools…');
       const spentSingleUse=toolbox.singleUse&&round>0;
-      const onDelta=makeSafeDelta(options.onDelta,spentSingleUse);
+      const onDelta=makeSafeDelta(options.onDelta,spentSingleUse,tag);
       const reply=await send({...options,prompt,onDelta,
         ...(options.textMcp&&!toolbox.singleUse&&{reviewedMessages:messages.slice()})});
       options.signal.throwIfAborted();

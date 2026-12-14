@@ -1,8 +1,10 @@
 # Gambit for Windows
 
-Gambit 0.17.2 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.17.3 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
 
-[Windows test release](https://github.com/256kMagic/Gambit/releases/tag/v0.17.2) · [Second PC checklist](START-HERE.txt) · [Build from source](SETUP.md) · [Get started](#get-started) · [Plugins & MCP](EXTENSIONS.md) · [Opening files](FILES.md) · [Plan and research](PLAN.md)
+[Windows test release](https://github.com/256kMagic/Gambit/releases/tag/v0.17.3) · [Second PC checklist](START-HERE.txt) · [Build from source](SETUP.md) · [Get started](#get-started) · [Plugins & MCP](EXTENSIONS.md) · [Opening files](FILES.md) · [Plan and research](PLAN.md)
+
+**New in 0.17.3** · Profile schema v2 stores conversation transcripts in per-thread encrypted files with atomic rollback and single-thread salvage recovery. Active CLI chats continue past 15 minutes while reporting progress (capped at 15 minutes idle and 2 hours total). Inline MCP and Antigravity project-command approvals run without blocking other tabs, with verbatim Windows command quoting, TOCTOU-checked snapshot refreshes, configurable handoff limits up to 256,000 characters, structured API handoffs, and redacted local diagnostics.
 
 **New in 0.17.1** · Try the portable x64 package with a fresh Windows profile. It includes the terminal runtime. Basic file previews work without Codex Python. Gambit keeps three encrypted profile backups and shows the running version in Settings.
 

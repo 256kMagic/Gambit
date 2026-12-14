@@ -9,7 +9,7 @@ const { initial, thread, packet, contextCaps } = require('../src/core.cjs');
 const { runApi, apiEfforts, validateTool } = require('../src/api.cjs');
 const { assistedCli, parseToolRequest } = require('../src/extension-turn.cjs');
 const { Diagnostics, classifyFailure } = require('../src/diagnostics.cjs');
-const { COMMAND_TOOL, runApprovedCommand } = require('../src/command-review.cjs');
+const { COMMAND_TOOL, validateCommandArgs, trimIncompleteUtf8, runApprovedCommand, mergeToolboxes } = require('../src/command-review.cjs');
 
 function makeHost(t) {
   const tmp = fs.mkdtempDisposableSync(path.join(__dirname, 'gambit-imp-'));
@@ -238,6 +238,7 @@ test('per-thread encrypted storage isolates thread bodies from index, skips thre
   // Thread content must NOT be stored plaintext in threadFile OR inline inside relay-v1.bin.
   assert.ok(!fs.readFileSync(threadFile).includes('Sensitive thread note alpha'));
   const indexDoc = JSON.parse(vault.decryptString(fs.readFileSync(host.profile)));
+  assert.equal(indexDoc.schema, 2);
   assert.equal(indexDoc.threads[0].external, true);
   assert.deepEqual(indexDoc.threads[0].turns, []);
   assert.equal(indexDoc.threads[0].notes, '');
@@ -343,4 +344,137 @@ test('Antigravity per-command interactive review pauses for inline approval, run
   assert.equal(out.truncated, true);
   assert.ok(out.stdout.startsWith('hello-ga'));
   await assert.rejects(runApprovedCommand({ command: 'echo hi', cwd: '\\\\server\\share' }), /local project folder/i);
+});
+
+test('0.17.3 hardening: quoted Windows commands, control/bidi rejection, UTF-8 bounds, and mergeToolboxes', async t => {
+  // Quoted commands execute verbatim without libuv quote-escaping corruption.
+  const quoted = await runApprovedCommand({ command: 'node -e "console.log(123)"', cwd: process.cwd() });
+  assert.equal(quoted.exitCode, 0);
+  assert.equal(quoted.stdout.trim(), '123');
+  if (process.platform === 'win32') {
+    const dirQuoted = await runApprovedCommand({ command: 'dir "src"', cwd: process.cwd() });
+    assert.equal(dirQuoted.exitCode, 0);
+    const echoQuoted = await runApprovedCommand({ command: 'echo "hello world"', cwd: process.cwd() });
+    assert.equal(echoQuoted.exitCode, 0);
+    assert.equal(echoQuoted.stdout.trim(), '"hello world"');
+  }
+
+  // Control characters, newlines, ANSI escapes, and Unicode bidi overrides are rejected.
+  for (const bad of ['echo hi\necho second', 'echo hi\recho second', 'echo \x1b[31mred', 'echo \u202efake']) {
+    assert.throws(() => validateCommandArgs({ command: bad }), /single-line|control/i);
+  }
+  assert.throws(() => validateCommandArgs({ command: 'echo ok', reason: 'bad \u202e reason' }), /reason/i);
+  assert.throws(() => validateCommandArgs({ command: 'echo ok', reason: 'bad \x1b[31m' }), /reason/i);
+
+  // UTF-8 boundary trimming never splits multi-byte code points.
+  const emojiBuf = Buffer.from('A😀B', 'utf8'); // 1 + 4 + 1 bytes
+  assert.equal(trimIncompleteUtf8(emojiBuf.subarray(0, 3)).toString('utf8'), 'A');
+  assert.equal(trimIncompleteUtf8(emojiBuf.subarray(0, 5)).toString('utf8'), 'A😀');
+  assert.ok(!trimIncompleteUtf8(emojiBuf.subarray(0, 4)).toString('utf8').includes('\uFFFD'));
+
+  // mergeToolboxes preserves singleUse and rejects colliding tool names.
+  const singlePrimary = { tools: [{ name: 'mcp_one' }], singleUse: true, colabOpen: true, call: async () => 'p' };
+  const cmdSecondary = { tools: [{ name: COMMAND_TOOL }], singleUse: false, colabOpen: false, call: async () => 's' };
+  const merged = mergeToolboxes(singlePrimary, cmdSecondary);
+  assert.equal(merged.singleUse, true);
+  assert.equal(merged.colabOpen, true);
+  assert.equal(await merged.call('mcp_one', {}), 'p');
+  assert.equal(await merged.call(COMMAND_TOOL, {}), 's');
+  assert.throws(() => mergeToolboxes(
+    { tools: [{ name: COMMAND_TOOL }], singleUse: false, call: async () => 'p' },
+    cmdSecondary
+  ), /Conflicting tool name/);
+});
+
+test('0.17.3 storage recovery: schema v1 upgrades to v2, single corrupted thread salvages cleanly, and failed index write rolls back', async t => {
+  const { host, tmp, vault } = makeHost(t);
+  await host.command('scan');
+
+  // Thread 1 and Thread 2 both have external bodies.
+  const t1 = host.view().chat.uuid;
+  await host.command('notes', { text: 'Thread 1 doomed note' });
+  const p1 = await host.command('preview', { text: 'T1 question' });
+  await host.command('send', { text: 'T1 question', signature: p1.signature });
+
+  const t2View = await host.command('new', { id: 'claude' });
+  const t2 = t2View.chat.uuid;
+  await host.command('notes', { text: 'Thread 2 intact note' });
+  const p2 = await host.command('preview', { text: 'T2 question' });
+  await host.command('send', { text: 'T2 question', signature: p2.signature });
+
+  // Corrupt BOTH primary and .bak of Thread 1; leave Thread 2 intact.
+  const t1File = path.join(tmp.path, 'threads', t1 + '.bin');
+  fs.writeFileSync(t1File, 'corrupt-primary');
+  fs.writeFileSync(t1File + '.bak', 'corrupt-backup');
+
+  const salvaged = new Host({
+    dir: tmp.path, vault, dialog: { directory: async () => tmp.path },
+    cli: { discover: async () => ({}), runCli: async () => ({ text: '' }) },
+    api: { checkApi: async () => ({ models: [] }), runApi: async () => ({ text: '' }) },
+    readMeters: async () => ({}), push: () => {}
+  });
+  assert.equal(salvaged.recovered.backup, 'partial thread recovery');
+  assert.match(salvaged.recovered.damaged, new RegExp('^' + t1 + '\\.bin\\.damaged-\\d+$'));
+  const kept = salvaged.db.threads.find(x => x.uuid === t2);
+  const broken = salvaged.db.threads.find(x => x.uuid === t1);
+  assert.equal(kept.notes, 'Thread 2 intact note');
+  assert.equal(kept.turns.length, 1);
+  assert.match(broken.failure, /damaged/i);
+
+  // Legacy schema 1 inline profile loads and migrates to schema 2.
+  const legacyDir = fs.mkdtempDisposableSync(path.join(__dirname, 'gambit-v1-'));
+  t.after(() => legacyDir.remove());
+  const legacyDb = { ...initial(), schema: 1 };
+  legacyDb.threads[0].notes = 'Legacy v1 note';
+  legacyDb.threads[0].turns.push({ id: 'codex', at: Date.now(), question: 'Old Q', answer: 'Old A' });
+  fs.writeFileSync(path.join(legacyDir.path, 'relay-v1.bin'), vault.encryptString(JSON.stringify(legacyDb)));
+  const migrated = new Host({
+    dir: legacyDir.path, vault, dialog: { directory: async () => legacyDir.path },
+    cli: { discover: async () => ({}), runCli: async () => ({ text: '' }) },
+    api: { checkApi: async () => ({ models: [] }), runApi: async () => ({ text: '' }) },
+    readMeters: async () => ({}), push: () => {}
+  });
+  assert.equal(migrated.db.schema, 2);
+  assert.equal(migrated.view().chat.notes, 'Legacy v1 note');
+  assert.equal(migrated.view().chat.turns[0].answer, 'Old A');
+  const savedIndex = JSON.parse(vault.decryptString(fs.readFileSync(migrated.profile)));
+  assert.equal(savedIndex.schema, 2);
+
+  // Failed index write rolls back staged thread file.
+  const t2File = path.join(tmp.path, 'threads', t2 + '.bin');
+  const originalT2Bytes = fs.readFileSync(t2File);
+  const origWriteAtomic = salvaged.store.writeAtomic.bind(salvaged.store);
+  salvaged.store.writeAtomic = (file, bytes, keepBackup) => {
+    if (file === salvaged.profile) throw Error('Simulated index write failure');
+    return origWriteAtomic(file, bytes, keepBackup);
+  };
+  await assert.rejects(salvaged.command('notes', { text: 'Should roll back' }), /Simulated index write failure/);
+  assert.deepEqual(fs.readFileSync(t2File), originalT2Bytes);
+});
+
+test('0.17.3 UX: code-first replies stream live in assistedCli and Plugins & MCP stays open while active tab runs', async t => {
+  const toolbox = { tools: [{ name: 't1', description: 'd', inputSchema: { type: 'object' } }], call: async () => 'nope' };
+  for (const sample of ['`package.json` holds metadata.', '```js\nconst x = 1;\n```', '{"status":"ok"}']) {
+    const deltas = [];
+    const reply = await assistedCli(async opts => {
+      for (let i = 0; i < sample.length; i += 4) opts.onDelta?.(sample.slice(i, i + 4));
+      return { text: sample };
+    }, { prompt: 'Answer', signal: new AbortController().signal, onDelta: d => deltas.push(d) }, toolbox);
+    assert.equal(reply.text, sample);
+    assert.equal(deltas.join(''), sample);
+  }
+
+  // Opening Plugins & MCP list succeeds while the active chat tab has a running reply.
+  const { host, backend } = makeHost(t);
+  await host.command('scan');
+  const gate = Promise.withResolvers();
+  backend.reply = () => gate.promise;
+  const activeUuid = host.view().chat.uuid;
+  const preview = await host.command('preview', { text: 'Long running task' });
+  const running = host.command('send', { text: 'Long running task', signature: preview.signature });
+  assert.ok(host.jobs.has(activeUuid));
+  const list = await host.command('extension', { id: 'codex', uuid: activeUuid, action: 'list' });
+  assert.ok(Array.isArray(list));
+  gate.resolve({ text: 'Done', usage: { input: 2, output: 2 } });
+  await running;
 });

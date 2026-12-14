@@ -75,6 +75,26 @@ async function read(r, start, count) {
     return b.subarray(0,bytesRead);
   } finally {await handle.close();}
 }
+async function readLocalText(file, maxBytes) {
+  const drives=new Map();
+  const stat=await local(file,drives);
+  ensure(stat.size<=maxBytes,'File too large. Choose a smaller text file.');
+  const handle=await fsp.open(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));
+  try {
+    ensure(same(await handle.stat(),stat),'The file changed. Try again.');
+    const buf=Buffer.allocUnsafe(stat.size);
+    let offset=0;
+    while(offset<stat.size){
+      const {bytesRead}=await handle.read(buf,offset,stat.size-offset,offset);
+      ensure(bytesRead>0,'The file changed. Try again.');
+      offset+=bytesRead;
+    }
+    ensure(same(await handle.stat(),stat)&&same(await local(file,drives),stat),'The file changed. Try again.');
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(buf);
+    ensure(!text.includes('\0'),'Choose a UTF-8 text file.');
+    return text;
+  } finally {await handle.close();}
+}
 async function worker(r,page,signal) {
   const override=process.env.GAMBIT_READER_PYTHON;
   const python=override||defaultPython;
@@ -281,4 +301,4 @@ function reader() {
   }
   return {open,release,page,handle,convert,info:token=>get(token).item};
 }
-module.exports={reader,byteRange,topicFor,researchPrompt,local:file=>local(file)};
+module.exports={reader,byteRange,topicFor,researchPrompt,local:file=>local(file),readLocalText};

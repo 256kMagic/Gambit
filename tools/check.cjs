@@ -116,11 +116,19 @@ for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   }
 }
 
-// Verify package.json version matches README.md.
+// Verify package.json version matches README.md, SETUP.md, and START-HERE.txt.
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 if (!readme.includes('Gambit ' + pkg.version)) {
   errors.push(`Version mismatch: package.json is ${pkg.version}, but README.md does not mention "Gambit ${pkg.version}".`);
+}
+const setup = fs.readFileSync(path.join(root, 'SETUP.md'), 'utf8');
+if (!setup.includes('v' + pkg.version)) {
+  errors.push(`Version mismatch: package.json is ${pkg.version}, but SETUP.md does not reference "v${pkg.version}".`);
+}
+const startHere = fs.readFileSync(path.join(root, 'START-HERE.txt'), 'utf8');
+if (!startHere.includes('v' + pkg.version)) {
+  errors.push(`Version mismatch: package.json is ${pkg.version}, but START-HERE.txt does not reference "v${pkg.version}".`);
 }
 
 // Verify jsconfig.json & renderer.d.ts.

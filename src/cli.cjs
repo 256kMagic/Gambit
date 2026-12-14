@@ -423,7 +423,7 @@ function terminate(child) {
 }
 
 // Single shared process lifecycle for agent runs and quota reads.
-async function execute({ id, cwd, signal, timeout, idle = false, args, input, onChunk, finish, effort }) {
+async function execute({ id, cwd, signal, timeout, idle = false, maxDuration = 0, args, input, onChunk, finish, effort }) {
   signal?.throwIfAborted();
   const cli = await findCli(id);
   if (!cli.available) throw new Error(cli.detail);
@@ -439,7 +439,8 @@ async function execute({ id, cwd, signal, timeout, idle = false, args, input, on
     let size = 0;
     let stderr = '';
     // Chat work can outlast a single deadline. Only parsed progress from
-    // this run renews it. Account, catalog and extension checks stay bounded.
+    // this run renews it, up to an overall wall-clock ceiling. Account,
+    // catalog and extension checks stay bounded by a fixed timeout.
     function expire() {
       if (!idle) return stop(new Error('CLI timed out. Check usage before retrying.'));
       const message = CLIS[id].name + ' reported no progress for ' + timeout / 60_000 +
@@ -447,9 +448,15 @@ async function execute({ id, cwd, signal, timeout, idle = false, args, input, on
       stop(Object.assign(new Error(message), { code: 'CLI_IDLE_TIMEOUT' }));
     }
     let timer = setTimeout(expire, timeout);
+    const ceilingTimer = maxDuration > 0 ? setTimeout(() => {
+      const message = CLIS[id].name + ' exceeded the ' + Math.round(maxDuration / 60_000) +
+        '-minute total runtime limit. Changes may be saved. Check your project before continuing.';
+      stop(Object.assign(new Error(message), { code: 'CLI_MAX_DURATION' }));
+    }, maxDuration) : null;
     function clear() {
       settled = true;
       clearTimeout(timer);
+      if (ceilingTimer) clearTimeout(ceilingTimer);
       signal?.removeEventListener('abort', cancel);
     }
     function stop(error) {
@@ -611,7 +618,7 @@ async function runCli({ id, prompt, model, effort, cwd, allowEdits, signal, onDe
       return e.event === 'result' || (e.event === 'step_update' && !!step?.step_type);
     }
   });
-  return execute({ id, cwd, signal, timeout: 15 * 60_000, idle: true, args, input, onChunk, effort,
+  return execute({ id, cwd, signal, timeout: 15 * 60_000, idle: true, maxDuration: 120 * 60_000, args, input, onChunk, effort,
     finish(code, stderr) {
       onChunk('\n');
       const stats = { ...(usage && { usage }), ...(quota.size && { quota: [...quota.values()] }) };

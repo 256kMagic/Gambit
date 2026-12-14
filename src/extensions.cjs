@@ -677,7 +677,8 @@ class Extensions {
     return result;
   }
   async command(data){
-    check(!this.host.lock&&!this.host.active&&!this.controller,'Finish the current action first.');
+    const exclusive='exclusive' in this.host ? this.host.exclusive : this.host.active;
+    check(!this.host.lock&&!exclusive&&!this.controller,'Finish the current action first.');
     this.controller=new AbortController();
     const useForeground='foreground' in this.host;
     if(useForeground)this.host.foreground=true;

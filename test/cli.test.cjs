@@ -433,6 +433,26 @@ test('only real progress extends a chat, and a stalled run stops once without re
   else assert.equal(calls[0].child.killed,true);
 });
 
+test('continuous progress cannot keep a chat CLI running past the 2-hour wall-clock ceiling', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const minute=60_000;
+  const calls=installMock(t,child=>child.stdin.on('finish',()=>{
+    for(let i=0;i<13;i++){
+      t.mock.timers.tick(10*minute);
+      child.send({event:'step_update',step_update:{step_type:'tool'}});
+    }
+    child.finish();
+  }));
+  await assert.rejects(runCli({id:'antigravity',cwd,prompt}),e=>{
+    assert.equal(e.code,'CLI_MAX_DURATION');
+    assert.match(e.message,/120-minute total runtime limit/);
+    return true;
+  });
+  assert.equal(calls.length,1);
+  if(process.platform==='win32')assert.ok(calls[0].killArgs);
+  else assert.equal(calls[0].child.killed,true);
+});
+
 test('CLI metadata requests keep a fixed deadline even if they produce output', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
   installMock(t,child=>child.stdin.on('finish',()=>{

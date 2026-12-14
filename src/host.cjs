@@ -513,17 +513,15 @@ class Host {
         const items = [];
         const fileReader = require('./file-reader.cjs');
         for (const file of picked) {
-          await fileReader.local(file);
+          const source = await fileReader.readLocalText(file, 160000);
           const name = path.basename(file);
-          const source = readText(file, 160000);
           items.push({ name, text: source, sourcePath: path.resolve(file) });
         }
         staged = { items };
       } else if (op === 'refreshSnapshot') {
         const target = chat.files.find(f => f.uuid === data.uuid);
         check(target?.sourcePath, 'This snapshot cannot be refreshed from disk.');
-        await require('./file-reader.cjs').local(target.sourcePath);
-        const source = readText(target.sourcePath, 160000);
+        const source = await require('./file-reader.cjs').readLocalText(target.sourcePath, 160000);
         staged = { uuid: target.uuid, source };
       } else if (['projectRoot','projectCreate','projectFiles'].includes(op)) {
         staged = await workspace.prepare(this, op, data);

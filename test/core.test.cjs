@@ -193,7 +193,8 @@ test('an interrupted send restores a draft without replaying work, even in a bac
   assert.equal(chat.turns.length, 1);
   assert.equal(chat.turns[0].id, 'claude');
   assert.throws(() => restore({ ...resumed, schema: 0 }), /profile/);
-  assert.throws(() => restore({ ...resumed, schema: 2 }), /newer version/);
+  assert.throws(() => restore({ ...resumed, schema: 3 }), /newer version/);
+  assert.equal(restore({ ...structuredClone(resumed), schema: 1 }).schema, 2);
   assert.throws(() => restore({ ...resumed, active: 'missing' }), /unavailable/);
 });
 

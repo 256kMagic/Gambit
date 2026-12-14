@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-For the portable build, download the [Windows x64 test ZIP](https://github.com/256kMagic/Gambit/releases/tag/v0.17.1), extract it to a new folder, and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
+For the portable build, download the [Windows x64 test ZIP](https://github.com/256kMagic/Gambit/releases/tag/v0.17.3), extract it to a new folder, and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
 These instructions use a standalone source checkout on Windows x64. Run PowerShell in the folder containing `package.json`, `build.cjs` and `src`. The repository contains source, lockfiles, theme icons and browser library notices. The Windows application and optional helpers are generated under `dist`.
 

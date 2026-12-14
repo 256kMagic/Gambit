@@ -19,7 +19,7 @@ function thread(id = 'codex') {
 }
 function initial() {
   const first = thread();
-  return { schema: 1, active: first.uuid, threads: [first], prefs: { threshold: 80, theme: 'ink', markVersion: 1, readLogs: true, autoQuota:true },
+  return { schema: 2, active: first.uuid, threads: [first], prefs: { threshold: 80, theme: 'ink', markVersion: 1, readLogs: true, autoQuota:true },
     configs: Object.fromEntries(providers.map(id => [id, { model: '', effort: '', budget: 50 }])),
     usage: [], secrets: {} };
 }
@@ -149,10 +149,11 @@ function finish(db, chat, response, failure) {
   chat.updated = Date.now();
 }
 function restore(db) {
-  if (Number.isInteger(db?.schema) && db.schema > 1) {
+  if (Number.isInteger(db?.schema) && db.schema > 2) {
     throw Object.assign(Error('This Gambit profile was saved by a newer version. Update Gambit to open it.'), { newer: true });
   }
-  if (db?.schema !== 1 || !Array.isArray(db.threads)) throw Error('Unknown Gambit profile.');
+  if (![1, 2].includes(db?.schema) || !Array.isArray(db.threads)) throw Error('Unknown Gambit profile.');
+  db.schema = 2;
   current(db);
   // Retire the original red default once. Future explicit choices always win.
   if (!db.prefs.markVersion) {

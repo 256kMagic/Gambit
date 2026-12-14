@@ -48,10 +48,17 @@ class ProfileStore {
     });
   }
 
+  safeUnlink(file) {
+    try {
+      if (profileIO(() => fs.lstatSync(file, { throwIfNoEntry: false })))
+        profileIO(() => fs.unlinkSync(file));
+    } catch { /* Never mask a primary error during temporary file cleanup. */ }
+  }
+
   writeAtomic(file, bytes, keepBackup = false) {
     const tmp = file + '.tmp-' + randomUUID();
     try {
-      fs.writeFileSync(tmp, bytes, { flag: 'wx', flush: true, mode: 0o600 });
+      profileIO(() => fs.writeFileSync(tmp, bytes, { flag: 'wx', flush: true, mode: 0o600 }));
       if (keepBackup) {
         try {
           const info = profileIO(() => fs.lstatSync(file, { throwIfNoEntry: false }));
@@ -61,18 +68,18 @@ class ProfileStore {
               profileIO(() => fs.copyFileSync(file, bakTmp, fs.constants.COPYFILE_EXCL));
               profileIO(() => fs.renameSync(bakTmp, file + '.bak'));
             } finally {
-              if (fs.existsSync(bakTmp)) fs.unlinkSync(bakTmp);
+              this.safeUnlink(bakTmp);
             }
           }
         } catch { /* A failed thread backup must not block saving the updated thread. */ }
       }
       profileIO(() => fs.renameSync(tmp, file));
     } finally {
-      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      this.safeUnlink(tmp);
     }
   }
 
-  readThreadBody(uuid, allowMissing = false) {
+  readThreadBody(uuid, { allowMissing = false, salvage = false } = {}) {
     const primary = this.threadPath(uuid);
     const candidates = [primary, primary + '.bak'];
     let lastError = null;
@@ -86,26 +93,46 @@ class ProfileStore {
         const parsed = JSON.parse(raw);
         check(parsed && typeof parsed === 'object' && Array.isArray(parsed.turns) &&
           Array.isArray(parsed.files) && typeof parsed.notes === 'string', 'Invalid conversation record.');
-        return { body: parsed, raw: file === primary ? raw : null };
+        return { body: parsed, raw: file === primary ? raw : null, salvaged: false, damaged: '' };
       } catch (error) {
         lastError = error;
       }
     }
-    if (allowMissing && !lastError) return { body: { turns: [], files: [], notes: '' }, raw: null };
-    throw lastError || Error('Missing conversation file for ' + uuid + '.');
+    if (allowMissing && !lastError) {
+      return { body: { turns: [], files: [], notes: '' }, raw: null, salvaged: false, damaged: '' };
+    }
+    if (salvage) {
+      let damaged = '';
+      try {
+        const info = profileIO(() => fs.lstatSync(primary, { throwIfNoEntry: false }));
+        if (info?.isFile()) {
+          const copy = primary + '.damaged-' + Date.now();
+          profileIO(() => fs.copyFileSync(primary, copy, fs.constants.COPYFILE_EXCL));
+          damaged = path.basename(copy);
+        }
+      } catch { /* Best-effort preservation of the damaged thread file. */ }
+      return { body: { turns: [], files: [], notes: '' }, raw: null, salvaged: true, damaged };
+    }
+    throw Object.assign(lastError || Error('Missing conversation file for ' + uuid + '.'), { threadError: true });
   }
 
-  hydrate(raw, fromBackup = false) {
-    if (raw?.schema !== 1 || !Array.isArray(raw.threads)) return;
+  hydrate(raw, options = {}) {
+    if (![1, 2].includes(raw?.schema) || !Array.isArray(raw.threads)) return { salvaged: [] };
     const loadedBodies = new Map();
+    const salvaged = [];
     for (const t of raw.threads) {
       if (t && typeof t === 'object' && t.external === true) {
-        const { body, raw: rawJson } = this.readThreadBody(t.uuid, fromBackup);
+        const { body, raw: rawJson, salvaged: wasSalvaged, damaged } = this.readThreadBody(t.uuid, options);
         t.turns = body.turns;
         t.files = body.files;
         t.notes = body.notes;
         delete t.external;
-        if (rawJson !== null) loadedBodies.set(t.uuid, rawJson);
+        if (wasSalvaged) {
+          t.failure ||= 'This conversation file was damaged and could not be read. A copy was preserved in the threads folder.';
+          salvaged.push({ uuid: t.uuid, damaged });
+        } else if (rawJson !== null) {
+          loadedBodies.set(t.uuid, rawJson);
+        }
       } else if (t && typeof t === 'object') {
         if (!Array.isArray(t.turns)) t.turns = [];
         if (!Array.isArray(t.files)) t.files = [];
@@ -113,6 +140,7 @@ class ProfileStore {
       }
     }
     this.threadBodies = loadedBodies;
+    return { salvaged };
   }
 
   rotate(backups) {
@@ -128,14 +156,14 @@ class ProfileStore {
         }
         profileIO(() => fs.renameSync(tmp, backups[0]));
       } finally {
-        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+        this.safeUnlink(tmp);
       }
     } catch { /* A failed backup must not block opening a readable profile. */ }
   }
 
   load(restore) {
     const backups = [1, 2, 3].map(n => this.profile + '.bak' + n);
-    let failure, damaged = '';
+    let failure, damaged = '', profileThreadError = false;
     for (const file of [this.profile, ...backups]) {
       // Only a genuinely absent file or unreadable contents justify trying
       // an older generation. A failed stat or read must leave all files alone.
@@ -146,11 +174,14 @@ class ProfileStore {
       let db;
       try {
         const raw = JSON.parse(this.vault.decryptString(bytes));
-        this.hydrate(raw, file !== this.profile);
+        this.hydrate(raw, { allowMissing: file !== this.profile, salvage: false });
         db = restore(raw);
       } catch (error) {
         if (error.newer) throw error;
-        if (file === this.profile) damaged = this.profile + '.damaged-' + Date.now();
+        if (file === this.profile) {
+          if (error.threadError) profileThreadError = true;
+          damaged = this.profile + '.damaged-' + Date.now();
+        }
         failure ??= error;
         continue;
       }
@@ -161,6 +192,23 @@ class ProfileStore {
       // Keep the original in place until save() can atomically replace it.
       if (damaged) profileIO(() => fs.copyFileSync(this.profile, damaged, fs.constants.COPYFILE_EXCL));
       return { db, recovered: { backup: path.basename(file), damaged: path.basename(damaged) } };
+    }
+    // If the main profile index itself is intact and no older backup could supply
+    // the missing/corrupt external thread body, salvage the remaining conversations
+    // instead of refusing to open the entire profile.
+    if (profileThreadError) {
+      const bytes = profileIO(() => fs.readFileSync(this.profile));
+      const raw = JSON.parse(this.vault.decryptString(bytes));
+      const { salvaged } = this.hydrate(raw, { allowMissing: true, salvage: true });
+      const db = restore(raw);
+      this.rotate(backups);
+      return {
+        db,
+        recovered: {
+          backup: 'partial thread recovery',
+          damaged: salvaged.map(s => s.damaged).filter(Boolean).join(', ')
+        }
+      };
     }
     if (failure) throw damaged ? failure : Error('The Gambit profile is missing and no backup could be read.');
     this.threadBodies = new Map();
@@ -183,6 +231,7 @@ class ProfileStore {
   }
 
   save(db, { indexOnly = false } = {}) {
+    db.schema = 2;
     const staged = [];
     const activeExternal = new Set();
     const indexThreads = db.threads.map(t => {
@@ -203,13 +252,35 @@ class ProfileStore {
       const stub = { ...t, turns: [], files: [], notes: '', external: true };
       return stub;
     });
-    const indexBytes = this.vault.encryptString(JSON.stringify({ ...db, threads: indexThreads }));
-    if (staged.length) {
-      fs.mkdirSync(this.threadsDir, { recursive: true });
-      check(fs.lstatSync(this.threadsDir).isDirectory(), 'Expected a regular threads directory.');
-      for (const item of staged) this.writeAtomic(item.file, item.bytes, true);
+    const indexBytes = this.vault.encryptString(JSON.stringify({ ...db, schema: 2, threads: indexThreads }));
+    const written = [];
+    try {
+      if (staged.length) {
+        fs.mkdirSync(this.threadsDir, { recursive: true });
+        check(fs.lstatSync(this.threadsDir).isDirectory(), 'Expected a regular threads directory.');
+        for (const item of staged) {
+          const existed = !!profileIO(() => fs.lstatSync(item.file, { throwIfNoEntry: false }))?.isFile();
+          this.writeAtomic(item.file, item.bytes, true);
+          written.push({ item, existed });
+        }
+      }
+      this.writeAtomic(this.profile, indexBytes, false);
+    } catch (error) {
+      // Roll back staged thread writes if the index commit did not succeed.
+      for (const { item, existed } of written.reverse()) {
+        try {
+          if (existed) {
+            const bak = item.file + '.bak';
+            if (profileIO(() => fs.lstatSync(bak, { throwIfNoEntry: false }))?.isFile()) {
+              profileIO(() => fs.copyFileSync(bak, item.file));
+            }
+          } else {
+            this.safeUnlink(item.file);
+          }
+        } catch { /* Best-effort rollback; preserve original error. */ }
+      }
+      throw error;
     }
-    this.writeAtomic(this.profile, indexBytes, false);
     for (const item of staged) this.threadBodies.set(item.uuid, item.bodyJson);
     if (!indexOnly) this.cleanup(activeExternal);
   }
