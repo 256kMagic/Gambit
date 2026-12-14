@@ -1,0 +1,66 @@
+'use strict';
+// Prepare the NSIS sources. Run makensis on the generated installer.nsi with
+// the electron-builder x86-unicode plugins directory as the first argument here.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const assert = require('node:assert/strict');
+const asar = require('@electron/asar');
+const dist = path.resolve(__dirname, '../dist');
+const plugins = fs.realpathSync(process.argv[2]);
+const payload = path.join(dist, 'Gambit');
+const runtime = path.dirname(require('electron'));
+function filesAt(dir, prefix = '') {
+  assert(fs.lstatSync(dir).isDirectory(), dir);
+  return fs.readdirSync(dir, {withFileTypes:true}).flatMap(entry => {
+    assert(/^[\w.-]+$/.test(entry.name) && (entry.isFile() || entry.isDirectory()), entry.name);
+    const rel = path.join(prefix, entry.name);
+    return entry.isFile() ? [rel] : filesAt(path.join(dir,entry.name),rel);
+  });
+}
+const files = filesAt(payload).sort();
+const expected = filesAt(runtime).filter(f => f !== 'electron.exe' && !f.startsWith('resources\\'));
+expected.push('Gambit.exe', 'Gambit.ico', 'resources\\app.asar');
+for (const theme of Object.keys(require('../src/appearance.cjs').colors)) expected.push('marks\\'+theme+'.ico');
+assert.deepEqual(files,expected.sort(), 'Unexpected Windows package contents');
+const archive = path.join(payload,'resources/app.asar');
+const {version} = JSON.parse(asar.extractFile(archive,'package.json'));
+assert(/^\d+\.\d+\.\d+$/.test(version));
+const stage = path.join(dist, 'setup-'+(version === '0.17.3' ? '64fcf4b' : version));
+const output = path.join(dist,'release','Gambit-Setup-'+version+'-x64.exe');
+const digest = name => crypto.createHash('sha256').update(fs.readFileSync(path.join(payload,name))).digest('hex').toUpperCase();
+const targetExe = digest('Gambit.exe'), targetAsar = digest('resources/app.asar');
+if (version === '0.17.3') {
+  assert.equal(targetExe,'40021105042FAB4EE8121C70826E68BCF5D558238D25B9F21307F90D1C9A4D2E');
+  assert.equal(targetAsar,'D40C7CCA28DD676A4CDCD903FA77B228184D9D61407594E68708358679B64D69');
+  assert.equal(asar.listPackage(archive).length,100);
+}
+const extra = version === '0.17.4' ? 'Right-click to copy text. ' : '';
+const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
+const defines = {version, output, plugins, payload, targetExe, targetAsar, sizeKiB, extra};
+const add = [], remove = [], dirs = new Set();
+let currentDir;
+for (const file of files) {
+  const dir = path.dirname(file);
+  if (currentDir !== dir) {
+    currentDir = dir;
+    dirs.add(dir);
+    add.push('SetOutPath "' + path.join('$PLUGINSDIR','app',dir) + '"');
+  }
+  add.push('File "'+path.join(payload,file)+'"');
+  remove.push('Delete "'+path.join('$INSTDIR','app',file)+'"');
+}
+for (const dir of [...dirs].reverse()) remove.push('RMDir "'+path.join('$INSTDIR','app',dir)+'"');
+fs.mkdirSync(stage,{recursive:true});
+fs.mkdirSync(path.dirname(output),{recursive:true});
+function write(name,lines) {
+  fs.writeFileSync(path.join(stage,name),'\uFEFF'+lines.join('\r\n')+'\r\n');
+}
+write('release.nsh',Object.entries(defines).map(([key,value])=>{
+  assert(!/[$"\r\n]/.test(value));
+  return '!define '+key+' "'+value+'"';
+}));
+write('payload.nsh',add);
+write('installed-files.nsh',remove);
+fs.copyFileSync(path.join(__dirname,'installer.nsi'),path.join(stage,'installer.nsi'));
+console.log({stage, version, targetExe, targetAsar, files:files.length, sizeKiB});

@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.17.3 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.17.4 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.17.4** — Select text and right-click **Copy**, or right-click a message, reply, code block, link or notice to copy it without selecting it first. Right-click the composer for editing commands.
 
 [Windows test release](https://github.com/256kMagic/Gambit/releases/tag/v0.17.3) · [Second PC checklist](START-HERE.txt) · [Build from source](SETUP.md) · [Get started](#get-started) · [Plugins & MCP](EXTENSIONS.md) · [Opening files](FILES.md) · [Plan and research](PLAN.md)
 

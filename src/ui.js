@@ -980,12 +980,50 @@ async function invoke(op,arg) {
   catch(e){say(e.message);}
   finally{if(moves)navigating=false;}
 }
+function codeBlockText(target) {
+  return target.closest('.code-block')?.querySelector('pre')?.textContent;
+}
+
+document.addEventListener('contextmenu',async e=>{
+  const target=e.target;
+  // Let Chromium's edit flags drive the native menu in fields and for selections.
+  if (e.defaultPrevented || !window.getSelection()?.isCollapsed || target.isContentEditable ||
+      target.closest('input,textarea,select,button')) return;
+  const values={};
+  const code=codeBlockText(target);
+  if(code) values.code=code;
+  const link=target.closest('a');
+  if(link && /^https?:$/.test(link.protocol)) values.link=link.href;
+  const block=target.closest('.question,.answer,#streaming,.notice');
+  if(block?.matches('.question')) values.message=block.textContent;
+  else if(block?.matches('.notice')){
+    const clone=block.cloneNode(true);
+    clone.querySelectorAll('button,svg').forEach(el=>el.remove());
+    values.notice=clone.textContent.trim();
+  }else if(block){
+    const article=block.closest('article[id^="turn-"]');
+    const reply=block.id==='streaming'?state.stream:
+      (article && state.chat.turns[Number(article.id.slice(5))]?.answer);
+    values.reply=reply || block.innerText;
+  }else if(!code){
+    const text=target.closest('pre,.path,.paper,#toast')?.textContent;
+    if(text) values.text=text;
+  }
+  const keys=Object.keys(values).filter(key=>values[key]);
+  if(!keys.length)return;
+  e.preventDefault();
+  try {
+    const key=await call('copyMenu',keys);
+    if(keys.includes(key)){await call('copy',values[key]);say('Copied');}
+  } catch(error){say(error.message);}
+});
+
 document.addEventListener('click',e=>{
   const link=e.target.closest('.answer a');
   if(link){e.preventDefault();call('openLink',link.href).catch(e=>say(e.message));return;}
   const copyCode=e.target.closest('button[data-do="copyCode"]');
   if(copyCode){
-    const code=copyCode.closest('.code-block')?.querySelector('pre')?.textContent??'';
+    const code=codeBlockText(copyCode)??'';
     call('copy',code).then(()=>{
       copyCode.textContent='Copied';
       setTimeout(()=>{if(copyCode.isConnected)copyCode.textContent='Copy';},1500);

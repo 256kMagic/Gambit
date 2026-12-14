@@ -4,6 +4,7 @@ const { appearance, colors, resolveTheme } = require('./appearance.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDesktop, webLink } = require('./desktop.cjs');
+const { attachTextMenu, showCopyMenu } = require('./context-menu.cjs');
 function nativeDialogs(win) {
   async function pick(properties, filters, defaultPath) {
     const d = await dialog.showOpenDialog(win,{ properties, filters, defaultPath });
@@ -39,6 +40,7 @@ async function createWindow(host, show = true) {
   });
   const look = appearance(win, theme, show, require('electron'));
   const web = win.webContents;
+  attachTextMenu(win, web);
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
   host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
@@ -77,6 +79,7 @@ async function createWindow(host, show = true) {
         case 'minimize': win.minimize(); break;
         case 'maximize': win.isMaximized() ? win.unmaximize() : win.maximize(); break;
         case 'close': win.close(); break;
+        case 'copyMenu': return { value:await showCopyMenu(win,data,Menu) };
         case 'copy': if (typeof data === 'string') clipboard.writeText(data); break;
         default: return { value:await host.command(op, data) };
       }

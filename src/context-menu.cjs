@@ -1,0 +1,63 @@
+'use strict';
+
+// Bind editing to the originating web contents. A background browser tab
+// must never direct a clipboard action at the chat composer or a new tab.
+function attachTextMenu(win, web, current = () => true) {
+  web.on('context-menu', (event, params) => {
+    const available = () => !win.isDestroyed() && !web.isDestroyed() && current();
+    if (!available()) return;
+    const { Menu, clipboard } = require('electron');
+    const items = editingItems(params, web, clipboard, available);
+    if (!items.length) return;
+    event.preventDefault();
+    Menu.buildFromTemplate(items).popup({window:win});
+  });
+}
+
+function editingItems({editFlags:flags, isEditable, formControlType, linkURL, selectionText}, web, clipboard, available) {
+  const items = [];
+  const password = formControlType === 'input-password';
+  function action(label, method, enabled, accelerator) {
+    items.push({label, enabled:!!enabled, accelerator, click() {
+      if (enabled && available()) web[method]();
+    }});
+  }
+  if (isEditable) {
+    action('Undo','undo',flags.canUndo,'Ctrl+Z');
+    action('Redo','redo',flags.canRedo,'Ctrl+Y');
+    items.push({type:'separator'});
+    if (!password) action('Cut','cut',flags.canCut,'Ctrl+X');
+  }
+  if (!password && (isEditable || selectionText || flags.canCopy))
+    action('Copy','copy',flags.canCopy,'Ctrl+C');
+  if (isEditable) {
+    action('Paste','paste',flags.canPaste,'Ctrl+V');
+    action('Delete','delete',flags.canDelete,'Delete');
+  }
+  if (!password && /^https?:\/\//i.test(linkURL)) {
+    items.push({label:'Copy link address',click() {
+      if (available()) clipboard.writeText(linkURL);
+    }});
+  }
+  if (isEditable || flags.canSelectAll) {
+    if (items.length) items.push({type:'separator'});
+    action('Select all','selectAll',flags.canSelectAll,'Ctrl+A');
+  }
+  return items;
+}
+
+// No text crosses the bridge until the user picks a copy command.
+const labels = new Map([
+  ['code','Copy code'], ['link','Copy link address'], ['reply','Copy reply'],
+  ['message','Copy message'], ['notice','Copy notice'], ['text','Copy text']
+]);
+function showCopyMenu(win, keys, Menu) {
+  if (!Array.isArray(keys)) return;
+  const choices = [...labels].filter(([key]) => keys.includes(key));
+  if (!choices.length) return;
+  return new Promise(resolve => {
+    const items = choices.map(([key,label]) => ({label, click:()=>resolve(key)}));
+    Menu.buildFromTemplate(items).popup({window:win,callback:()=>resolve()});
+  });
+}
+module.exports = { attachTextMenu, editingItems, showCopyMenu };

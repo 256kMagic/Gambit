@@ -1,0 +1,267 @@
+Unicode true
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+SetCompressorDictSize 16
+CRCCheck force
+ManifestDPIAware true
+!include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "x64.nsh"
+!include "release.nsh"
+!addplugindir /x86-unicode "${plugins}"
+!define key "Software\Microsoft\Windows\CurrentVersion\Uninstall\local.gambit.workspace"
+!define appid "local.gambit.workspace"
+!define app "$INSTDIR\app\Gambit.exe"
+Name "Gambit ${version}"
+OutFile "${output}"
+InstallDir "$LOCALAPPDATA\Programs\Gambit"
+BrandingText "256kMagic   |   Gambit for Windows"
+VIProductVersion "${version}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "Gambit"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${version}"
+VIAddVersionKey /LANG=1033 "FileDescription" "Gambit Setup for Windows x64"
+VIAddVersionKey /LANG=1033 "FileVersion" "${version}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
+!define MUI_ICON "${payload}\Gambit.ico"
+!define MUI_UNICON "${payload}\Gambit.ico"
+!define MUI_WELCOMEPAGE_TITLE "Install or update Gambit ${version}"
+!define MUI_WELCOMEPAGE_TEXT "Close Gambit first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
+!define MUI_WELCOMEPAGE_TITLE_3LINES
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "${app}"
+!define MUI_FINISHPAGE_RUN_NOTCHECKED
+!define MUI_FINISHPAGE_RUN_TEXT "Open Gambit"
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+  SetShellVarContext current
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Gambit"
+  ${IfNot} ${RunningX64}
+    MessageBox MB_OK|MB_ICONSTOP "Gambit requires 64-bit Windows." /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
+!macro cleanFiles
+  SetOutPath "$TEMP"
+  !include "installed-files.nsh"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+!macroend
+
+
+!macro hashOf file
+  Push "SHA2-256"
+  Push "${file}"
+  StdUtils::HashFile /NOUNLOAD
+  Pop $1
+!macroend
+
+Var previous
+Var backup
+Section "Gambit"
+  SetShellVarContext current
+  StrCpy $previous ""
+  ClearErrors
+  ReadRegStr $0 HKCU "${key}" "InstallLocation"
+  IfErrors checkFresh
+  StrCmp $0 "$INSTDIR" 0 occupied
+  IfFileExists "$INSTDIR\Uninstall.exe" 0 occupied
+  !insertmacro hashOf "$INSTDIR\app\Gambit.exe"
+  StrCpy $2 $1
+  !insertmacro hashOf "$INSTDIR\app\resources\app.asar"
+  StrCmp $2 "${targetExe}" 0 known
+  StrCmp $1 "${targetAsar}" 0 known
+  StrCpy $previous "${version}"
+  Goto prepare
+known:
+  StrCmp $2 "648CDADAF8E89824DDEFD717DEF4BA57B4DFC9D84D90D7784BA44C8FE8EFD214" 0 version173
+  StrCmp $1 "2B760C9D39F41DE164775591AC6F56E981F2019A3940486207DD6B5598FCA855" 0 occupied
+  StrCpy $previous "0.17.2"
+  Goto prepare
+version173:
+  StrCmp $2 "40021105042FAB4EE8121C70826E68BCF5D558238D25B9F21307F90D1C9A4D2E" 0 occupied
+  StrCpy $previous "0.17.3-staged"
+  StrCmp $1 "173B976C73F4A78EEAB7EAB6CC116CB68C658D3A4073D1F6AB132522151C1CB2" prepare
+  StrCmp $1 "D40C7CCA28DD676A4CDCD903FA77B228184D9D61407594E68708358679B64D69" 0 occupied
+  StrCpy $previous "0.17.3"
+  Goto prepare
+checkFresh:
+  IfFileExists "$INSTDIR\*.*" occupied
+  IfFileExists "$DESKTOP\Gambit.lnk" occupied
+  IfFileExists "$SMPROGRAMS\Gambit.lnk" occupied
+  ClearErrors
+  ReadRegStr $0 HKCU "${key}" "UninstallString"
+  IfErrors prepare occupied
+
+prepare:
+  nsProcess::_FindProcess "Gambit.exe"
+  Pop $1
+  StrCmp $1 0 running
+  InitPluginsDir
+  ClearErrors
+  !include "payload.nsh"
+  WriteUninstaller "$PLUGINSDIR\Uninstall.exe"
+  SetOutPath "$TEMP"
+  IfErrors blocked
+  !insertmacro hashOf "$PLUGINSDIR\app\Gambit.exe"
+  StrCmp $1 "${targetExe}" 0 blocked
+  !insertmacro hashOf "$PLUGINSDIR\app\resources\app.asar"
+  StrCmp $1 "${targetAsar}" 0 blocked
+  ClearErrors
+  StrCmp $previous "" fresh upgrade
+
+upgrade:
+  CreateDirectory "$LOCALAPPDATA\Gambit Backups"
+  IfErrors blocked
+  StrCpy $3 0
+reserve:
+  IntOp $3 $3 + 1
+  StrCpy $backup "$LOCALAPPDATA\Gambit Backups\$previous-$3"
+  System::Call 'kernel32::CreateDirectoryW(w "$backup", p 0) i.r1 ?e'
+  Pop $2
+  StrCmp $1 0 0 reserved
+  StrCmp $2 183 reserve blocked
+reserved:
+  DetailPrint "Backing up Gambit in $backup"
+  ClearErrors
+  Rename "$INSTDIR\app" "$backup\app"
+  IfErrors noBackup
+  Rename "$INSTDIR\Uninstall.exe" "$backup\Uninstall.exe"
+  IfErrors restoreApp
+  Rename "$PLUGINSDIR\app" "$INSTDIR\app"
+  IfErrors restoreBoth
+  Rename "$PLUGINSDIR\Uninstall.exe" "$INSTDIR\Uninstall.exe"
+  IfErrors retractApp
+  WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
+  IfErrors retractBoth
+  WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
+  Goto finished
+retractBoth:
+  Rename "$INSTDIR\Uninstall.exe" "$PLUGINSDIR\Uninstall.exe"
+retractApp:
+  Rename "$INSTDIR\app" "$PLUGINSDIR\app"
+restoreBoth:
+  Rename "$backup\Uninstall.exe" "$INSTDIR\Uninstall.exe"
+restoreApp:
+  Rename "$backup\app" "$INSTDIR\app"
+noBackup:
+  RMDir "$backup"
+  MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Gambit and check free space. Keep any files in $backup for recovery." /SD IDOK
+  SetErrorLevel 4
+  Abort
+
+fresh:
+  CreateDirectory "$INSTDIR"
+  IfErrors blocked
+  Rename "$PLUGINSDIR\app" "$INSTDIR\app"
+  IfErrors emptyDir
+  Rename "$PLUGINSDIR\Uninstall.exe" "$INSTDIR\Uninstall.exe"
+  IfErrors undoFreshApp
+  SetOutPath "$INSTDIR\app"
+  ClearErrors
+  WriteRegStr HKCU "${key}" "DisplayName" "Gambit"
+  WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
+  WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
+  WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${key}" "DisplayIcon" '"${app}",0'
+  WriteRegStr HKCU "${key}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "${key}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  WriteRegDWORD HKCU "${key}" "NoModify" 1
+  WriteRegDWORD HKCU "${key}" "NoRepair" 1
+  WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
+  IfErrors cleanupReg
+  CreateShortcut "$SMPROGRAMS\Gambit.lnk" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Gambit"
+  IfErrors cleanupReg
+  WinShell::SetLnkAUMI "$SMPROGRAMS\Gambit.lnk" "${appid}"
+  ClearErrors
+  CreateShortcut "$DESKTOP\Gambit.lnk" "${app}" "" "$INSTDIR\app\marks\ink.ico" 0 SW_SHOWNORMAL "" "Gambit"
+  IfErrors cleanupStart
+  WinShell::SetLnkAUMI "$DESKTOP\Gambit.lnk" "${appid}"
+  Goto finished
+cleanupStart:
+  Delete "$SMPROGRAMS\Gambit.lnk"
+cleanupReg:
+  DeleteRegKey HKCU "${key}"
+  !insertmacro cleanFiles
+  Goto blocked
+undoFreshApp:
+  Rename "$INSTDIR\app" "$PLUGINSDIR\app"
+emptyDir:
+  RMDir "$INSTDIR"
+blocked:
+  MessageBox MB_OK|MB_ICONSTOP "Windows could not install Gambit. Check free space and write access to your Programs folder, desktop and Start menu." /SD IDOK
+  SetErrorLevel 2
+  Abort
+running:
+  MessageBox MB_OK|MB_ICONSTOP "Close Gambit and run Setup again." /SD IDOK
+  SetErrorLevel 5
+  Abort
+occupied:
+  MessageBox MB_OK|MB_ICONSTOP "Setup found a different or modified installation. Only known local Gambit builds can be updated. No files were changed." /SD IDOK
+  SetErrorLevel 3
+  Abort
+finished:
+SectionEnd
+
+Function un.onInit
+  SetShellVarContext current
+  ReadRegStr $0 HKCU "${key}" "InstallLocation"
+  StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Gambit" 0 invalid
+  StrCmp $0 "$INSTDIR" ok
+invalid:
+  MessageBox MB_OK|MB_ICONSTOP "Gambit could not verify the installation folder. No files were removed." /SD IDOK
+  Abort
+ok:
+FunctionEnd
+
+; Only remove shortcuts that still point to this copy of Gambit.
+Function un.RemoveLink
+  Pop $0
+  IfFileExists "$0" 0 done
+  System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i.r2'
+  StrCmp $2 0 0 done
+  System::Call '$1->0(g "{0000010b-0000-0000-C000-000000000046}", *p .r3) i.r2'
+  StrCmp $2 0 0 closeLink
+  System::Call '$3->5(w r0, i 0) i.r2'
+  StrCmp $2 0 0 closeFile
+  System::Call '$1->3(w .r4, i 1024, p 0, i 0) i.r2'
+  StrCmp $2 0 0 closeFile
+  StrCmp $4 "${app}" 0 closeFile
+  Delete "$0"
+closeFile:
+  System::Call '$3->2()'
+closeLink:
+  System::Call '$1->2()'
+done:
+FunctionEnd
+
+Section "Uninstall"
+  SetShellVarContext current
+  SetOutPath "$TEMP"
+  ClearErrors
+  Delete "${app}"
+  IfErrors inUse
+  System::Call 'ole32::CoInitialize(p 0) i.r5'
+  Push "$DESKTOP\Gambit.lnk"
+  Call un.RemoveLink
+  Push "$SMPROGRAMS\Gambit.lnk"
+  Call un.RemoveLink
+  StrCmp $5 0 uninit
+  StrCmp $5 1 uninit unreg
+uninit:
+  System::Call 'ole32::CoUninitialize()'
+unreg:
+  !insertmacro cleanFiles
+  DeleteRegKey HKCU "${key}"
+  Goto done
+inUse:
+  MessageBox MB_OK|MB_ICONSTOP "Close Gambit and try uninstalling again." /SD IDOK
+  SetErrorLevel 2
+  Abort
+done:
+SectionEnd

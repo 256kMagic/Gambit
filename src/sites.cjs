@@ -337,6 +337,7 @@ function attachSites(win, _host, { ipcMain, WebContentsView, shell, dialog } = r
     web.on('will-attach-webview', event => event.preventDefault());
     web.on('content-bounds-updated', event => event.preventDefault());
     web.setWindowOpenHandler(() => { blocked(); return { action: 'deny' }; });
+    require('./context-menu.cjs').attachTextMenu(win, web, () => active === panel && !panel.hidden && alive());
     web.on('before-input-event', (event, input) => {
       if (job || active !== panel || !alive() || web.isDestroyed()) return;
       const action = shortcut(input);
