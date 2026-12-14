@@ -1,0 +1,777 @@
+'use strict';
+
+// All transport stays in the main process. Conversations belong to Gambit.
+const defaults = {
+  nyquest: { model: 'nyquest/auto', baseUrl: 'https://api.nyquest.ai/v1', keyEnv: 'NYQUEST_PAT' },
+  openai: { model: 'gpt-6.3-astra', baseUrl: 'https://api.openai.com/v1', keyEnv: 'OPENAI_API_KEY' },
+  anthropic: { model: 'claude-sonnet-5-5', baseUrl: 'https://api.anthropic.com/v1', keyEnv: 'ANTHROPIC_API_KEY' },
+  local: { model: 'llama3.2', baseUrl: 'http://127.0.0.1:11434/v1', keyEnv: 'LOCAL_API_KEY' }
+};
+Object.values(defaults).forEach(Object.freeze);
+Object.freeze(defaults);
+
+class ApiError extends Error {}
+
+// Keep the hosted-tool allowlist independent of the model picker. Unknown
+// custom models may still use normal text chat. See API-TOOLS.md.
+function validateTool(id, key, model) {
+  if (key === '') return;
+  if (typeof id !== 'string' || !Object.hasOwn(defaults, id) ||
+      !['webSearch', 'codeInterpreter'].includes(key) || id === 'local' ||
+      (id === 'nyquest' && key !== 'webSearch')) {
+    throw new ApiError('This provider does not support the selected tool.');
+  }
+  const name = model == null || model === '' ? defaults[id].model : model;
+  if (typeof name !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.:@/+\-]{0,199}$/.test(name)) {
+    throw new ApiError('Check the model name before selecting a tool.');
+  }
+  // Nyquest grounds the prompt in its own router before model dispatch.
+  if (id === 'nyquest') return;
+  const supported = id === 'openai'
+    ? /^gpt-(?:6(?:\.[23])?-astra|6(?:\.[12])?-sol|6\.1-terra|6-luna|5\.6(?:-sol|-terra|-luna)?|5\.5|5\.4(?:-mini|-nano)?)(?:-\d{4}-\d{2}-\d{2})?$/
+    : /^claude-(?:(?:sonnet|opus|haiku)-5-5|(?:fable|mythos)-5(?:-[12])?|(?:sonnet|opus)-5|opus-4-[5-8]|sonnet-4-[56]|haiku-4-5)(?:-\d{8})?$/;
+  if (!supported.test(name)) {
+    throw new ApiError('This tool is unavailable for the selected model. Choose the provider default or turn off the tool.');
+  }
+}
+
+// These are suggestions before /models is queried. The server's catalog takes
+// precedence, including unknown IDs which may be used at their own defaults.
+const suggested = {
+  openai: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.3-codex', 'gpt-5.4-mini'],
+  anthropic: require('./claude-models.cjs').map(([id])=>id),
+  nyquest: ['nyquest/auto', 'openai/gpt-5.6-terra', 'anthropic/claude-sonnet-5', 'google/gemini-2.5-pro'],
+  local: ['llama3.2', 'gpt-oss:20b', 'gpt-oss:120b']
+};
+
+// https://developers.openai.com/api/docs/guides/reasoning
+// https://platform.claude.com/docs/en/build-with-claude/effort
+// https://ollama.com/library/gpt-oss
+// Match specific model generations. Never infer future levels from a brand.
+const basic = ['low', 'medium', 'high'];
+const extended = [...basic, 'xhigh'];
+const full = [...extended, 'max'];
+const rules = {
+  openai: [
+    [/^gpt-(?:6(?:\.2|\.3)?-astra|6\.2-sol)$/, full],
+    [/^gpt-6\.1-sol$/, full, 'medium'],
+    [/^gpt-(?:6-sol|6\.1-terra|6-luna|5\.6(?:-sol|-terra|-luna)?)$/, ['none', ...full], 'medium'],
+    [/^gpt-5\.5$/, ['none', ...extended], 'medium'],
+    [/^gpt-5\.(?:4(?:-mini|-nano)?|2)$/, ['none', ...extended], 'none'],
+    [/^gpt-5\.1$/, ['none', ...basic], 'none'],
+    [/^gpt-5(?:-mini|-nano)?$/, ['minimal', ...basic], 'medium'],
+    [/^gpt-5\.[23]-codex$/, extended],
+    [/^(?:o1|o3|o3-mini|o4-mini)$/, basic, 'medium']
+  ],
+  anthropic: [
+    [/^claude-(?:opus|haiku)-5-5$/, full, 'medium'],
+    [/^claude-(?:sonnet-5(?:-5)?|opus-5|opus-4-[78]|(?:fable|mythos)-5(?:-[12])?)$/, full, 'high'],
+    [/^claude-(?:opus|sonnet)-4-6$/, [...basic, 'max'], 'high'],
+    [/^claude-opus-4-5$/, basic, 'high']
+  ],
+  local: [[/^gpt-oss(?::20b|:120b|:latest)?$/, basic]]
+};
+
+function capabilities(id, model) {
+  if (!Object.hasOwn(defaults, id)) return [];
+  let name = model?.trim() || defaults[id].model;
+  if (id === 'nyquest') {
+    // https://docs.nyquest.ai/developer-api/openai-compatibility
+    // Only an explicit OpenAI route has a known Chat Completions effort field.
+    // Auto may switch vendors, and Claude's native output_config isn't portable.
+    if (!name.startsWith('openai/') || name.includes('codex')) return [];
+    id = 'openai';
+    name = name.slice('openai/'.length);
+  }
+  if (id === 'openai') name = name.replace(/-\d{4}-\d{2}-\d{2}$/, '');
+  if (id === 'anthropic') name = name.replace(/-\d{8}$/, '');
+  return rules[id].find(([pattern]) => pattern.test(name)) ?? [];
+}
+
+function apiEfforts(id, model) {
+  const [, efforts = []] = capabilities(id, model);
+  return [...efforts];
+}
+
+function apiModels(id, ids = []) {
+  if (!Object.hasOwn(defaults, id)) return [];
+  const choices = ids.length ? ids : suggested[id];
+  const list = [];
+  for (const model of new Set(choices)) {
+    if (!validModel(model) || !/^[a-zA-Z0-9][a-zA-Z0-9_.:@/+\-]{0,199}$/.test(model)) continue;
+    const [, efforts = [], defaultEffort] = capabilities(id, model);
+    const label = model === 'nyquest/auto' ? 'Nyquest Auto' : model
+      .replace(/^gpt-([\d.]+)-(astra|terra|luna|sol)$/, (_, n, name) => 'GPT-' + n + ' ' + name[0].toUpperCase() + name.slice(1))
+      .replace(/^claude-([a-z]+)-(\d)(?:-(\d))?(?:-\d{8})?$/, (_, name, major, minor) =>
+        'Claude ' + name[0].toUpperCase() + name.slice(1) + ' ' + major + (minor ? '.' + minor : ''));
+    const item = { id: model, label, efforts: [...efforts], isDefault: model === defaults[id].model };
+    if (defaultEffort) item.defaultEffort = defaultEffort;
+    if (id === 'nyquest' && model === 'nyquest/auto') item.description = 'Nyquest chooses a model for each request.';
+    if (id === 'local' && efforts.length) item.description = 'Requires a server that supports GPT-OSS reasoning effort.';
+    list.push(item);
+  }
+  return list;
+}
+
+function endpoint(id, baseUrl) {
+  if (!Object.hasOwn(defaults, id)) throw new ApiError('Choose an API provider.');
+  const standard = defaults[id].baseUrl;
+  const source = (baseUrl || standard).trim().replace(/\/+$/, '');
+  if (id !== 'local') {
+    if (source !== standard) throw new ApiError('Use the official endpoint for this provider.');
+    return standard;
+  }
+  let url;
+  try { url = new URL(source); } catch {}
+  if (!url || !['http:', 'https:'].includes(url.protocol) ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      url.username || url.password || /[?#]/.test(source)) {
+    throw new ApiError('Use a loopback URL such as http://127.0.0.1:11434/v1 without credentials or query parameters.');
+  }
+  // Avoid system-specific DNS entries for localhost.
+  if (url.hostname === 'localhost') url.hostname = '127.0.0.1';
+  return url.origin + (url.pathname === '/' ? '/v1' : url.pathname);
+}
+
+function credentials(id, apiKey) {
+  const key = (apiKey || process.env[defaults[id].keyEnv] || '').trim();
+  if (!key && id !== 'local') throw new ApiError('Add a key in Connections or set ' + defaults[id].keyEnv + '.');
+  if (/[^\x21-\x7e]/.test(key)) throw new ApiError('Check the API key for invalid characters.');
+  if (id === 'anthropic') return { 'x-api-key': key, 'anthropic-version': '2023-06-01' };
+  return key ? { Authorization: 'Bearer ' + key } : {};
+}
+
+function resetTime(value) {
+  if (!value) return;
+  if (/^\d{4}-/.test(value)) return Date.parse(value) || undefined;
+  if (!/^(?:\d+(?:\.\d+)?(?:ms|[smhd]))+$/.test(value)) return;
+  const units = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };
+  let ms = 0;
+  for (const [, number, unit] of value.matchAll(/([\d.]+)(ms|[smhd])/g)) ms += Number(number) * units[unit];
+  return Number.isSafeInteger(Math.round(ms)) ? Date.now() + Math.round(ms) : undefined;
+}
+
+// Short-term rate limits are separate from subscription and account balances.
+function rateLimits(headers, id) {
+  const quota = {};
+  for (const unit of ['requests', 'tokens']) {
+    const get = field => headers.get(id === 'anthropic'
+      ? 'anthropic-ratelimit-' + unit + '-' + field
+      : 'x-ratelimit-' + field + '-' + unit);
+    const limit = Number(get('limit'));
+    const remaining = Number(get('remaining') ?? NaN);
+    if (Number.isSafeInteger(limit) && limit > 0 && Number.isSafeInteger(remaining) && remaining >= 0) {
+      const resetAt = resetTime(get('reset'));
+      quota[unit] = { limit, remaining, ...(resetAt ? { resetAt } : {}) };
+    }
+  }
+  return Object.keys(quota).length ? quota : undefined;
+}
+
+function httpError(status, headers, quota) {
+  const details = {
+    400: 'Check model selection and context size.',
+    401: 'Check the API key.',
+    402: 'Check provider funds or switch providers.',
+    403: 'Check key permissions and model access.',
+    404: 'Check the model name and endpoint.',
+    413: 'Reduce context or attachment size.',
+    429: 'Rate or usage limit reached. Switch providers or check your allowance.',
+    503: 'Service unavailable. Check provider usage before trying again.',
+    529: 'Service overloaded. Try again later.'
+  };
+  const seconds = Number(headers.get('retry-after'));
+  const retryAfter = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
+  const message = details[status] || 'Check your connection and provider status.';
+  return Object.assign(new ApiError('HTTP ' + status + '. ' + message +
+    (retryAfter ? ' Wait at least ' + retryAfter + ' seconds.' : '')), { status, quota, retryAfter });
+}
+
+async function request({ id, baseUrl, apiKey, signal, tool }, route, data, read) {
+  const url = endpoint(id, baseUrl) + route;
+  const headers = credentials(id, apiKey);
+  const timeout = AbortSignal.timeout(data ? 15 * 60_000 : 20_000);
+  const abort = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  try {
+    abort.throwIfAborted();
+    if (data) headers['Content-Type'] = 'application/json';
+    // Nyquest's default is automatic web grounding. Never let a normal
+    // context packet become a search query without a one-message opt-in.
+    if (data && id === 'nyquest') headers['x-nyquest-web'] = tool === 'webSearch' ? 'on' : 'off';
+    const res = await fetch(url, {
+      method: data ? 'POST' : 'GET', redirect: 'error', credentials: 'omit',
+      signal: abort, headers, body: data ? JSON.stringify(data) : undefined
+    });
+    const quota = rateLimits(res.headers, id);
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      throw httpError(res.status, res.headers, quota);
+    }
+    const result = await read(res, abort);
+    abort.throwIfAborted();
+    if (quota) result.quota = quota;
+    return result;
+  } catch (error) {
+    // Never propagate raw fetch errors, HTTP bodies or malformed JSON snippets.
+    if (signal?.aborted) throw new DOMException('Stopped.', 'AbortError');
+    if (timeout.aborted) throw new ApiError('Request timed out. Check usage before trying again.');
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(id === 'local' ? 'Check the local server, port and model.' :
+      'Connection interrupted. Check your network and provider usage before trying again.');
+  }
+}
+
+async function* chunks(body, signal) {
+  if (!body) throw new ApiError('Provider sent no response.');
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  for await (const bytes of body) {
+    signal.throwIfAborted();
+    size += bytes.byteLength;
+    if (size > 32 * 1024 * 1024) throw new ApiError('Provider response exceeded 32 MB.');
+    yield decoder.decode(bytes, { stream: true });
+  }
+  yield decoder.decode();
+}
+
+function parse(value) {
+  try { return JSON.parse(value); }
+  catch { throw new ApiError('Provider returned malformed data. Check the endpoint.'); }
+}
+
+async function json(res, signal) {
+  let body = '';
+  for await (const chunk of chunks(res.body, signal)) body += chunk;
+  return parse(body);
+}
+
+async function* events(res, signal) {
+  let pending = '';
+  for await (const chunk of chunks(res.body, signal)) {
+    pending += chunk;
+    const frames = pending.split(/\r?\n\r?\n/);
+    pending = frames.pop();
+    for (const frame of frames) {
+      const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:'))
+        .map(line => line.slice(5).trimStart()).join('\n').trim();
+      if (data) yield data === '[DONE]' ? data : parse(data);
+    }
+  }
+  if (pending.trim()) throw new ApiError('Stream ended mid-event. Check usage before trying again.');
+}
+
+async function checkApi(options) {
+  return request(options, '/models', null, async (res, signal) => {
+    const list = await json(res, signal);
+    if (!Array.isArray(list?.data)) throw new ApiError('This endpoint did not return a model list.');
+    return { models: list.data.map(m => m?.id).filter(validModel).slice(0, 1000) };
+  });
+}
+
+function validModel(value) {
+  return typeof value === 'string' && /^[^\x00-\x1F\x7F<>]{1,256}$/.test(value);
+}
+
+function textContent(items) {
+  return (items || []).map(item => {
+    if (item.type === 'message') return textContent(item.content);
+    if (item.type === 'text' || item.type === 'output_text') return item.text;
+    return item.type === 'refusal' ? item.refusal : '';
+  }).join('');
+}
+
+// Build link labels from the destination, never an untrusted title or HTML.
+// Loading a source requires a separate, reviewed click in the desktop UI.
+function sourceLink(value) {
+  if (typeof value !== 'string' || value.length > 2048 || /[\x00-\x20\x7f]/.test(value)) return;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || !/^[a-z0-9.-]+$/.test(u.hostname)) return;
+    const href = u.href.replace(/[()[\]]/g, c => '%' + c.charCodeAt(0).toString(16));
+    return '[' + u.hostname + '](' + href + ')';
+  } catch {}
+}
+
+// The APIs stream text before all citations are known. Track only attribution
+// and tool status, then add links to the final text used for display + handoff.
+// Raw tool arguments, results, container logs and thinking never enter chat.
+function toolReport({ id, tool, onStatus }, headers) {
+  const search = tool === 'webSearch';
+  const positions = new Map();
+  const starts = new Map();
+  const pending = [];
+  let used = false, failed = false, links = 0;
+  function activity() {
+    if (!used) onStatus?.(search ? 'Searching the web…' : 'Running code with the provider…');
+    used = true;
+  }
+  function cite(citation, offset, type) {
+    if (!search || citation?.type !== type || links >= 256) return;
+    const link = sourceLink(citation.url);
+    if (!link) return;
+    if (!positions.has(offset)) positions.set(offset, new Map());
+    const group = positions.get(offset);
+    if (!group.has(link)) { group.set(link, citation.url); links++; }
+    used = true;
+  }
+  function openaiCitation(citation, start, end) {
+    const n = citation?.end_index;
+    cite(citation, Number.isSafeInteger(n) && n > 0 && start + n <= end ? start + n : end, 'url_citation');
+  }
+  function flushClaude(offset) {
+    for (const citation of pending) cite(citation, offset, 'web_search_result_location');
+    pending.length = 0;
+  }
+  function claudeBlock(block) {
+    if (block?.type === 'server_tool_use') activity();
+    if (block?.type?.endsWith('_tool_result') && block.content?.type?.endsWith('_error')) failed = true;
+  }
+  function accept(event, item, before, after, streaming) {
+    if (id === 'openai') {
+      const key = event.output_index + '/' + event.content_index;
+      if (event.type === 'response.output_text.delta' && !starts.has(key)) starts.set(key, before);
+      if (event.type === 'response.output_text.annotation.added') {
+        openaiCitation(event.annotation, starts.get(key) ?? 0, after);
+      }
+      if (/^response\.(web_search|code_interpreter)_call\./.test(event.type)) {
+        activity();
+        if (event.type.endsWith('.failed')) failed = true;
+      }
+      if (!streaming || event.type === 'response.completed') {
+        let offset = 0;
+        for (const output of item.output || []) {
+          if (output.type === (search ? 'web_search_call' : 'code_interpreter_call')) {
+            activity();
+            if (['failed', 'incomplete', 'cancelled'].includes(output.status)) failed = true;
+          }
+          if (output.type !== 'message') continue;
+          for (const block of output.content || []) {
+            const end = offset + textContent([block]).length;
+            for (const annotation of block.annotations || []) openaiCitation(annotation, offset, end);
+            offset = end;
+          }
+        }
+      }
+    } else if (id === 'anthropic') {
+      if (!streaming) {
+        let offset = 0;
+        for (const block of item.content || []) {
+          claudeBlock(block);
+          offset += textContent([block]).length;
+          for (const c of block.citations || []) cite(c, offset, 'web_search_result_location');
+        }
+      }
+      if (event.type === 'content_block_start') {
+        flushClaude(before);
+        claudeBlock(event.content_block);
+        if (event.content_block?.type === 'text') {
+          for (const c of event.content_block.citations || []) pending.push(c);
+        }
+      }
+      if (event.delta?.type === 'citations_delta') pending.push(event.delta.citation);
+      if (event.type === 'content_block_stop') flushClaude(after);
+    }
+  }
+  function finish(text) {
+    let note = '';
+    if (id === 'nyquest') {
+      const grounded = headers.get('x-nyquest-web-status') === 'grounded' ||
+        headers.get('x-nyquest-web-grounded') === 'true';
+      if (grounded) {
+        used = true;
+        let sources;
+        try { sources = JSON.parse(headers.get('x-nyquest-web-urls')); } catch {}
+        if (Array.isArray(sources)) {
+          const urls = [...new Set(sources.map(s => sourceLink(s?.url)).filter(Boolean))];
+          if (urls.length) { links += urls.length; note = 'Nyquest retrieved ' + urls.join(' · '); }
+        }
+      }
+    }
+    flushClaude(text.length);
+    if (failed) note = '*The provider reported a tool error. Check the result before relying on it.*';
+    else if (!used) note = search ? '*No web search was confirmed for this reply.*' : '*No code execution was confirmed for this reply.*';
+    else if (search && !links) note = '*The provider supplied no usable HTTPS citations.*';
+    const parts = [];
+    let last = 0;
+    for (const [offset, references] of [...positions].sort(([a], [b]) => a - b)) {
+      let end = Math.min(offset, text.length);
+      if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end])) end++;
+      // Some models already wrote a Markdown link for the annotated source.
+      const additions = [...references].filter(([, url]) =>
+        !text.slice(Math.max(0, end - url.length - 12), end + 4).includes('](' + url + ')')).map(([link]) => link);
+      parts.push(text.slice(last, end));
+      if (additions.length) parts.push(' ', additions.join(' '));
+      last = end;
+    }
+    return parts.join('') + text.slice(last) + (note ? '\n\n' + note : '');
+  }
+  return { accept, finish };
+}
+
+async function readAnswer(res, signal, options, turn) {
+  const { id, onDelta, tool } = options;
+  const report = tool ? toolReport(options, res.headers) : null;
+  const streaming = !/application\/(?:[\w.+-]+\+)?json/i.test(res.headers.get('content-type'));
+  const source = streaming ? events(res, signal) : [await json(res, signal)];
+  const chat = id === 'nyquest' || id === 'local';
+  const result = { text: '' };
+  let complete = false;
+  let input, output;
+  for await (const event of source) {
+    signal.throwIfAborted();
+    if (event === '[DONE]' && chat) { complete = true; break; }
+    const item = event?.response ?? event?.message ?? event;
+    if (!item || event.error || event.type === 'error' || item.error ||
+        ['failed', 'incomplete', 'cancelled'].includes(item.status) ||
+        ['response.failed', 'response.incomplete'].includes(event.type)) {
+      throw new ApiError('Provider did not finish the answer. Check usage before trying again.');
+    }
+    if (validModel(item.model)) result.model = item.model;
+    const usage = item.usage;
+    if (usage) {
+      const count = usage.input_tokens ?? usage.prompt_tokens;
+      if (Number.isSafeInteger(count)) {
+        input = count + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
+      }
+      output = usage.output_tokens ?? usage.completion_tokens ?? output;
+    }
+    const choice = item.choices?.[0];
+    const stop = choice?.finish_reason ?? event.delta?.stop_reason ?? item.stop_reason;
+    if (stop === 'pause_turn') {
+      throw new ApiError('The provider paused the tool before completion. No follow-up was sent. Check usage before trying again.');
+    }
+    if (['length', 'max_tokens', 'model_context_window_exceeded', 'content_filter', 'error'].includes(stop) ||
+        (!turn && ['tool_calls', 'tool_use'].includes(stop))) {
+      throw new ApiError('Provider stopped before finishing the answer. Check context size and model settings.');
+    }
+    turn?.accept(event, item, choice, stop, streaming);
+    let delta;
+    if (chat) {
+      delta = choice?.delta?.content ?? choice?.message?.content;
+    } else if (id === 'openai') {
+      if (event.type === 'response.output_text.delta' || event.type === 'response.refusal.delta') delta = event.delta;
+      complete = event.type === 'response.completed';
+      if (!result.text && (complete || !streaming)) delta = item.output_text ?? textContent(item.output);
+    } else {
+      if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') delta = event.delta.text;
+      if (event.type === 'content_block_start' && event.content_block?.type === 'text') delta = event.content_block.text;
+      if (!streaming) delta = textContent(item.content);
+      complete = event.type === 'message_stop';
+    }
+    const before = result.text.length;
+    if (typeof delta === 'string' && delta) {
+      result.text += delta;
+      onDelta?.(delta);
+    }
+    report?.accept(event, item, before, result.text.length, streaming);
+    if (complete) break;
+  }
+  if (streaming && !complete) throw new ApiError('Stream interrupted. Check usage before trying again.');
+  if (!turn && !result.text.trim()) throw new ApiError('Provider returned no text. Try a text model.');
+  if (report) result.text = report.finish(result.text);
+  if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) result.usage = { input, output };
+  return result;
+}
+
+// The host supplies an explicit one-send capability, never a renderer callback
+// or a persistent tool list. A model can only request names from that list.
+const maxCalls = 8, maxRounds = 4;
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+function requireCall(ok) {
+  if (!ok) throw new ApiError('The model returned an invalid or incomplete MCP tool request. Check model support.');
+}
+
+function describeTools(id, toolbox) {
+  const schemas = new Map();
+  const invalid = () => { throw new ApiError('Check the selected MCP tools and their input schemas.'); };
+  if (!Array.isArray(toolbox.tools) || !toolbox.tools.length || toolbox.tools.length > 64 ||
+      typeof toolbox.call !== 'function') invalid();
+  const tools = toolbox.tools.map(({ name, description = '', inputSchema }) => {
+    if (typeof name !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(name) || schemas.has(name) ||
+        typeof description !== 'string' || !record(inputSchema) || inputSchema.type !== 'object') invalid();
+    schemas.set(name, inputSchema);
+    if (id === 'anthropic') return { name, description, input_schema: inputSchema };
+    const definition = { name, description, parameters: inputSchema };
+    // MCP schemas may contain optional properties that strict mode would alter.
+    return id === 'openai' ? { type: 'function', ...definition, strict: false } :
+      { type: 'function', function: definition };
+  });
+  if (Buffer.byteLength(JSON.stringify(tools)) > 512 * 1024) invalid();
+  return { tools, schemas };
+}
+
+// Check common schema constraints before approval. The MCP server remains
+// responsible for its full JSON Schema, including references and combinators.
+function checkArguments(value, schema, depth = 0) {
+  requireCall(depth < 32 && schema !== false);
+  if (schema?.type) {
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+    requireCall(types.includes(type) || (Number.isInteger(value) && types.includes('integer')));
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) checkArguments(item, schema?.items, depth + 1);
+  } else if (record(value)) {
+    if (Array.isArray(schema?.required)) requireCall(schema.required.every(k => Object.hasOwn(value, k)));
+    for (const [key, entry] of Object.entries(value)) {
+      requireCall(!['__proto__', 'prototype', 'constructor'].includes(key));
+      const child = Object.hasOwn(schema?.properties || {}, key) ? schema.properties[key] :
+        schema?.patternProperties ? undefined : schema?.additionalProperties;
+      checkArguments(entry, child, depth + 1);
+    }
+  } else if (typeof value === 'number') requireCall(Number.isFinite(value));
+}
+
+// Assemble complete native assistant turns in memory. Don't run a tool on a
+// streaming fragment, an interrupted stream, or a partially valid batch.
+function toolTurn(id) {
+  let stop, blocks = [], active, fragment = '';
+  const chat = [];
+  function accept(event, item, choice, reason, streaming) {
+    if (reason != null) {
+      requireCall(stop === undefined);
+      stop = reason;
+    }
+    if (id === 'openai') {
+      // response.completed contains every output item, including encrypted
+      // reasoning required by stateless Responses follow-ups.
+      if (!streaming || event.type === 'response.completed') {
+        requireCall(!item.status || item.status === 'completed');
+        blocks = item.output || [];
+      }
+    } else if (id === 'anthropic') {
+      if (!streaming) blocks = item.content || [];
+      else if (event.type === 'content_block_start') {
+        requireCall(!active && event.index === blocks.length && record(event.content_block));
+        active = event.content_block;
+        fragment = '';
+      } else if (event.type === 'content_block_delta') {
+        requireCall(active && event.index === blocks.length);
+        const delta = event.delta;
+        if (delta?.type === 'input_json_delta' && active.type === 'tool_use') {
+          requireCall(typeof delta.partial_json === 'string');
+          fragment += delta.partial_json;
+          requireCall(fragment.length <= 65536);
+        } else if (delta?.type === 'text_delta' && active.type === 'text') active.text += delta.text;
+        else if (delta?.type === 'thinking_delta' && active.type === 'thinking') active.thinking += delta.thinking;
+        else if (delta?.type === 'signature_delta' && active.type === 'thinking') active.signature = delta.signature;
+        else requireCall(false);
+      } else if (event.type === 'content_block_stop') {
+        requireCall(active && event.index === blocks.length);
+        if (fragment) {
+          requireCall(record(active.input) && !Object.keys(active.input).length);
+          active.input = parse(fragment);
+        }
+        blocks.push(active);
+        active = undefined;
+      }
+    } else if (choice) {
+      requireCall(item.choices.length === 1 && (choice.index == null || choice.index === 0));
+      const message = choice.delta ?? choice.message;
+      if (!message) return;
+      requireCall(!message.function_call && (!message.role || message.role === 'assistant'));
+      if (message.tool_calls == null) return;
+      requireCall(Array.isArray(message.tool_calls) && message.tool_calls.length <= maxCalls);
+      for (const [position, part] of message.tool_calls.entries()) {
+        const index = streaming ? part?.index : position;
+        requireCall(Number.isInteger(index) && index >= 0 && index <= chat.length && index < maxCalls &&
+          record(part?.function) && (part.type == null || part.type === 'function'));
+        const call = chat[index] ??= { name: '', raw: '' };
+        if (part.id != null) {
+          requireCall(call.id === undefined || call.id === part.id);
+          call.id = part.id;
+        }
+        const { name, arguments: args } = part.function;
+        requireCall((name == null || typeof name === 'string') && (args == null || typeof args === 'string'));
+        call.name += name || '';
+        call.raw += args || '';
+        requireCall(call.name.length <= 64 && call.raw.length <= 65536);
+      }
+    }
+  }
+  function finish(text) {
+    requireCall(!active && Array.isArray(blocks));
+    if (id === 'openai') {
+      const calls = blocks.filter(b => b?.type === 'function_call').map(b => {
+        requireCall(!b.status || b.status === 'completed');
+        return { id: b.call_id, name: b.name, raw: b.arguments };
+      });
+      requireCall(blocks.every(b => ['function_call', 'reasoning'].includes(b?.type) ||
+        (b?.type === 'message' && b.role === 'assistant')));
+      return { calls, append(data, outputs) {
+        data.input.push(...blocks, ...calls.map((c, i) =>
+          ({ type: 'function_call_output', call_id: c.id, output: outputs[i] })));
+      } };
+    }
+    if (id === 'anthropic') {
+      const calls = blocks.filter(b => b?.type === 'tool_use').map(b =>
+        ({ id: b.id, name: b.name, raw: JSON.stringify(b.input) }));
+      requireCall((stop === 'tool_use') === !!calls.length &&
+        blocks.every(b => ['text', 'thinking', 'redacted_thinking', 'tool_use'].includes(b?.type)));
+      return { calls, append(data, outputs) {
+        data.messages.push({ role: 'assistant', content: blocks }, { role: 'user', content: calls.map((c, i) =>
+          ({ type: 'tool_result', tool_use_id: c.id, content: outputs[i] })) });
+      } };
+    }
+    requireCall((stop === 'tool_calls') === !!chat.length);
+    return { calls: chat, append(data, outputs) {
+      data.messages.push({ role: 'assistant', content: text || null, tool_calls: chat.map(c =>
+        ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.raw } })) },
+      ...chat.map((c, i) => ({ role: 'tool', tool_call_id: c.id, content: outputs[i] })));
+    } };
+  }
+  return { accept, finish };
+}
+
+async function runTools(options, route, data) {
+  const { id, signal, toolbox, onStatus, onDelta } = options;
+  if (options.tool) throw new ApiError('Use either provider tools or MCP tools for this message.');
+  const { tools, schemas } = describeTools(id, toolbox);
+  data.tools = tools;
+  if (id === 'openai') data.input = [{ role: 'user', content: data.input }];
+  const seen = new Set(), result = { text: '' };
+  let round = 0;
+  try {
+    while (true) {
+      signal?.throwIfAborted();
+      const turn = toolTurn(id);
+      let reply;
+      try {
+        reply = await request(options, route, data, (res, abort) => {
+          onStatus?.('Receiving reply…');
+          return readAnswer(res, abort, options, turn);
+        });
+      } catch (error) {
+        // Some loopback chat servers reject the tools field. Only a definite
+        // rejection of the first request is eligible. Never replay a tool.
+        if (id !== 'local' || round || error.status !== 400 || error.retryAfter) throw error;
+        signal?.throwIfAborted();
+        onStatus?.('Local server rejected native tools. Using reviewed chat requests…');
+        const { assistedCli } = require('./extension-turn.cjs');
+        const chat = { ...options, signal: signal ?? new AbortController().signal, toolbox: undefined, textMcp: true };
+        return await assistedCli(runApi, chat, {
+          tools: toolbox.tools, singleUse: toolbox.singleUse,
+          call(name, args) {
+            requireCall(schemas.has(name));
+            checkArguments(args, schemas.get(name));
+            return toolbox.call(name, args);
+          }
+        });
+      }
+      if (reply.model) result.model = reply.model;
+      if (reply.quota) result.quota = reply.quota;
+      if (reply.usage) {
+        result.usage ??= { input: 0, output: 0 };
+        for (const k of ['input', 'output']) {
+          result.usage[k] += reply.usage[k];
+          requireCall(Number.isSafeInteger(result.usage[k]));
+        }
+      }
+      result.text += reply.text;
+      const { calls, append } = turn.finish(reply.text);
+      if (!calls.length) {
+        if (!reply.text.trim()) throw new ApiError('Provider returned no text. Try a tool-capable model.');
+        return result;
+      }
+      if (++round > maxRounds || seen.size + calls.length > maxCalls)
+        throw new ApiError('MCP limit reached for this message. Review completed actions before continuing.');
+      for (const call of calls) {
+        requireCall(typeof call.id === 'string' && /^[a-zA-Z0-9_.:-]{1,256}$/.test(call.id) &&
+          !seen.has(call.id) && schemas.has(call.name) && typeof call.raw === 'string' && Buffer.byteLength(call.raw) <= 65536);
+        seen.add(call.id);
+        call.args = parse(call.raw);
+        requireCall(record(call.args));
+        checkArguments(call.args, schemas.get(call.name));
+      }
+      const outputs = [];
+      for (const { name, args } of calls) {
+        signal?.throwIfAborted();
+        onStatus?.('Reviewing MCP tool ' + name + '…');
+        signal?.throwIfAborted();
+        const output = await toolbox.call(name, args);
+        signal?.throwIfAborted();
+        if (typeof output !== 'string' || Buffer.byteLength(output) > 128 * 1024)
+          throw new ApiError('The MCP result was invalid or exceeded 128 KiB. No further message was sent.');
+        outputs.push(output);
+      }
+      append(data, outputs);
+      if (Buffer.byteLength(JSON.stringify(data)) > 8 * 1024 * 1024)
+        throw new ApiError('The MCP conversation exceeded 8 MiB. No further message was sent.');
+      if (reply.text) {
+        result.text += '\n\n';
+        onDelta?.('\n\n');
+      }
+      onStatus?.('Returning MCP results to the selected model…');
+    }
+  } catch (error) {
+    const safe = signal?.aborted ? new DOMException('Stopped.', 'AbortError') :
+      error instanceof ApiError ? error : new ApiError('The MCP request was declined or failed. Check completed actions before trying again.');
+    if (result.usage) safe.usage = result.usage;
+    if (result.quota && !safe.quota) safe.quota = result.quota;
+    throw safe;
+  }
+}
+
+async function runApi(options) {
+  const { id, prompt, onStatus, effort = '', tool = '' } = options;
+  if (!Object.hasOwn(defaults, id)) throw new ApiError('Choose an API provider.');
+  const model = options.model?.trim() || defaults[id].model;
+  if (!validModel(model)) throw new ApiError('Check the selected model name.');
+  validateTool(id, tool, model);
+  if (effort !== '' && !apiEfforts(id, model).includes(effort)) {
+    throw new ApiError('Unsupported effort for this model. Choose a listed level or use the provider default.');
+  }
+  if (typeof prompt !== 'string' || !prompt.trim()) throw new ApiError('Enter a message.');
+  const data = { model, stream: true };
+  let route = '/chat/completions';
+  if (id === 'openai') {
+    route = '/responses';
+    data.input = prompt;
+    data.store = false;
+    if (effort) data.reasoning = { effort };
+    if (tool) {
+      data.tools = [tool === 'webSearch' ? { type: 'web_search' } :
+        { type: 'code_interpreter', container: { type: 'auto', memory_limit: '1g' } }];
+      data.tool_choice = 'required';
+      data.max_tool_calls = 3;
+    }
+  } else {
+    data.messages = id === 'local' && options.textMcp && options.reviewedMessages ?
+      options.reviewedMessages : [{ role: 'user', content: prompt }];
+    if (id === 'anthropic') {
+      route = '/messages';
+      data.max_tokens = 16384;
+      if (effort) data.output_config = { effort };
+      if (tool) data.tools = [tool === 'webSearch'
+        ? { type: 'web_search_20250305', name: 'web_search', max_uses: 3 }
+        : { type: 'code_execution_20250825', name: 'code_execution' }];
+    } else {
+      if (id === 'nyquest' && tool === 'webSearch') {
+        // Only the last user message should be eligible as a search query.
+        // Never promote untrusted transcripts or file snapshots to system text.
+        const question = options.question;
+        if (typeof question !== 'string' || !question.trim() || !prompt.endsWith(question)) {
+          throw new ApiError('Preview the current question again before requesting a Nyquest search.');
+        }
+        if (prompt !== question) data.messages = [
+          { role: 'user', content: prompt.slice(0, -question.length) },
+          { role: 'user', content: question }
+        ];
+      }
+      // Nyquest Auto can omit call assembly metadata in streamed deltas.
+      // Ask for a complete message for MCP turns. Never repair partial calls
+      // or replay a turn after a tool may already have run.
+      if (id === 'nyquest' && model === defaults.nyquest.model && options.toolbox) data.stream = false;
+      else if (!options.textMcp) data.stream_options = { include_usage: true };
+      if (effort) data.reasoning_effort = effort;
+    }
+  }
+  onStatus?.('Connecting…');
+  if (options.toolbox) return runTools(options, route, data);
+  return request(options, route, data, (res, signal) => {
+    onStatus?.('Receiving reply…');
+    return readAnswer(res, signal, options);
+  });
+}
+
+module.exports = { defaults, runApi, checkApi, apiEfforts, apiModels, validateTool };

@@ -1,0 +1,36 @@
+'use strict';
+
+// Display metadata only. The main process validates the model and constructs
+// each provider's tool definition independently of the renderer.
+const apiTools = [
+  {
+    id: 'openai', key: 'webSearch', group: 'Research', title: 'Web search',
+    detail: 'Search the public web with OpenAI and read the linked sources.',
+    hint: 'Up to 3 hosted calls. Search and token fees apply. Queries may use chat context.',
+    source: 'https://developers.openai.com/api/docs/guides/tools-web-search'
+  },
+  {
+    id: 'openai', key: 'codeInterpreter', group: 'Analysis', title: 'Code Interpreter',
+    detail: 'Run Python in an OpenAI container for calculations and text-based data analysis.',
+    hint: 'Container and token fees apply. Text answers only. No access to this PC.',
+    source: 'https://developers.openai.com/api/docs/guides/tools-code-interpreter'
+  },
+  {
+    id: 'anthropic', key: 'webSearch', group: 'Research', title: 'Web search',
+    detail: 'Let Claude search the public web and cite its sources when needed.',
+    hint: 'Up to 3 searches. Search and token fees apply. Queries may use chat context.',
+    source: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool'
+  },
+  {
+    id: 'anthropic', key: 'codeInterpreter', group: 'Analysis', title: 'Code execution',
+    detail: 'Let Claude analyze data with Python or Bash in an Anthropic container.',
+    hint: 'Token and possible runtime fees apply. Text answers only. No access to this PC.',
+    source: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool'
+  },
+  {
+    id: 'nyquest', key: 'webSearch', group: 'Research', title: 'Live web data',
+    detail: 'Ask Nyquest to search or fetch a public URL using the current message.',
+    hint: 'Your message may go to search services. Retrieved text can increase token costs.',
+    source: 'https://nyquest.ai/how-it-works'
+  }
+];

@@ -1,0 +1,60 @@
+'use strict';
+const { app, BrowserWindow, safeStorage, dialog } = require('electron');
+const path = require('node:path');
+const { Host } = require('./host.cjs');
+const { createWindow } = require('./window.cjs');
+const cli = require('./cli.cjs');
+const api = require('./api.cjs');
+const { readMeters } = require('./meters.cjs');
+require('./file-window.cjs').registerScheme();
+
+app.setName('Gambit');
+app.setAppUserModelId('local.gambit.workspace');
+app.setPath('userData', path.join(app.getPath('appData'), 'RelayWorkspace'));
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => {
+    const w = BrowserWindow.getAllWindows()[0];
+    if (w?.isMinimized()) w.restore();
+    w?.focus();
+  });
+  app.whenReady().then(async () => {
+    cli.configureAgy(path.resolve(app.isPackaged ? path.dirname(process.execPath) : __dirname,
+      app.isPackaged ? '../tools/agy.exe' : '../dist/tools/agy.exe'));
+    const colab = path.resolve(app.isPackaged ? path.dirname(process.execPath) : __dirname,
+      app.isPackaged ? '../tools' : '../dist/tools','colab/runtime/Scripts/colab-mcp.exe');
+    const colabExe = require('node:fs').lstatSync(colab,{throwIfNoEntry:false})?.isFile() ? colab : undefined;
+    const host = new Host({ dir:app.getPath('userData'), vault:safeStorage, cli, api, readMeters, colabExe,
+      projectRoot:path.join(app.getPath('documents'),'Gambit Projects') });
+    // A missing or unavailable external library shouldn't block ordinary chats.
+    try {require('./projects.cjs').ensureRoot(require('./workspace.cjs').root(host));} catch { /* Projects shows the specific issue. */ }
+    await host.scan();
+    const win = await createWindow(host);
+    if (host.recovered) {
+      const { backup, damaged } = host.recovered;
+      dialog.showMessageBox(win, { type:'warning', title:'Gambit', buttons:['OK'], noLink:true,
+        message:'Gambit restored an earlier copy of your profile.',
+        detail:'The saved profile was '+(damaged?'unreadable':'missing')+', so Gambit opened its most recent backup ('+backup+
+          '). Chats and settings changed after that backup may be missing.'+
+          (damaged?' The unreadable file was kept in the profile folder as '+damaged+'.':'')+
+          '\n\nReview chat permissions, connected tools and saved keys before continuing. The backup may restore access you previously removed.' });
+    }
+    const available = Object.keys(host.clis).filter(id => host.clis[id].available);
+    await Promise.allSettled(available.map(id => host.status(id)));
+    if (!win.isDestroyed()) {
+      host.push('connections',host.view().connections);
+      for (const id of available) {
+        if (host.sessions[id] === true) host.catalog(id).then(choices => {
+          host.push('choices',{id,choices});
+        }).catch(()=>{}); // Offline choices remain accessible with manual refresh.
+      }
+      host.poll();
+      const timer=setInterval(()=>host.poll(),600000);
+      win.once('closed',()=>clearInterval(timer));
+    }
+  }).catch(e => {
+    dialog.showErrorBox('Unable to open Gambit',e.message + '\nYour existing profile has been left in place.');
+    app.quit();
+  });
+  app.on('window-all-closed', () => app.quit());
+}

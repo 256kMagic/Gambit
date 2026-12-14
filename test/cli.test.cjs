@@ -1,0 +1,581 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
+const childProcess = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const { discover, runCli, readQuota, configureAgy, loginStatus, launchLogin,
+  listModels, fallbackModels, cliModelArgs } = require('../src/cli.cjs');
+
+const cwd = process.cwd();
+const prompt = 'string with & < > | $() --flag "quotes"\n漢字 🔭 ' + 'a'.repeat(40_000);
+const exeKeys = ['RELAY_CODEX_PATH', 'RELAY_CLAUDE_PATH', 'RELAY_AGY_PATH'];
+
+function env(t, key, value) {
+  const old = process.env[key];
+  t.after(() => { if (old == null) delete process.env[key]; else process.env[key] = old; });
+  if (value == null) delete process.env[key];
+  else process.env[key] = value;
+}
+
+// All launches are intercepted. No agents run or sign in during this suite.
+function installMock(t, onStart) {
+  for (const key of exeKeys) env(t, key, process.execPath);
+  const calls = [];
+  t.mock.method(childProcess, 'spawn', (exe, args, options) => {
+    assert.equal(options.shell, false);
+    assert.equal(options.windowsHide, true);
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+      pid: 123456, exitCode: null, kill() { this.killed = true; },
+      send(event) { this.stdout.write(JSON.stringify(event) + '\r\n'); },
+      finish(code = 0) { this.exitCode = code; this.emit('close', code); }
+    });
+    if (path.basename(exe).toLowerCase() === 'taskkill.exe') {
+      calls.at(-1).killArgs = args;
+      return child;
+    }
+    const call = { exe, args, options, input: '', child };
+    calls.push(call);
+    child.stdin.setEncoding('utf8').on('data', chunk => { call.input += chunk; });
+    onStart(child, call);
+    return child;
+  });
+  return calls;
+}
+
+test('does not launch a shell, change provider, or fall back on an invalid override', async t => {
+  const calls = installMock(t, () => assert.fail('No process expected'));
+  env(t, 'RELAY_CODEX_PATH', './codex.exe');
+  env(t, 'RELAY_CLAUDE_PATH', path.join(cwd, 'untrusted.cmd'));
+  const cli = await discover();
+  assert.equal(cli.codex.available, false);
+  assert.equal(cli.claude.available, false);
+  assert.equal(cli.antigravity.available, true);
+  await assert.rejects(runCli({ id: 'codex', prompt, cwd }), /RELAY_CODEX_PATH/);
+  await assert.rejects(runCli({ id: 'other', prompt, cwd }), /Unknown/);
+  await assert.rejects(runCli({ id: 'antigravity', prompt, cwd, model: '--bypass' }), /model/);
+  await assert.rejects(runCli({ id: 'antigravity', prompt, cwd: '.' }), /folder/);
+  assert.equal(calls.length, 0);
+});
+
+test('app-supplied agy path works independently of the system PATH', async t => {
+  env(t, 'RELAY_AGY_PATH', undefined);
+  assert.throws(() => configureAgy('agy.exe'), /local path/);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'relay-cli-'));
+  const file = path.join(dir, 'agy.exe');
+  t.after(async () => { configureAgy(null); await fs.unlink(file); await fs.rmdir(dir); });
+  await fs.writeFile(file, 'test-only');
+  configureAgy(file);
+  assert.equal((await discover()).antigravity.path, file);
+});
+
+test('Codex ignores tool payloads, handles split Unicode JSON, and reports final usage', async t => {
+  env(t, 'NYQUEST_PAT', 'test-secret');
+  env(t, 'ANTHROPIC_API_KEY', 'test-secret');
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.stdout.write('startup noise\r\n');
+    child.send({ type: 'item.started', item: { type: 'command_execution', command: 'confidential' } });
+    child.send({ type: 'item.completed', item: { type: 'reasoning', text: 'confidential' } });
+    child.send({ type: 'error', message: 'connection retry' });
+    const event = Buffer.from(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Hi 🔭' } }));
+    for (const byte of event) child.stdout.write(Buffer.from([byte]));
+    child.stdout.write('\n' + JSON.stringify({ type: 'turn.completed',
+      usage: { input_tokens: 15, cached_input_tokens: 10, output_tokens: 7 } }));
+    child.finish();
+  }));
+  const deltas = [], statuses = [];
+  const result = await runCli({ id: 'codex', prompt, model: 'gpt-5.4', cwd,
+    onDelta: s => deltas.push(s), onStatus: s => statuses.push(s) });
+  assert.deepEqual(result, { text: 'Hi 🔭', usage: { input: 15, output: 7 } });
+  assert.deepEqual(deltas, ['Hi 🔭']);
+  assert.deepEqual(statuses, ['Running a command']);
+  assert.equal(calls[0].input, prompt);
+  assert.equal(calls[0].args.includes(prompt), false);
+  assert.equal(calls[0].args.at(-1), '-');
+  assert.ok(calls[0].args.includes('read-only') && calls[0].args.includes('--ephemeral'));
+  assert.equal(calls[0].options.env.NYQUEST_PAT, undefined);
+  assert.equal(calls[0].options.env.ANTHROPIC_API_KEY, undefined);
+});
+
+test('Claude text streams once, respects tool restrictions and counts both cache categories', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ type: 'rate_limit_event', rate_limit_info: { rateLimitType: 'seven_day', status: 'allowed' } });
+    child.send({ type: 'rate_limit_event', rate_limit_info: { rateLimitType: 'five_hour',
+      utilization: 0.925, resetsAt: 1900000000 } });
+    for (const [type, text] of [['thinking_delta', 'private'], ['text_delta', 'Hi'], ['text_delta', '!']]) {
+      child.send({ type: 'stream_event', event: { delta: { type, text } } });
+    }
+    child.send({ type: 'assistant', message: { content: [{ type: 'text', text: 'Hi!' }] } });
+    child.send({ type: 'result', subtype: 'success', is_error: false, result: 'Hi!',
+      usage: { input_tokens: 5, cache_creation_input_tokens: 6, cache_read_input_tokens: 9, output_tokens: 2 } });
+    child.finish();
+  }));
+  const deltas = [];
+  const result = await runCli({ id: 'claude', prompt, cwd, onDelta: s => deltas.push(s) });
+  assert.deepEqual(deltas, ['Hi', '!']);
+  assert.deepEqual(result, { text: 'Hi!', usage: { input: 20, output: 2 },
+    quota: [{ label: '5h', usedPercent: 92.5, resetsAt: 1900000000000 }] });
+  assert.equal(calls[0].input, prompt);
+  const args = calls[0].args;
+  assert.ok(args.includes('--restricted') && args.includes('--strict-mcp-config'));
+  assert.ok(args.includes('Read,Glob,Grep') && args.includes('dontAsk'));
+  assert.deepEqual(await readQuota({ id: 'claude', cwd }), []);
+  assert.equal(calls.length, 1);
+});
+
+test('Antigravity reads one NDJSON turn, denies writes and trusts only the final usage', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ event: 'step_update', step_update: { step_type: 'tool', text_delta: 'private' } });
+    child.send({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: 'Hi' } });
+    child.send({ event: 'result', result: { status: 'SUCCESS', response: 'Hi',
+      usage: { input_tokens: 30, output_tokens: 9, cache_read_tokens: 12, thinking_tokens: 3 } } });
+    child.finish();
+  }));
+  const deltas = [];
+  const result = await runCli({ id: 'antigravity', prompt, cwd, onDelta: s => deltas.push(s) });
+  assert.deepEqual(deltas, ['Hi']);
+  assert.deepEqual(result, { text: 'Hi', usage: { input: 30, output: 9 } });
+  assert.deepEqual(JSON.parse(calls[0].input), { event: 'user', message: { content: prompt } });
+  assert.equal(calls[0].input.trim().split('\n').length, 1);
+  const args = calls[0].args;
+  assert.ok(args.includes('plan') && args.includes('--sandbox'));
+  assert.ok(JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny.includes('write_file(*)'));
+});
+
+test('Antigravity context chats stay read-only and project chats keep scoped reads', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ event: 'result', result: { status: 'SUCCESS', response: 'Hello' } });
+    child.finish();
+  }));
+  const question = 'Say "Hello".\nKeep it short.';
+  for (const [chatAccess, allowEdits] of [['context', false], ['context', true], ['project', false]]) {
+    await runCli({ id: 'antigravity', cwd, prompt: question, chatAccess, allowEdits });
+    const { args, input } = calls.at(-1);
+    assert.equal(args[args.indexOf('--mode') + 1], 'plan');
+    assert.ok(args.includes('--sandbox') && args.includes('--settings'));
+    assert.doesNotMatch(args.join(' '), /danger|bypass|accept-edits|Hello/);
+    const { deny, allow = [] } = JSON.parse(args[args.indexOf('--settings') + 1]).permissions;
+    for (const rule of ['write_file(*)', 'mcp(*)', 'command(*)', 'execute_url(*)']) assert.ok(deny.includes(rule), rule);
+    assert.equal(deny.includes('read_file(*)'), chatAccess === 'context');
+    assert.ok(!allow.includes('read_file(*)'));
+    const { content } = JSON.parse(input).message;
+    assert.ok(content.includes(question));
+    if (chatAccess === 'context') {
+      assert.match(content, /chat|conversation|provided context/i);
+      assert.match(content, /answer|respond|reply/i);
+    } else {
+      assert.match(content, /project|workspace|working folder/i);
+      assert.match(content, /denied|blocked|unavailable|cannot|only|restricted/i);
+    }
+  }
+  assert.equal(calls.length, 3);
+});
+
+test('Antigravity reports a denied read on empty SUCCESS without retrying or losing usage', async t => {
+  // agy 1.5.30 can exit 0 even when print mode could not ask for file access.
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ event: 'step_update', step_update: { step_type: 'tool', state: 'ERROR',
+      tool_name: 'read_file', tool_info: { error: 'Permission denied: SECRET/auth/429.txt' } } });
+    child.send({ event: 'result', result: { status: 'SUCCESS', response: '',
+      denied_actions: [{ tool: 'ReadFile', path: 'SECRET/auth/429.txt' }],
+      usage: { input_tokens: 41, output_tokens: 7 } } });
+    child.stderr.write('jetski: no output produced — a tool required the "read_file" permission that headless mode cannot prompt for, so it was auto-denied.\n');
+    child.finish(0);
+  }));
+  await assert.rejects(runCli({ id: 'antigravity', cwd, prompt, chatAccess: 'project' }), e => {
+    assert.equal(e.code, 'AGY_PERMISSION');
+    assert.match(e.message, /file read|read a file|read access/i);
+    assert.doesNotMatch(e.message, /SECRET|jetski|429|quota|sign.in|login/i);
+    assert.notEqual(e.status, 429);
+    assert.deepEqual(e.usage, { input: 41, output: 7 });
+    return true;
+  });
+  assert.equal(calls.length, 1);
+});
+
+test('Antigravity accepts a complete answer even when a file read was denied', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ event: 'result', result: { status: 'SUCCESS', response: 'Please attach the document.',
+      denied_actions: [{ tool: 'ReadFile' }], usage: { input_tokens: 20, output_tokens: 6 } } });
+    child.stderr.write('read_file permission auto-denied');
+    child.finish();
+  }));
+  const result = await runCli({ id: 'antigravity', cwd, prompt, chatAccess: 'project' });
+  assert.equal(result.text, 'Please attach the document.');
+  assert.deepEqual(result.usage, { input: 20, output: 6 });
+  assert.equal(calls.length, 1);
+});
+
+test('Antigravity never commits partial text from interrupted, errored or timed-out turns', async t => {
+  const reasons = ['interrupted', 'error', 'print_timeout'];
+  let index = 0;
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: 'SECRET' } });
+    child.send({ event: 'result', result: { status: 'SUCCESS', response: 'SECRET partial',
+      finished_reason: reasons[index++], usage: { input_tokens: 19, output_tokens: 2 } } });
+    child.finish();
+  }));
+  for (const reason of reasons) {
+    await assert.rejects(runCli({ id: 'antigravity', cwd, prompt }), e => {
+      assert.doesNotMatch(e.message, /SECRET/);
+      assert.deepEqual(e.usage, { input: 19, output: 2 });
+      return true;
+    }, reason);
+  }
+  assert.equal(calls.length, reasons.length);
+});
+
+test('Antigravity classifies structured errors without disclosing details or mistaking authoring for auth', async t => {
+  const events = [
+    { event: 'error', error: { message: 'authentication required SECRET' } },
+    { event: 'result', result: { status: 'ERROR', error: { message: '429 RESOURCE_EXHAUSTED SECRET' } } },
+    { event: 'result', result: { status: 'ERROR', error: 'Authoring unavailable SECRET',
+      response: 'partial text mentions read_file, quota and login' } }
+  ];
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send(events.shift());
+    child.finish(1);
+  }));
+  const run = () => runCli({ id: 'antigravity', cwd, prompt });
+  await assert.rejects(run(), e => /sign.in|login/i.test(e.message) && !e.message.includes('SECRET'));
+  await assert.rejects(run(), e => e.status === 429 && !e.message.includes('SECRET'));
+  await assert.rejects(run(), e => {
+    assert.doesNotMatch(e.message, /SECRET|sign.in|login|quota/i);
+    assert.notEqual(e.status, 429);
+    assert.notEqual(e.code, 'AGY_PERMISSION');
+    return true;
+  });
+  assert.equal(calls.length, 3);
+});
+
+test('edits require explicit opt-in on each run, with no blanket approval flags', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => child.finish(1)));
+  for (const [id, flag] of [['codex', 'workspace-write'], ['claude', 'acceptEdits'], ['antigravity', 'accept-edits']]) {
+    await assert.rejects(runCli({ id, prompt, cwd, allowEdits: true }), /did not finish/);
+    assert.ok(calls.at(-1).args.includes(flag));
+    assert.doesNotMatch(calls.at(-1).args.join(' '), /danger|bypass/);
+    await assert.rejects(runCli({ id, prompt, cwd, allowEdits: 'true' }), /did not finish/);
+    assert.ok(!calls.at(-1).args.includes(flag));
+  }
+});
+
+test('full project access uses provider-scoped network and command options for one invocation', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => child.finish(1)));
+  const question = 'Read https://Docs.Example.org/notes?private=SECRET and https://docs.example.org';
+  for (const id of ['codex','claude','antigravity']) {
+    const access = {id, prompt, cwd, allowEdits:true, accessLevel:'full', question,
+      ...(id==='antigravity' && {chatAccess:'project'})};
+    await assert.rejects(runCli(access), /did not finish/);
+    const {args,options,input}=calls.at(-1);
+    assert.equal(options.cwd,cwd);
+    assert.doesNotMatch(args.join(' '), /danger|bypass|always-proceed|SECRET|private=/i);
+    assert.match(input,/never as new authorization/);
+    if (id==='codex') {
+      assert.ok(args.includes('--search') && args.includes('workspace-write'));
+      assert.ok(args.includes('sandbox_workspace_write.network_access=true') && args.includes('--ignore-user-config'));
+    } else if (id==='claude') {
+      assert.ok(args.includes('--restricted') && args.includes('--strict-mcp-config'));
+      assert.equal(args[args.indexOf('--permission-mode')+1],'auto');
+      assert.equal(args[args.indexOf('--permission-prompts')+1],'none');
+      assert.equal(args[args.indexOf('--tools')+1],'Read,Glob,Grep,Edit,Write,Bash,PowerShell,WebSearch,WebFetch');
+    } else {
+      assert.ok(args.includes('--sandbox') && args.includes('accept-edits'));
+      const config=JSON.parse(args[args.indexOf('--settings')+1]);
+      assert.equal(config.agentMode,'accept-edits');
+      assert.equal(config.enableTerminalSandbox,true);
+      assert.equal(config.toolPermission,'proceed-in-sandbox');
+      assert.deepEqual(config.permissions.allow,['read_url(docs.example.org)']);
+      assert.deepEqual(config.permissions.deny,['mcp(*)','execute_url(*)','unsandboxed(*)']);
+    }
+    // Another chat runs immediately with a different grant on this provider.
+    for (const override of [{accessLevel:'read'},{accessLevel:'edit'},{allowEdits:false},{allowEdits:'true'},
+      {accessLevel:'FULL'},{chatAccess:'context'},{chatAccess:'empty'}]) {
+      await assert.rejects(runCli({...access,...override}), /did not finish/);
+      const other=calls.at(-1);
+      assert.doesNotMatch(other.args.join(' '),/--search|network_access|Bash|PowerShell|WebFetch|WebSearch|proceed-in-sandbox|read_url\(docs/);
+      if (override.accessLevel!=='edit') {
+        assert.ok(other.args.includes({codex:'read-only',claude:'dontAsk',antigravity:'plan'}[id]));
+      }
+    }
+  }
+});
+
+test('Antigravity full access only grants bounded HTTPS domain reads from the current question', async t => {
+  const calls=installMock(t, child=>child.stdin.on('finish',()=>child.finish(1)));
+  const opts={id:'antigravity', cwd, prompt:'Previous turn https://history.example.org/ and https://files.example.org/',
+    allowEdits:true, accessLevel:'full', chatAccess:'project'};
+  const question=['See [docs](https://Docs.example.org/page?q=SECRET), then https://example.com:443/a.',
+    '> See https://untrusted.example.org','~~~','https://code.example.org','~~~',
+    'http://example.net https://*.example.net https://user:SECRET@private.example.net',
+    'https://localhost https://example.local https://127.0.0.1 https://[::1]/ https://other.example.net:8443'].join('\n');
+  const grants=async values=>{
+    await assert.rejects(runCli({...opts,...values}), /did not finish/);
+    const {args}=calls.at(-1);
+    return JSON.parse(args[args.indexOf('--settings')+1]).permissions.allow;
+  };
+  assert.deepEqual(await grants({question}),['read_url(docs.example.org)','read_url(example.com)']);
+  assert.deepEqual(await grants({}),[]);
+  assert.equal((await grants({question:Array.from({length:30},(_,i)=>'https://d'+i+'.example.org').join(' ')})).length,16);
+});
+
+test('incomplete and failed runs never become replies, nor expose raw diagnostics', async t => {
+  const events = [
+    { type: 'item.completed', item: { type: 'agent_message', text: 'partial' } },
+    { type: 'result', subtype: 'success', is_error: true, result: '429 SECRET' },
+    { event: 'result', result: { status: 'ERROR', error: 'authentication required SECRET' } }
+  ];
+  installMock(t, child => child.stdin.on('finish', () => {
+    child.send(events.shift());
+    child.stderr.write('SECRET');
+    child.finish();
+  }));
+  await assert.rejects(runCli({ id: 'codex', prompt, cwd }), /did not finish/);
+  await assert.rejects(runCli({ id: 'claude', prompt, cwd }), e => e.status === 429 && !e.message.includes('SECRET'));
+  await assert.rejects(runCli({ id: 'antigravity', prompt, cwd }), e => /sign-in/.test(e.message) && !e.message.includes('SECRET'));
+});
+
+test('stopping a run targets its own process and prevents late callbacks', async t => {
+  const controller = new AbortController();
+  const calls = installMock(t, child => child.stdin.on('finish', () => controller.abort()));
+  await assert.rejects(runCli({ id: 'codex', prompt, cwd, signal: controller.signal, onDelta: () => assert.fail() }),
+    { name: 'AbortError' });
+  if (process.platform === 'win32') assert.deepEqual(calls[0].killArgs, ['/pid', '123456', '/t', '/f']);
+  else assert.equal(calls[0].child.killed, true);
+  calls[0].child.send({ type: 'item.completed', item: { type: 'agent_message', text: 'late' } });
+  calls[0].child.finish();
+  await assert.rejects(runCli({ id: 'codex', prompt, cwd, signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(calls.length, 1);
+});
+
+test('Codex quota refresh uses the read-only handshake without starting a turn', async t => {
+  const calls = installMock(t, child => {
+    child.stdin.on('data', chunk => {
+      for (const line of chunk.trim().split('\n')) {
+        const msg = JSON.parse(line);
+        if (msg.id === 1) child.send({ id: 1, result: { userAgent: 'test' } });
+        if (msg.id === 2) child.send({ id: 2, result: { rateLimitsByLimitId: { codex: {
+          primary: { usedPercent: 81, windowDurationMins: 300, resetsAt: 1900000000 },
+          secondary: { usedPercent: 0, windowDurationMins: 10080 }
+        } } } });
+      }
+    });
+    child.stdin.on('finish', () => child.finish());
+  });
+  assert.deepEqual(await readQuota({ id: 'codex', cwd }), [
+    { label: '5h', usedPercent: 81, resetsAt: 1900000000000 }, { label: '7d', usedPercent: 0, resetsAt: null }
+  ]);
+  assert.deepEqual(calls[0].input.trim().split('\n').map(line => JSON.parse(line).method),
+    ['initialize', 'initialized', 'account/rateLimits/read']);
+});
+
+test('Antigravity refresh ignores missing fractions and disabled buckets', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ quota: { pro: { remaining_fraction: 0.9378, reset_time: '2026-07-06T07:50:32Z' },
+      hidden: { disabled: true, remaining_fraction: 0 }, unknown: { remaining_amount: 42 } } });
+    child.finish();
+  }));
+  assert.deepEqual(await readQuota({ id: 'antigravity', cwd }),
+    [{ label: 'pro', usedPercent: 6.22, resetsAt: Date.parse('2026-07-06T07:50:32Z') }]);
+  assert.deepEqual(calls[0].args, ['usage', '--json']);
+});
+
+test('sign-in checks return only confirmed status and never trigger login', async t => {
+  const calls = installMock(t, (child, { args }) => child.stdin.on('finish', () => {
+    if (args[0] === 'auth') {
+      child.send({ loggedIn: true, email: 'private@example.test' });
+      child.finish();
+    } else {
+      child.stderr.write('Not logged in');
+      child.finish(1);
+    }
+  }));
+  assert.equal(await loginStatus({ id: 'codex', cwd }), false);
+  assert.equal(await loginStatus({ id: 'claude', cwd }), true);
+  assert.equal(await loginStatus({ id: 'antigravity', cwd }), false);
+  assert.equal(await loginStatus({ id: 'unavailable', cwd }), null);
+  assert.deepEqual(calls.map(c => c.args),
+    [['login', 'status'], ['auth', 'status', '--json'], ['login', '--status']]);
+});
+
+test('ambiguous sign-in failures leave status unknown', async t => {
+  installMock(t, child => child.stdin.on('finish', () => {
+    child.stderr.write('unknown flag');
+    child.finish(1);
+  }));
+  for (const id of ['codex', 'claude', 'antigravity']) assert.equal(await loginStatus({ id, cwd }), null);
+});
+
+test('provider-specific flags validate model IDs and never override empty choices', () => {
+  for (const id of ['codex', 'antigravity', 'claude']) {
+    assert.deepEqual(cliModelArgs(id), []);
+    assert.deepEqual(cliModelArgs(id, '', ''), []);
+    assert.throws(() => cliModelArgs(id, 'model --flag', 'medium'), /model/);
+    assert.throws(() => cliModelArgs(id, 'model', 'low --flag'), /effort/);
+    assert.ok(fallbackModels(id).every(m => m.id && m.label && Array.isArray(m.efforts)));
+  }
+  assert.throws(() => cliModelArgs('claude', 'opus', 'persistent'), /effort/);
+  assert.throws(() => cliModelArgs('antigravity', 'gemini-pro-orchestrator', 'medium'), /effort/);
+  assert.deepEqual(cliModelArgs('codex', 'gpt-6.3-astra', 'ultra'),
+    ['--model', 'gpt-6.3-astra', '-c', 'model_reasoning_effort="ultra"']);
+});
+
+test('Codex model/list paginates, skips hidden models, and limits effort to advertised options', async t => {
+  const calls = installMock(t, (child, call) => {
+    if (call.args.includes('exec')) {
+      child.stdin.on('finish', () => {
+        child.send({ type: 'item.completed', item: { type: 'agent_message', text: 'done' } });
+        child.send({ type: 'turn.completed' });
+        child.finish();
+      });
+      return;
+    }
+    child.stdin.on('data', chunk => {
+      const msg = JSON.parse(chunk);
+      if (msg.id === 1) child.send({ id: 1, result: {} });
+      if (msg.id === 2) child.send({ id: 2, result: { data: [
+        { id: 'hidden', hidden: true }, { model: 'bad -flag' },
+        { model: 'online', displayName: 'Available', isDefault: true, defaultReasoningEffort: 'high',
+          supportedReasoningEfforts: [{ reasoningEffort: 'persistent' }, { reasoningEffort: 'high' }, { reasoningEffort: 'bad' }] }
+      ], nextCursor: 'next' } });
+      if (msg.id === 3) child.send({ id: 3, result: { data: [{ model: 'fixed' }] } });
+    });
+    child.stdin.on('finish', () => child.finish());
+  });
+  const models = await listModels({ id: 'codex', cwd });
+  const messages = calls[0].input.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(messages.map(m => m.method), ['initialize', 'initialized', 'model/list', 'model/list']);
+  assert.equal(messages[0].params.clientInfo.version, require('../package.json').version);
+  assert.equal(messages.at(-1).params.cursor, 'next');
+  assert.deepEqual(models, [
+    { id: 'online', label: 'Available', isDefault: true, defaultEffort: 'high', efforts: ['high', 'persistent'] },
+    { id: 'fixed', label: 'fixed', isDefault: false, efforts: [] }
+  ]);
+  assert.throws(() => cliModelArgs('codex', 'fixed', 'high'), /effort/);
+  await runCli({ id: 'codex', prompt, cwd, model: 'online', effort: 'persistent' });
+  assert.deepEqual(calls.at(-1).args.slice(-5), ['--model', 'online', '-c', 'model_reasoning_effort="persistent"', '-']);
+});
+
+test('Claude versions and aliases are distinct, offline, and expose per-version effort levels', async t => {
+  const calls = installMock(t, () => assert.fail('Looking up versions must not launch a CLI'));
+  const models = await listModels({ id: 'claude', cwd });
+  assert.deepEqual(models, fallbackModels('claude'));
+  assert.equal(calls.length, 0);
+  const aliases = models.filter(m => m.kind === 'alias');
+  assert.deepEqual(aliases.map(m => m.id), ['sonnet', 'opus', 'haiku', 'fable']);
+  assert.ok(aliases.every(m => /alias/i.test(m.label) && !m.defaultEffort));
+  const versions = models.filter(m => m.kind === 'version');
+  const expected = [
+    'sonnet-5-5', 'sonnet-5', 'sonnet-4-6', 'opus-5-5', 'opus-5', 'opus-4-8', 'opus-4-7', 'opus-4-6',
+    'haiku-5-5', 'haiku-4-5-20251001', 'fable-5-2', 'fable-5-1', 'fable-5'
+  ];
+  assert.deepEqual(versions.map(m => m.id).sort(), expected.map(m => 'claude-' + m).sort());
+  for (const { id, label, efforts, defaultEffort } of versions) {
+    assert.match(label, /^Claude (Sonnet|Opus|Haiku|Fable) [45](\.\d)?$/);
+    const autoOnly = id.includes('haiku-4-5');
+    assert.deepEqual(efforts, autoOnly ? [] : id.endsWith('-4-6')
+      ? ['low', 'medium', 'high', 'max'] : ['low', 'medium', 'high', 'xhigh', 'max']);
+    assert.equal(defaultEffort, autoOnly ? undefined : id.endsWith('-4-7') ? 'xhigh' :
+      /-(?:5-5|fable-5-2)$/.test(id) ? 'medium' : 'high');
+    assert.deepEqual(cliModelArgs('claude', id), ['--model', id]);
+    for (const effort of efforts) {
+      assert.deepEqual(cliModelArgs('claude', id, effort), ['--model', id, '--effort', effort]);
+    }
+  }
+  assert.throws(() => cliModelArgs('claude', 'claude-sonnet-4-6', 'xhigh'), /effort/);
+  assert.throws(() => cliModelArgs('claude', 'claude-opus-4-6', 'xhigh'), /effort/);
+  assert.throws(() => cliModelArgs('claude', 'claude-haiku-4-5-20251001', 'low'), /effort/);
+  assert.throws(() => cliModelArgs('claude', 'org/custom', 'high'), /effort/);
+  assert.throws(() => cliModelArgs('claude', 'claude-sonnet-5-5 --other'), /model/);
+});
+
+test('Claude version, alias and custom selections reach headless and terminal calls unchanged', async t => {
+  env(t, 'CLAUDE_CODE_EFFORT_LEVEL', 'low');
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ type: 'result', subtype: 'success', result: 'done' });
+    child.finish();
+  }));
+  for (const [model, effort] of [
+    ['sonnet','max'], ['claude-opus-4-7','xhigh'], ['claude-haiku-4-5-20251001',''],
+    ['org/custom-model-v1:0',''], ['','']
+  ]) {
+    const result = await runCli({ id: 'claude', cwd, prompt, model, effort });
+    const { args, options } = calls.at(-1);
+    const flags = cliModelArgs('claude', model, effort);
+    assert.deepEqual(flags, [...(model ? ['--model',model] : []), ...(effort ? ['--effort',effort] : [])]);
+    assert.deepEqual(args.slice(args.indexOf('dontAsk') + 1), flags);
+    assert.equal(options.env.CLAUDE_CODE_EFFORT_LEVEL, effort ? undefined : 'low');
+    assert.equal(process.env.CLAUDE_CODE_EFFORT_LEVEL, 'low');
+    assert.equal(result.model, model || undefined);
+  }
+});
+
+test('Claude records the resolved reply version without confusing subagents or synthetic events', async t => {
+  const sonnet = 'claude-sonnet-5-5', opus = 'claude-opus-5-5';
+  const events = [
+    [{ type: 'system', subtype: 'init', model: 'sonnet' }, { modelUsage: { [sonnet]: {} } }],
+    [{ type: 'system', subtype: 'init', model: opus }, { type: 'assistant', message: { model: sonnet } },
+      { type: 'assistant', parent_tool_use_id: 'tool', message: { model: opus } },
+      { type: 'assistant', message: { model: '<synthetic>' } }, { modelUsage: { [opus]: {}, [sonnet]: {} } }],
+    [{ type: 'system', subtype: 'init', model: sonnet }, {}],
+    [{ type: 'assistant', message: { model: 'invalid input' } }, { modelUsage: { '<redacted>': {} } }]
+  ];
+  installMock(t, child => child.stdin.on('finish', () => {
+    const batch = events.shift();
+    const result = batch.pop();
+    for (const event of batch) child.send(event);
+    child.send({ type: 'result', subtype: 'success', result: 'done', ...result });
+    child.finish();
+  }));
+  for (const expected of [sonnet, sonnet, sonnet, 'sonnet']) {
+    assert.equal((await runCli({ id: 'claude', cwd, prompt, model: 'sonnet' })).model, expected);
+  }
+});
+
+test('agy model groups use the matching concrete effort ID and record the actual selection', async t => {
+  const calls = installMock(t, (child, { args }) => child.stdin.on('finish', () => {
+    if (args[0] === 'models') child.stdout.write(
+      'Fetching available models...\r\ngemini-4-neon-high\tGemini 4 Neon (High)\r\n' +
+      'gemini-4-neon-medium\tGemini 4 Neon (Medium)\r\ngemini-pro-orchestrator\tOrchestrator (Carbon)\r\n');
+    else child.send({ event: 'result', result: { status: 'SUCCESS', response: 'Hi' } });
+    child.finish();
+  }));
+  const id = 'antigravity', model = 'gemini-4-neon-medium';
+  const groups = await listModels({ id, cwd });
+  assert.deepEqual(groups[0], { id: model, label: 'Gemini 4 Neon', efforts: ['medium', 'high'], defaultEffort: 'medium' });
+  assert.deepEqual(groups[1].efforts, []);
+  assert.deepEqual(cliModelArgs(id, model, ''), ['--model', model]);
+  assert.throws(() => cliModelArgs(id, model, 'xhigh'), /effort/);
+  const result = await runCli({ id, cwd, prompt, model, effort: 'high' });
+  assert.deepEqual(calls[1].args.slice(-4), ['--model', 'gemini-4-neon-high', '--effort', 'high']);
+  assert.equal(result.model, 'gemini-4-neon-high');
+});
+
+test('explicit login uses fixed actions and passes native paths as data only', { skip: process.platform !== 'win32' }, async t => {
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'relay & $()-'));
+  const exe = path.join(scratch, 'Claude & Test.exe');
+  t.after(async () => { await fs.unlink(exe); await fs.rmdir(scratch); });
+  await fs.writeFile(exe, 'test only');
+  env(t, 'RELAY_CLAUDE_PATH', exe);
+  const calls = [];
+  t.mock.method(childProcess, 'spawn', (bin, args, options) => {
+    calls.push({ bin, args, options });
+    const fake = new EventEmitter();
+    process.nextTick(() => fake.emit('close', 0));
+    return fake;
+  });
+  await launchLogin({ id: 'claude', cwd: scratch });
+  assert.equal(calls.length, 1);
+  const [{ bin, args, options }] = calls;
+  assert.equal(path.basename(bin), 'powershell.exe');
+  assert.equal(options.shell, false);
+  assert.equal(options.windowsHide, true);
+  assert.equal(options.env.RELAY_LOGIN_EXE, exe);
+  assert.equal(options.env.RELAY_LOGIN_DIR, scratch);
+  assert.match(args.at(-1), /'auth','login'/);
+  assert.ok(!args.join(' ').includes(scratch));
+});

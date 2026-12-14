@@ -1,0 +1,170 @@
+# Gambit for Windows
+
+Gambit 0.17.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+[Windows test release](https://github.com/256kMagic/Gambit/releases/tag/v0.17.1) · [Second PC checklist](START-HERE.txt) · [Build from source](SETUP.md) · [Get started](#get-started) · [Plugins & MCP](EXTENSIONS.md) · [Opening files](FILES.md) · [Plan and research](PLAN.md)
+
+**New in 0.17.1** · Try the portable x64 package with a fresh Windows profile. It includes the terminal runtime. Basic file previews work without Codex Python. Gambit keeps three encrypted profile backups and shows the running version in Settings.
+
+**New in 0.17.0** · Enter **/colab project** to [link a Drive notebook](EXTENSIONS.md#google-colab) to a project. Drive support is experimental. Projects without a link open a blank scratch notebook. In **/colab**, connect, choose **Select cloud tools** and then **Use in chat** to read, add and run cells. Review each call before it runs.
+
+**New in 0.16.0** · Gambit remembers [agent access](#agent-access) for each chat and folder. Set a default for new chats or update all existing chats in the same folder. [Saved MCP selections](EXTENSIONS.md#saved-tool-selections) return when you reconnect and Gambit verifies the tools. Each call still requires review.
+
+**New in 0.15.0** · Use **/colab** to connect a Google Colab notebook and choose tools for chat. **/colab usage** shows local call counts, an optional daily cap and your last recorded compute balance. [Setup and limits](EXTENSIONS.md#google-colab)
+
+**New in 0.14.1** · When Antigravity stops for file or tool approval, Gambit keeps your draft. Choose **Attach excerpt** to review a file, or **Use chat only** to preview one new request with project access, edits, skills and MCP calls off. Press **Send to Antigravity** to submit it. Check any earlier actions before retrying. A chat-only reply can explain an installation but cannot perform it.
+
+**New in 0.14.0** · [Run multiple chats](#run-multiple-chats) with the same assistant or different ones. Click **+** for another chat or the counter next to it to see live replies and tool approvals across tabs.
+
+**New in 0.13.2** · Press **Ctrl + P → Import all projects** to index available local workspaces and visible browser project links. Pin favorites, give projects local nicknames, search by folder or provider, and press Enter to resume the first match. [Project import and access](PROJECTS-AND-SWARMS.md#import-all-projects)
+
+**New in 0.12.0** · Keep selected MCP tools connected while switching between Codex, Claude and Antigravity in one chat. Go to **Plugins & MCP → Explore → Tools** and check **Share with Codex, Claude and Antigravity**. Each call requires review. See [the integration guide](EXTENSIONS.md#switch-assistants-with-the-same-tools).
+
+**New in 0.10.0** · [Plugins & MCP](EXTENSIONS.md) opens from the sidebar, Tool library, Connections or the box icon beside Tools. Press **Ctrl + Shift + M** to manage native extensions or select reviewed MCP tools for one assistant in the current conversation.
+
+**New in 0.9.0** · [Score a film with one prompt](Google-Media.md#score-a-film-with-one-prompt). In a project chat with a Gemini web image, try `/film The blue knight jumps twice across the board. Keep the landing taps. | Playful cello and celesta.` Gambit requests a clip and a soundtrack, synchronizes them locally, and adds all three files to the conversation.
+
+**New in 0.8.7** · Gambit gives Gemini Music time to switch from the general composer to the track editor. It checks that the editor stays empty before inserting your prompt. If you stop the task or type a draft during startup, Gambit leaves the prompt unsent.
+
+**New in 0.8.6** · Gambit selects **Audio only → MP3 track** from a verified Gemini Music download menu. It can also reveal a video player’s download controls and wait for you to read Gemini’s upload notice. [See live test results](Google-Media.md#live-verification-on-december-13-2026).
+
+## What changed in Gambit
+
+**New in 0.8.3** · Type `/animate The knight hops across two squares` in a chat with a Gemini web image. Gambit checks the latest image against the saved file, then uploads that single image with the motion prompt. Use `/video` for a text-only clip and `/music` for a separate soundtrack.
+
+**New in 0.8.2** · Gambit can save a full-size Gemini image from a browser export after matching the prompt and image. To recover a finished result, enter the original prompt in **Create**, choose **Retrieve existing result**, then open its Gemini conversation. This sends no new generation request.
+
+**New in 0.8.0 · Experimental Gemini website generation.** Type `/image a blue knight on a chessboard`, `/video a flight over the coast` or `/music soft piano and cello` in chat. Or open **Create → Image, Video or Music → Google account**. Review the prompt and choose **Generate in Gemini**. Gambit uses the signed-in Gemini website, attempts one download and adds the result to chat. See the [Google media guide](Google-Media.md) for storage, **Take over** and **Import file**.
+
+Review is on by default. **Settings → Run media requests in Gemini without review** lets recognized chat requests use your Google account’s quota immediately. Both `/animate` and `/film` upload the last Gemini image. Gambit cannot verify Ultra access or remaining credits. The optional Gemini API has separate billing. See [Google media](Google-Media.md) for live verification and limits.
+
+Gambit 0.7 added a [tabbed browser](WEB-TOOLS.md) for Google, ChatGPT, Claude, Antigravity and Nyquest. Click **Browser** or press **Ctrl + Shift + B**.
+
+Gambit 0.6 added **Open files** with **Ctrl + O**, drag and drop, reviewed excerpts, audiobook chapters and local document previews. The [file guide](FILES.md) describes coverage and how to ask Codex to research an unsupported format.
+
+Gambit 0.5 introduced [shared projects and parallel swarms](PROJECTS-AND-SWARMS.md). Choose **Projects** to create a project in `Documents\Gambit Projects` or link an existing source folder. Press **Ctrl + G** to orchestrate a team.
+
+This upgrades Gambit 0.7.1 and earlier releases. Gambit uses the same Windows-encrypted profile and site partitions. Keep the original profile folder name. Use one build at a time.
+
+- **Create** opens [Google media](Google-Media.md), [Claude Design](https://support.claude.com/en/articles/14604416-get-started-with-claude-design) and [ChatGPT dot](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot). The **Tools** button beside each service opens its guides. Use **Ctrl + J** and type `/design` for the Claude Code command.
+- **Midnight** is the new default. The knight changes in the app, the tool library and the window icon while you preview themes. Applying a theme updates the original Gambit desktop shortcut if its target and icon still belong to this build. Windows can cache a pinned icon. The executable icon stays blue. An older Ivory or Windows-following profile opens once in Midnight. You can save any theme after the upgrade.
+- Click **Themes** to preview Midnight, Ivory, Obsidian, Garden, Parchment or Amethyst. Choose **Match Windows appearance** to follow light and dark mode. Apply to save. Cancel or Escape restores the previous theme.
+- Press **Ctrl + J** for the **Tool library**. Filter by assistant, category and location. Search by name, feature or slash command. Pin a tool with the star. The grid beside each assistant opens its own list.
+- For each shared reply, the branch button starts a new conversation through that turn. The edit button creates a branch with the original request ready for editing. Current pinned notes, file snapshots and project carry over. The branch starts read-only with no selected MCP tools. No prompt is sent until you press Send.
+- **ChatGPT** on the right opens an isolated web app. **Codex** is the shared chat connection using the installed CLI. The website has its own sign-in, model choices, history and usage.
+
+### Tool reference
+
+[Browse all 406 entries offline](Gambit-Tools.html) by opening the file locally. This index covers the built-in tools. Use **Plugins & MCP** for the current provider catalogs.
+
+| Location | Entries | Operation |
+|---|---:|---|
+| Gambit | 26 | Conversation, context, model, browser and appearance actions. Includes Create and three [Google media tools](Google-Media.md) with account and API options. |
+| [Shared chat](API-TOOLS.md) | 5 | OpenAI or Claude API web search and code execution, plus Nyquest live web data. Requires the relevant API connection and a compatible model. Review costs and context before sending. |
+| [Terminal](CLI-TOOLS.md) | 247 | 178 command drafts and 69 manual guides. Insert places the command in an interactive CLI. You decide when to press Enter. |
+| [Web app](WEB-TOOLS.md) | 117 | 80 shortcuts to specific pages and 37 guides to features within provider menus. Some use the same URL. |
+| Desktop app | 11 | Five Windows launch actions and six desktop feature guides. ChatGPT and Codex share a Windows app here. The Nyquest Windows entry is an installed browser app. IDs reflect this PC. |
+
+Feature availability varies with provider version, region, account and organization. A listing does not guarantee access. Browser opening for answer citations requires confirmation. External websites and apps have their own permissions.
+
+## Get started
+
+1. For a source checkout, follow [Windows setup](SETUP.md) first. Run `dist\Gambit\Gambit.exe` and keep `dist\Gambit` and `dist\tools` together. Open **Connections** to check the providers you use.
+2. Pick an assistant at right and type a message. Press **Enter** to send or **Shift + Enter** for a line break. Use **Ctrl + N** for a new chat. **Ctrl + K** searches titles, pinned notes and the text of messages.
+3. To continue elsewhere, wait for this chat's reply and click a different assistant in the same conversation. The draft, completed replies, project folder, notes and attached text remain in place. The first send across providers opens a review. Check the text, then choose **Send to** the new assistant. Switch back the same way.
+4. To resume existing work, choose **Import chat**. Use an unzipped ChatGPT or Claude JSON export, one Codex or Claude Code JSONL session, a JSON message array or UTF-8 TXT or Markdown. Choose a conversation and check the visible text. Importing never sends it. Use the title menu for rename, favorite, Markdown export or deletion.
+
+## Run multiple chats
+
+Send your first request. While it runs, choose **+** or **Ctrl + N** for a new chat with the same assistant. Choose a provider under **Start another chat** to open a separate conversation with that assistant. Each tab can have one reply in flight. Two tabs can use the same provider at the same time. Account limits, usage and billing still apply to the combined requests.
+
+| Task | Control |
+| --- | --- |
+| Monitor all open chats | Click the counter beside **+** to see live previews. Select a card to open it. |
+| Switch chats | Click a tab, press **Ctrl + Tab** or **Ctrl + Shift + Tab**, or use **Ctrl + 1** through **9**. |
+| Review an MCP action | Select the tab marked **Review**. Only the requesting chat can approve the call. **Review later** leaves it waiting until its approval expires. |
+| Cancel one reply | Open its tab and click **Stop**. The prompt returns to that chat. Other chats continue. |
+| Close a finished tab | Click **×** or press **Ctrl + W**. Reopen it from Conversations or **Ctrl + K**. |
+
+Each conversation keeps its own transcript, notes, attachments, drafts, model choices, agent access and tool selections. A new chat inside a shared project retains its folder and brief. Already dispatched requests keep their original permissions, so avoid assigning overlapping edits to the same files. For a team with separate work folders, use [Swarm](PROJECTS-AND-SWARMS.md).
+
+The app restores recent tabs on restart. Closing Gambit while requests are running asks whether to stop all of them. Interrupted prompts return as drafts and never resend automatically. Guided planning, swarm runs and media generation use their own foreground controls. Existing background chat requests can finish during those operations. In [Browser](WEB-TOOLS.md), press **Ctrl + N** to open the current service again in a separate tab.
+
+## Choose a model and reasoning effort
+
+At the top of the message box, click **Model** beside the assistant's name. Search the list, enter a custom model ID or choose **Use default**. Open **Effort** on the right to choose how much reasoning the assistant should use. **Auto · Medium** means the model reports Medium as its default. Higher settings can take longer and use more of your allowance.
+
+Gambit remembers model and effort per assistant in each chat. Your latest selection also sets the default for new chats. Switching back to an existing conversation restores its choices. Choosing an explicit effort also selects a specific model. Changing models resets incompatible levels to **Auto**. Set [agent access](#agent-access) separately.
+
+- Codex and Antigravity get their lists from the installed tools. Claude Code lists 13 [versioned model IDs](https://platform.claude.com/docs/en/about-claude/model-deprecations) before four aliases. Selecting an exact version pins it. Aliases can change. Model access, overrides and any additional credits depend on your account. The Claude API picker takes its list from the account after a successful model check. Choose a model first if the CLI default is unknown.
+- Nyquest Auto chooses the route. Select a compatible OpenAI route for manual effort. API and local models show effort levels where Gambit knows the setting. Unknown models use **Auto**.
+- The settings apply to the next shared-chat message and to newly opened native terminals. An existing terminal and a site under **Browser** have their own controls.
+
+## Connect the services
+
+| Choice | Setup and scope |
+|---|---|
+| **Codex** | Uses the installed Codex CLI and its login, including ChatGPT sign-in. Direct **OpenAI API** requests use a separate API key. For the ChatGPT website choose **Browser → ChatGPT**. |
+| **Claude** | Choose **Connections → Claude → Sign in** and complete the Claude Code sign-in. Return to **Check sign-in**. A Claude Desktop session can be separate. **Claude API** uses an Anthropic key. |
+| **Antigravity** | Uses Google's standalone `agy.exe` from `dist\tools` or a local installation. The CLI uses its Google sign-in. The web panel and native CLI offer different features. |
+| **Nyquest** | Under **Connections → Nyquest**, enter a [personal API token](https://docs.nyquest.ai/developer-api/openai-compatibility) and choose **Save & check**. Leave the model blank for `nyquest/auto`. |
+| **Local model** | Select via the assistant menu next to **Model**. Supply a running OpenAI-compatible loopback server and installed model ID. The default is `http://127.0.0.1:11434/v1` and `llama3.2`. Gambit includes no model weights. Check your server's own routing to ensure local inference. |
+
+API connections use saved keys or `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `NYQUEST_PAT` and optionally `LOCAL_API_KEY`. Enter keys only in Connections. **Save & check** requests the model list. This checks connectivity and listing access. It does not prove the account can generate with the selected model. Use **Model** above the message field to match account access. Direct API calls may incur charges. CLIs use their own authentication and billing settings, including their respective environment variables.
+
+## What goes with a handoff
+
+**Preview handoff** shows the exact text Gambit supplies. The provider's CLI can add its own instructions and read project files. Use **Pinned notes** for non-negotiable decisions, current status and the next step. Pin a useful reply with its pin icon. Attached text files are snapshots. Remove and reattach them after edits.
+
+| Item | Limit in this build |
+|---|---|
+| Chat input and pinned notes | 32,000 and 8,000 characters respectively |
+| Attached snapshots | Up to 12 reviewed text excerpts totaling 40,000 characters |
+| Chat imports | 32 MiB per file. Supported structured imports select visible text and exclude tool payloads. Plain text is included verbatim. |
+| Outgoing text | Up to 64,000 characters. The provider may have a different token limit. |
+
+When history grows, Gambit prioritizes notes, attached files, the original goal and recent turns. It labels excerpts and reports the number of omitted turns before sending. The original transcript remains local. Pin a missing decision before continuing. A repeated long history can increase provider token usage.
+
+## Agent access
+
+Choose a trusted local folder in **Projects**, select Codex, Claude Code or Antigravity, then click the access level beside the composer. Gambit remembers your choice for that chat and folder across assistant switches, tab changes and restarts. Returning to a folder restores its choice. A replacement folder at the same path starts read-only.
+
+| Level | What the agent can request |
+|---|---|
+| **Read only** | Inspect project files without editing them. This is the starting level unless you set a folder default. |
+| **Project edits** | Read and change files in the working project. |
+| **Full access** | Edit the project, run commands and use online resources for your request, subject to the installed agent's controls. |
+
+To set the same level across a project, wait for active replies to finish and check **Apply to all … chats in this folder** when multiple chats share the folder. To use the level for future chats too, choose **New chats in this folder → Use the selected level**. Click **Save access**. Changing the default alone leaves other existing chats as they were. To reduce access, choose **Read only** and update both settings as needed.
+
+With **Full access**, Codex gets search and network access in its workspace-write sandbox. Claude Code gets shell and web tools in automatic permission mode. Antigravity uses sandboxed commands and can read eligible HTTPS hosts you include in the current prompt. Provider rules can still block actions. Websites, API connections, terminals and swarms have separate controls. [MCP tools](EXTENSIONS.md#saved-tool-selections) require review at every level and can act outside the project. [Colab](EXTENSIONS.md#google-colab) also requires browser consent.
+
+Review changes in your own version control. Stopping a request cannot reverse actions already taken. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically.
+
+## Watching usage
+
+Enter **/colab usage** to see this project's notebook calls and code run attempts today. You can cap calls across all chats and manually record the compute units shown by Google. The cap cannot stop an active runtime. [Check usage and release a Colab runtime](EXTENSIONS.md#google-colab).
+
+Google media has a separate API attempt meter. Website generation draws on the signed-in account’s plan. Check Google directly for available credits and limits.
+
+**Usage** lists local send attempts today, reported token counts, known provider percentages, reset times and sources. Each provider starts with an adjustable local budget of 50 sends per day. Reset is local midnight. Failed and cancelled sends count because the provider may have received them. Imported and pasted turns do not. An 80% warning offers a switch for the active assistant. Change **Settings** for the threshold or **Connections** for a daily budget. These are advisory limits. Confirm the destination before sending.
+
+Signed-in Codex and Antigravity account limits refresh at startup and every 10 minutes while Gambit is running. Use **Fetch limits** for an immediate check. **Settings** can turn off automatic requests and recent local-log readings independently. Local samples cover bounded portions of recent files, may include more than one account and can miss other devices and older sessions. Claude can report percentages during a conversation. Its sampled output tokens alone do not establish a plan limit. An API rate window describes short-term capacity. Check provider billing separately.
+
+## Native tools and websites
+
+The terminal icon beside Send opens an interactive native CLI inside Gambit. That session uses the CLI's normal permissions, independent of Gambit's shared-chat access level. Use **Review handoff** to inspect the text before pasting. Shift-drag over an answer and choose **Add selection to chat**. Confirm the question and edited response before saving. Close the terminal when done.
+
+**Browser** opens supported provider pages in up to 12 tabs. Click **+** to find another tool. In **Project**, edit the local prompt or preview a handoff, copy it and paste it into the page. Choose **Add reply** to review and save a reply or result. **Chat** hides the pages while work continues. Each provider has its own sign-in session. The trash button clears all tabs for that provider after a second click. Some sign-ins need a regular browser. See [browser controls and limits](WEB-TOOLS.md).
+
+The shared chat carries context across assistants. Separate terminal sessions and ordinary website tabs require manual transfer. **Generate in Gemini** can return one media result automatically. Future handoffs can include its prompt and filename. The media itself stays in the project’s `Assets` folder or `Downloads\Gambit`. Gambit does not synchronize provider histories or memories.
+
+## Storage and privacy
+
+The Windows app and chat history are local. Hosted providers process submitted content remotely. Review notes, imports and snapshots for secrets before sharing. The Windows-encrypted profile is `%APPDATA%\RelayWorkspace\relay-v1.bin`. It holds shared chats, settings, keys and recent usage events. Each launch keeps the three previous copies beside it as `relay-v1.bin.bak1` to `.bak3`. If the profile is unreadable or missing, Gambit opens the newest readable copy, tells you, and keeps the unreadable file as `relay-v1.bin.damaged-…`. Backups contain the same chats and keys, so delete them too when removing a profile. Website partitions, vendor CLIs, downloaded files and provider histories follow their own storage rules. Markdown exports include notes and snapshots. Exports and clipboard copies are plain text. Deleting a Gambit chat leaves independent usage records and any provider-side records untouched.
+
+## Build and test
+
+Use [SETUP.md](SETUP.md) for a clean checkout, optional document and media tools, tests and upgrade instructions. The source includes the theme icons, browser libraries and their notices. Install Electron and the separate terminal runtime from the two lockfiles. The repository excludes builds, provider executables, local previews, project files and account profiles.
+
+The app has no automatic updater or code-signing certificate. Keep browser library licenses in `vendor`, the packaged runtime notices and the notices for any tools you install.

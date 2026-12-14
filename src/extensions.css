@@ -1,0 +1,67 @@
+/* Keep the provider rail and controls reachable on laptop-height screens. */
+#nav {overflow-y:auto;min-height:115px}
+#nav kbd {white-space:nowrap}
+.directory .dlghead [data-do="extensions"]{margin-left:auto}
+#tools .extOpen {flex:none;min-width:30px;justify-content:center;padding:5px}
+#tools .extOpen b {font-size:11px}
+#tools .folder {min-width:30px;text-overflow:ellipsis}
+.extTrace {display:flex;gap:7px;align-items:center;color:var(--sub);font-size:12px;margin:4px 0 12px;overflow-wrap:anywhere}
+.exCode.exSkill {max-height:none}
+details.extHint summary {padding:9px 11px;border-radius:8px;cursor:pointer;background:var(--soft);overflow-wrap:anywhere}
+#chips button.chip {max-width:100%}
+.exMain .exTabs button {padding-inline:8px;font-size:12.5px}
+#popup.exWindow {width:min(990px,95vw);height:min(735px,92vh);max-height:92vh}
+.exWindow .dlgbody {padding:0;display:flex;flex:1;overflow:hidden;border-top:1px solid var(--line)}
+.exWindow .dlgfoot {padding:12px 21px}
+.exWindow .dlgfoot:has(>span:only-child:empty){display:none}
+.exShell {display:grid;grid-template-columns:190px minmax(0,1fr);width:100%;min-height:0}
+.exNav {padding:4px 12px 16px;border-right:1px solid var(--line);background:var(--well);overflow:auto}
+.exNav .eyebrow{margin:17px 10px 8px;font-size:10px}
+.exNav button{display:flex;width:100%;justify-content:start;margin-bottom:4px;gap:10px;min-height:38px}
+.exMain {display:flex;flex-direction:column;min-height:0;min-width:0}
+.exTop,.exHead,.exTabs,.exNative,.exActions,.exRow,.exPager{display:flex;align-items:center;gap:8px}
+.exTop {padding:18px 23px 11px;gap:10px}
+.exTop strong {font-size:18px}
+.exMain button {font-size:12.5px;min-height:30px;padding:5px 10px}
+.exTabs {gap:4px;padding:0 19px 11px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.exTabs button{border-radius:8px}
+.exPane .exTabs{padding:2px 0 12px;margin-bottom:10px}
+.exPane {padding:16px 23px 24px;min-height:0;overflow:auto;overflow-wrap:anywhere}
+.exHead {justify-content:space-between;margin-bottom:5px}
+.exHead h3{margin:0;font-size:16px;font-weight:620}
+.exPane p,.extHint{font-size:13px;line-height:1.55}
+.exPane .extHint,.dlgbody .extHint{background:var(--soft);color:var(--sub);padding:12px 15px;border-radius:10px;margin:12px 0}
+.exNative {margin:-5px 0 5px -9px;flex-wrap:wrap;gap:3px}
+.exRow {padding:12px 0;gap:11px;border-bottom:1px solid var(--line)}
+.exName{flex:1 1 160px;min-width:0;user-select:text}
+.exName b {font-weight:600;display:block;font-size:13.5px}
+.exName small{display:block;line-height:1.45;margin-top:2px}
+.exMark {display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--accent);flex:none}
+.exActions {justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.exRow .exActions{max-width:65%}
+#popup .exActions label.toggle{margin:0 4px;gap:5px}
+.exPill {display:inline-flex;align-items:center;border:1px solid var(--line);padding:4px 8px;border-radius:13px;color:var(--sub);background:var(--well);font-size:11.5px}
+.exPill.good {color:var(--good);background:color-mix(in srgb,var(--good) 9%,transparent);border-color:transparent}
+.exShared {display:inline-flex;align-items:center;gap:4px;flex:none;padding:3px 8px;border-radius:13px;background:var(--soft);color:var(--accent);font-size:11.5px;font-weight:600;line-height:1.4}
+#chips .exShared,.extHint .exShared {background:var(--bg)}
+.exSharing {padding:11px 13px;margin:8px 0 10px;border:1px solid var(--edge);border-radius:10px;background:var(--well)}
+.exSharing:has(#exShare:checked) {border-color:color-mix(in srgb,var(--accent) 55%,var(--edge));background:var(--soft)}
+#popup .exSharing label.toggle {width:fit-content;margin:0;cursor:pointer;gap:8px;font-weight:600}
+#popup .exSharing:has(#exShare:disabled) label.toggle {cursor:default}
+.exSharing small {display:block;padding-left:24px;margin-top:4px;line-height:1.45;color:var(--sub)}
+.exEmpty {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:16px 0;text-align:center;background:var(--well);border:1px dashed var(--edge);border-radius:14px;padding:35px 24px}
+.exEmpty .i {color:var(--accent)}
+.exEmpty p {margin:0;max-width:390px}
+.exPager{justify-content:center;margin-top:16px}
+.exCode,#popup .exPane textarea {font:13px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.exCode {overflow:auto;padding:15px;border:1px solid var(--edge);border-radius:11px;background:var(--well);max-height:33vh}
+#exReview{max-width:min(92vw,620px);color:var(--text);background:var(--bg);border:1px solid var(--edge);border-radius:16px;box-shadow:0 14px 54px var(--shadow);padding:24px;overflow-wrap:anywhere}
+#exReview .eyebrow{margin:0;color:var(--accent)}
+#exReview h2{margin:13px 0}
+#exReview::backdrop{background:#0b12246e;backdrop-filter:blur(3px)}
+.exWindow[aria-busy=true] .exShell{cursor:progress;opacity:.72;pointer-events:none}
+.exWindow[aria-busy=true] .exShell.checking{cursor:auto;opacity:1;pointer-events:auto}
+.exShell.checking button:not([data-do="ext:page"]){opacity:.56;cursor:progress}
+.exWindow #error{max-width:77%}
+@media(max-width:1000px){.exShell{grid-template-columns:163px minmax(0,1fr)}.exNav{padding-inline:8px}.exPane{padding-inline:16px}.exRow .exActions{max-width:57%}}
+@media(max-width:1050px){#tools .permission,#tools .folder{font-size:0;gap:0}#tools .folder{max-width:33px}}

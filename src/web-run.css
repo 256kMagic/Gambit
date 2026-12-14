@@ -1,0 +1,63 @@
+#caption[data-target]:not([data-target=""]){flex-wrap:wrap}
+#caption strong{font-weight:600;color:var(--text)}
+#caption [data-do=chatOnly]{color:var(--accent);font-weight:600}
+/* A one-task web view. Match the native job pane's 84px header and 294px rail. */
+#webRun:not([hidden]){position:fixed;inset:0;background:var(--well);z-index:35;display:grid;grid-template-rows:84px minmax(0,1fr)}
+#webRun [hidden]{display:none!important}
+.gm-bar,.gm-title small,.gm-plan,.gm-progress>div,.gm-label,.gm-location,.gem-asset figcaption{display:flex;align-items:center;gap:9px}
+.gm-bar{padding:0 14px 0 22px;gap:10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.gm-bar img{border-radius:10px}
+.gm-title{margin-left:4px}
+.gm-title small{gap:5px;margin-top:3px}
+.gm-plan{margin-left:auto;color:var(--muted);font-size:13px;margin-right:12px}
+.gm-body{display:grid;min-height:0;grid-template-columns:294px minmax(0,1fr)}
+.gm-side{padding:21px 19px;background:var(--bg);border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:14px}
+.gm-progress{display:grid;gap:7px}
+.gm-progress>div{font-weight:550;color:var(--muted);font-size:13px;gap:11px}
+.gm-progress i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--well);border:1px solid var(--line);font-style:normal;font-size:12px}
+.gm-progress .done i{color:var(--good)}
+.gm-progress .current{color:var(--accent)}
+.gm-progress .current i{background:var(--soft);border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+.gm-notice{color:var(--accent);padding:11px 12px;border-radius:10px;background:var(--soft);font-size:13px;line-height:1.55}
+.gm-notice.assist{color:var(--warn);background:var(--warning)}
+.gm-label{justify-content:space-between}
+.gm-label .link{padding:3px}
+.gm-help,.gm-foot{display:grid;gap:8px}
+.gm-help .link{padding:3px}
+#gmPrompt{font-size:13px;color:var(--sub);user-select:text;overflow:auto;overflow-wrap:anywhere;max-height:24vh;min-height:55px;white-space:pre-wrap;margin-top:-8px}
+.gm-location{color:var(--muted);font-size:12.5px;padding:12px 0;border-block:1px solid var(--line);overflow-wrap:anywhere;user-select:text}
+.gm-location .i{flex:none;color:var(--accent)}
+.gm-foot{margin-top:auto}
+.gm-loading{display:grid;place-items:center;align-content:center;gap:13px;color:var(--muted)}
+.gm-loading .cover{width:250px;border-radius:18px}
+.film-tip{display:flex;align-items:center;gap:12px;background:var(--soft);color:var(--sub);margin-top:12px;padding:12px 15px;border-radius:12px;font-size:13px;line-height:1.5}
+.film-tip .i,.film-tip code{color:var(--accent);flex:none}
+.film-tip b{display:block;color:var(--text)}
+#gmLocal{background:radial-gradient(ellipse at center,var(--soft),transparent 65%);text-align:center}
+#gmLocal h2{color:var(--text)}
+.gm-wave{display:flex;gap:3px;align-items:center;height:90px;padding:12px 0;color:var(--accent)}
+.gm-wave i{width:3px;border-radius:3px;background:currentColor;opacity:.65}
+.gm-wave i:nth-child(3n+1){opacity:1}
+.gm-wave i:nth-child(3n){opacity:.4}
+@media(prefers-reduced-motion:no-preference){
+ .gm-wave i{animation:gmMeter 1.3s ease-in-out infinite alternate}
+ .gm-wave i:nth-child(3n){animation-delay:-.45s}
+ .gm-wave i:nth-child(3n+2){animation-delay:-.9s}
+ @keyframes gmMeter{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+}
+.gem-asset{margin:13px 0 6px;width:min(100%,580px);background:var(--well);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.gem-asset.synced{border-color:var(--accent)}
+.gem-asset.synced figcaption{background:var(--soft);flex-wrap:wrap}
+.film-timing{display:flex;align-items:center;gap:10px;flex-basis:100%;color:var(--sub);font-variant-numeric:tabular-nums;line-height:1.5}
+.gem-asset .film-timing .i{color:var(--accent)}
+.gem-asset img,.gem-asset video{display:block;width:100%;height:clamp(156px,36vh,385px);object-fit:contain;background:var(--rail)}
+.gem-asset audio{display:block;width:95%;margin:14px auto 0}
+.gem-asset figcaption{font-size:13px;color:var(--muted);padding:11px 14px}
+.gem-asset figcaption b{color:var(--text);white-space:nowrap}
+.gem-asset figcaption .i{color:var(--good);flex:none}
+.gem-asset p{padding:12px}
+@media(max-height:725px){
+ .gm-side{padding-block:12px;gap:10px}
+ .gm-progress{gap:5px}
+ .gm-location{padding-block:8px}
+}

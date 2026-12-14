@@ -1,0 +1,115 @@
+/* Browser chrome is local. The native page starts at the bottom of .bt-controls
+   and to the right of #browserDesk, using their actual CSS pixel measurements. */
+#webbar:not([hidden]){position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:var(--well)}
+#webbar [hidden]{display:none!important}
+#webbar button{font-size:13px}
+#webbar button.mini:hover{color:var(--text)}
+.bt-strip,.bt-controls,#btTabs,.bt-item,.bt-project,.bt-switch,.bt-label,.bt-heading,.bt-search,.bt-account>div,.bt-caption{display:flex;align-items:center}
+.bt-strip{height:46px;flex:none;padding:5px 7px 0;gap:3px;background:linear-gradient(120deg,var(--side-deep),var(--side));color:var(--side-text)}
+.bt-strip button:not(.current button){color:inherit}
+.bt-strip button:hover{background:#ffffff12}
+.bt-strip button[data-do=close]:hover{background:#a92040;color:white}
+.bt-strip .bt-exit{flex:none;height:32px;padding:0 10px 0 3px;gap:6px;margin-right:6px;font-weight:600}
+.bt-strip .bt-fresh{height:30px;flex:none;padding:0 11px;gap:7px;margin:0 9px 3px 0;border:1px solid #ffffff32;background:#ffffff10;white-space:nowrap;font-weight:550}
+.bt-strip .bt-fresh:hover{background:#ffffff24;border-color:#ffffff55}
+.bt-strip .bt-fresh .i{width:15px;height:15px}
+.bt-strip img{border-radius:6px}
+.bt-drag{flex:1;min-width:36px}
+#btTabs{-webkit-app-region:no-drag;overflow:auto hidden;gap:3px;align-self:stretch;align-items:end;scrollbar-width:none;min-width:0}
+.bt-item{width:clamp(157px,13vw,185px);white-space:nowrap;height:37px;flex-shrink:0;border-radius:10px 10px 0 0;padding:0 6px 0 3px;gap:2px;color:#ffffffc7}
+.bt-item:not(.current):hover{background:#ffffff0b}
+.bt-item.current{background:var(--bg);color:var(--text)}
+.bt-item .bt-select{justify-content:flex-start;padding:6px 4px 6px 9px;flex:1;gap:7px;color:inherit}
+.bt-item .bt-select:hover{background:transparent}
+.bt-item .mini{margin-left:auto;width:23px;height:23px;border-radius:6px}
+.bt-item .mini .i{width:14px}
+.bt-item.current .mini:hover{background:var(--hover)}
+.bt-item.bt-blank{width:136px;padding-left:14px;gap:8px;font-weight:600;font-size:13px}
+.bt-item :focus-visible{outline-offset:-2px}
+.bt-controls{position:relative;flex:none;height:50px;background:var(--bg);border-bottom:1px solid var(--line);gap:4px;padding:7px 12px}
+.bt-controls>button:not(.mini){height:33px;gap:7px;flex:none;white-space:nowrap}
+#webbar .bt-controls .bt-address{flex:1;min-width:0;background:var(--well);border:1px solid var(--line);border-radius:18px;padding:5px 13px;position:relative;overflow:hidden;justify-content:flex-start;margin:0 5px}
+#webbar .bt-address:hover{border-color:var(--edge)}
+#btHost{color:var(--text);font-size:13px;font-weight:550;flex-shrink:0;max-width:75%}
+#btState{color:var(--muted);font-size:12px}
+#btState.warn{color:var(--warn)}
+.bt-address .i:first-child{color:var(--accent)}
+.bt-address .i:last-child{margin-left:auto;color:var(--muted)}
+.bt-loading .bt-address:after{content:'';position:absolute;bottom:0;left:0;height:2px;width:35%;background:var(--accent);animation:btProgress 1.6s infinite ease-in-out}
+@keyframes btProgress{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.bt-controls .bt-download{color:var(--accent)}
+.bt-divider{height:20px;width:1px;background:var(--edge);margin:0 5px}
+.bt-panel-button[aria-pressed=true]{background:var(--soft);color:var(--accent)}
+#browserMessage{font-size:13px;font-weight:550;background:var(--soft);padding:10px 16px;border-radius:10px;color:var(--text);border:1px solid var(--edge)}
+.bt-controls #browserMessage{position:absolute;inset:5px auto 5px 12px;max-width:calc(100% - 148px);display:flex;align-items:center;box-shadow:0 2px 8px var(--shadow);pointer-events:none}
+#browserDesk{width:clamp(275px,22vw,345px);flex:1;min-height:0;overflow:auto;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 18px 14px;gap:18px}
+.bt-project{gap:10px}
+.bt-project-icon{display:grid;place-items:center;background:var(--soft);width:36px;height:36px;flex:none;border-radius:11px;color:var(--accent)}
+.bt-project>div:nth-child(2){display:grid;gap:1px;min-width:0;flex:1}
+.bt-switch{border-radius:10px;background:var(--well);border:1px solid var(--line);padding:3px;gap:1px}
+.bt-switch button{flex:1;padding:6px 0;border-radius:7px}
+.bt-switch button.selected{background:var(--panel);box-shadow:0 1px 5px var(--shadow);border-color:var(--edge);color:var(--text)}
+.bt-edit{display:grid;gap:11px}
+.bt-edit .bt-label{margin:0}
+.bt-edit .link,.bt-account .link,.bt-label .link{padding:2px 0;gap:5px}
+.bt-edit .link .i,.bt-account .link .i{width:14px}
+.bt-edit label{font-weight:600;font-size:13px;display:grid;gap:7px}
+.bt-edit textarea{display:block;resize:vertical;width:100%;min-height:68px;border-radius:10px;background:var(--well);border:1px solid var(--edge);padding:11px;font-weight:400;line-height:1.55;outline:none}
+.bt-edit textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+#browserDesk p{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+#browserDesk kbd{opacity:1;color:var(--text);font-weight:600}
+.bt-guide{border-top:1px solid var(--line);margin-top:6px;padding-top:16px;font-size:13px}
+.bt-guide p,.bt-account p{margin-top:5px}
+.bt-account{margin-top:auto;padding:14px 0 0;border-top:1px solid var(--line)}
+.bt-account>div{font-size:13px;font-weight:600;gap:7px}
+.bt-account .link{margin-top:7px}
+.bt-home{flex:1;min-height:0;overflow:auto;background:radial-gradient(ellipse at 50% 8%,var(--soft),transparent 68%),var(--bg)}
+.bt-start{width:min(850px,94%);margin:auto;padding:clamp(24px,7vh,82px) 14px 25px}
+.bt-heading{gap:14px;justify-content:center;margin-bottom:24px}
+.bt-heading h1{font:500 35px/1.2 Georgia,serif;letter-spacing:-1.3px}
+.bt-heading img{border-radius:12px;box-shadow:0 3px 16px var(--shadow)}
+.bt-search{height:54px;gap:12px;padding:0 18px;border-radius:15px;background:var(--panel);border:1px solid var(--edge);color:var(--muted);box-shadow:0 5px 20px var(--shadow);margin-bottom:19px}
+.bt-search:focus-within{border-color:var(--accent2);box-shadow:0 0 0 3px var(--focus),0 5px 20px var(--shadow)}
+.bt-search input{flex:1;color:var(--text);border:none;outline:none;background:transparent;font-size:16px}
+.bt-search input::placeholder,.bt-edit textarea::placeholder{color:var(--muted)}
+.bt-search kbd{border:1px solid var(--edge);border-radius:5px;padding:1px 6px}
+.bt-quick,.bt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bt-quick{grid-template-columns:repeat(5,minmax(0,1fr))}
+.bt-provider{height:52px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:12px}
+#webbar .bt-provider{font-weight:600;font-size:14px}
+.bt-label{justify-content:space-between;margin:28px 0 12px}
+.bt-label span{color:var(--muted);font-size:13px}
+.bt-label h3{font-size:16px}
+.bt-art,.bt-tool{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:13px;box-shadow:0 3px 8px var(--shadow);text-align:left}
+.bt-art{display:grid;grid-template-columns:1fr auto;padding:0;gap:0;overflow:hidden}
+.bt-art .cover{height:clamp(82px,13.5vh,124px)}
+.bt-art span{display:grid;gap:2px;padding:11px 16px}
+.bt-art b{font-size:15px;font-weight:600}
+.bt-art .i{margin-right:14px;color:var(--accent)}
+.bt-tool{justify-content:flex-start;padding:13px 15px;border-radius:11px;box-shadow:none}
+.bt-tool .i,.bt-result .i{margin-left:auto;color:var(--muted)}
+.bt-home button:not(.link):hover{background:var(--soft);border-color:var(--accent2)}
+.bt-caption{margin:30px auto 0;justify-content:center;gap:7px;color:var(--muted);font-size:13px}
+.bt-result{width:100%;justify-content:flex-start;gap:12px;border-bottom:1px solid var(--line);padding:10px}
+.bt-result span{display:grid;gap:1px}
+.bt-result b{font-size:14px;color:var(--text)}
+@media(max-width:1130px){
+ .bt-controls .bt-download span{display:none}
+ #webbar .bt-controls .bt-download{padding-inline:7px}
+ .bt-controls{gap:1px;padding-inline:6px}
+ .bt-controls .bt-divider{margin:0 3px}
+}
+@media(max-height:780px){
+ .bt-start{padding-top:20px}
+ .bt-heading{margin-bottom:15px}
+ .bt-heading img{width:36px;height:36px}
+ .bt-heading h1{font-size:30px}
+ .bt-label{margin:16px 0 8px}
+ .bt-caption{margin-top:15px}
+ .bt-art span{padding:8px 13px}
+ .bt-tool{padding:9px 14px}
+ .bt-grid{gap:8px}
+ .bt-quick .bt-provider{height:44px}
+ .bt-search{height:44px;margin-bottom:13px}
+ #browserDesk{padding:12px;gap:13px}
+}

@@ -1,0 +1,37 @@
+# Gambit shared chat tools
+
+Open **Tool library**, filter by **Shared chat**, choose a tool and select **Use for next message**. Gambit selects the matching API connection. Check the model, the tool chip and **Preview handoff** before sending. Remove the chip to return to ordinary chat. A favorite is a shortcut and never grants ongoing permission.
+
+These tools use the selected API key. [OpenAI](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) and [Anthropic](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan) bill API usage separately from chat subscriptions. Eligible plans may include API credits. Each send can incur model charges and additional service fees. Gambit counts sends and reported tokens. A single send can make several hosted tool calls, so the daily send budget cannot cap your bill.
+
+| Connection and tool | What happens on this send | What to expect |
+| --- | --- | --- |
+| OpenAI · Web search | [Responses web search](https://developers.openai.com/api/docs/guides/tools-web-search) with up to three built-in calls | The request requires a tool call. Look for HTTPS source links in the finished reply. |
+| OpenAI · Code Interpreter | [Python in an OpenAI container](https://developers.openai.com/api/docs/guides/tools-code-interpreter) with 1 GB of memory and up to three calls | Ask for calculations, tables or an explanation in text. Each request uses automatic container allocation. |
+| Claude API · Web search | [Basic web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) with at most three searches | Claude decides whether to search. Ask explicitly for a search and citations. The organization may need to enable it. |
+| Claude API · Code execution | [Python or Bash in Anthropic’s container](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool) | Claude decides whether to execute code. The web search option is separate and uses the basic tool without code filtering. |
+| Nyquest · Live web data | [Nyquest web grounding](https://nyquest.ai/how-it-works) through its [chat API](https://docs.nyquest.ai/developer-api/openai-compatibility) | Nyquest can search or fetch a public URL before routing. The current message is the search input. Retrieved URLs are labeled separately from citations. |
+
+## What leaves this computer
+
+The provider receives the handoff text, including pinned notes, prior turns and attached text snapshots shown in the preview. Search queries may reach external search services. OpenAI and Claude may draw on any part of that context. Keep confidential material out of searches. Treat retrieved web content as untrusted.
+
+Hosted computations run on the provider's infrastructure. Gambit never runs returned code on Windows or mounts a local folder in a provider container. Paste or attach text for analysis and ask for the result in the answer. This version does not upload binary files, fetch generated artifacts or reuse container IDs. A provider may still retain data under its own policies. OpenAI requests set `store: false`, which by itself does not guarantee zero retention.
+
+## Costs and access
+
+Published rates checked December 12, 2026. Account terms and rates can change.
+
+- [OpenAI pricing](https://developers.openai.com/api/docs/pricing) lists $10 per 1,000 searches plus search content tokens at model rates. A 1 GB container lists at $0.03 per 20-minute session, with per-minute billing and a five-minute minimum for eligible sessions.
+- [Anthropic search pricing](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#usage-and-pricing) lists $10 per 1,000 successful searches plus tokens. [Standalone code execution](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool#usage-and-pricing) has a five-minute minimum, 1,550 included hours per organization per month and a $0.05 hourly container rate beyond that allowance.
+- [Nyquest](https://nyquest.ai/products) uses its own routing, key and wallet rules. Retrieved content can increase the number of billed input tokens. Check the provider dashboard for actual charges.
+
+Use the provider default if your selected model does not accept a tool. Gambit restricts OpenAI tools to known GPT-6 Astra, Sol, Terra and Luna variants and selected GPT-5.4 through 5.6 models. See [OpenAI model capabilities](https://developers.openai.com/api/docs/models). Claude tools cover selected Claude 4.5 and later families. Availability still depends on the account. Unknown model IDs remain available for regular text chat. A generic loopback chat server has no guaranteed hosted tool interface.
+
+## Sources, errors and compatibility
+
+The text streams first. Final answers include provider-supplied HTTPS citations where available. OpenAI annotations identify positions in answer text. [Claude citation events](https://platform.claude.com/docs/en/build-with-claude/citations) identify text blocks. Source labels show the hostname. Verify the destination before opening a link. A notice flags missing confirmation, unusable citations or a reported tool error. An interrupted or paused response does not trigger an automatic retry. Check usage before resending.
+
+Nyquest's public guides describe web grounding and personal API key chat. The exact per-request switch was verified against Nyquest's local October 28 native router source, in `src/router/mod.rs`, `src/web/mod.rs` and `src/web/grounding.rs`. Gambit sends `x-nyquest-web: on` for this option and `off` for ordinary chat to avoid automatic searches of the handoff. It separates the current question into the final user message, checks the grounding status headers and reads `x-nyquest-web-urls` when provided. Hosted versions may differ.
+
+The automated API tests use simulated HTTP responses, including split streaming events, malformed metadata and tool failures. No paid requests were sent to verify access or current hosted behavior.

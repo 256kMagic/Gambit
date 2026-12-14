@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: gambit-file:; media-src data: gambit-file:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gambit</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../vendor/term/xterm.css">
+<link rel="stylesheet" href="terminal.css">
+<link rel="stylesheet" href="gambit.css">
+<link rel="stylesheet" href="create.css">
+<link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="files.css">
+<link rel="stylesheet" href="browser.css">
+<link rel="stylesheet" href="web-run.css">
+<link rel="stylesheet" href="extensions.css">
+</head><body class="dark" data-theme="ink">
+<div id="layout">
+  <aside id="side">
+    <div class="brand drag"><img src="marks/ink.png" data-gambit-mark width="37" height="37" alt="">Gambit</div>
+    <nav id="nav"></nav>
+    <div id="chats"></div>
+    <div id="foot"></div>
+  </aside>
+  <header class="drag">
+    <div id="thread-title"></div>
+    <div id="win"></div>
+  </header>
+  <main>
+    <nav id="chatTabs" aria-label="Open chats">
+      <div id="tabRail"></div>
+      <div id="tabActions"></div>
+    </nav>
+    <div id="stream" tabindex="0" aria-label="Conversation"></div>
+    <div id="bottom">
+      <div id="notices" aria-live="polite"></div>
+      <div id="compose">
+        <div id="selectors" aria-label="Assistant, model and reasoning effort"></div>
+        <div id="chips"></div>
+        <textarea id="message" rows="2" aria-label="Your message" maxlength="32000" spellcheck="true"></textarea>
+        <div id="tools"></div>
+      </div>
+      <div id="caption"></div>
+    </div>
+  </main>
+  <aside id="inspector" aria-label="Assistants and context"></aside>
+</div>
+<dialog id="popup"></dialog>
+<dialog id="picker" aria-labelledby="picker-title"></dialog>
+<section id="webbar" aria-label="Gambit browser" hidden></section>
+<section id="webRun" aria-label="Generate with Gemini" hidden></section>
+<div id="toast" role="status"></div>
+<script src="../vendor/marked.min.js"></script>
+<script src="../vendor/purify.min.js"></script>
+<script src="icons.js"></script>
+<script src="../vendor/term/xterm.js"></script>
+<script src="../vendor/term/addon-fit.js"></script>
+<script src="cli-tools.js"></script>
+<script src="web-tools.js"></script>
+<script src="studio-tools.js"></script>
+<script src="api-tools.js"></script>
+<script src="terminal.js"></script>
+<script src="picker.js"></script>
+<script src="gambit.js"></script>
+<script src="library.js"></script>
+<script src="create.js"></script>
+<script src="workspaces.js"></script>
+<script src="swarm-ui.js"></script>
+<script src="files.js"></script>
+<script src="web-run.js"></script>
+<script src="extensions.js"></script>
+<script src="colab.js"></script>
+<script src="ui.js"></script>
+<script src="browser.js"></script>
+</body></html>

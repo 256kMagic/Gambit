@@ -1,0 +1,64 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {initial,restore,current}=require('../src/core.cjs');
+const {resolveTheme,syncShortcut,appearance,colors}=require('../src/appearance.cjs');
+const path=require('node:path');
+const fs=require('node:fs');
+const { EventEmitter }=require('node:events');
+test('Midnight becomes the one-time default while saved choices and drafts survive',()=>{
+  assert.equal(initial().prefs.theme,'ink');
+  for(const mode of [...Object.keys(colors),'system','toString']){
+    const old=initial();
+    current(old).draft='keep it';
+    delete old.prefs.markVersion;
+    old.prefs.theme=mode;
+    const updated=restore(old);
+    assert.equal(updated.prefs.theme,['light','system','toString'].includes(mode)?'ink':mode);
+    assert.equal(current(updated).draft,'keep it');
+    updated.prefs.theme='light';
+    assert.equal(restore(updated).prefs.theme,'light');
+  }
+  assert.equal(resolveTheme('system',true),'dark');
+  assert.equal(resolveTheme('system',false),'light');
+  assert.equal(resolveTheme('../secrets'),'ink');
+});
+test('preview, save, OS update and close keep native icon and listeners consistent',()=>{
+  const nativeTheme=new EventEmitter(),win=new EventEmitter(),icons=[];
+  win.setIcon=logo=>icons.push(path.basename(logo.f));
+  win.setBackgroundColor=c=>win.color=c;
+  win.isDestroyed=()=>false;
+  const result=appearance(win,'ink',false,{nativeTheme,nativeImage:{createFromPath:f=>({f,isEmpty:()=>false})}});
+  assert.equal(win.color,colors.ink);
+  result.preview('plum');
+  assert.throws(()=>result.preview('foo.png'));
+  result.save('system');
+  nativeTheme.shouldUseDarkColors=true;
+  nativeTheme.emit('updated');
+  win.emit('closed');
+  assert.deepEqual(icons,['ink.png','plum.png','light.png','dark.png']);
+  assert.equal(nativeTheme.listenerCount('updated'),0);
+});
+test('only the existing desktop link for this build with an app-owned icon may change',t=>{
+  const tmp=fs.mkdtempDisposableSync(path.join(__dirname,'look-'));
+  t.after(()=>tmp.remove());
+  const dir=tmp.path;
+  const exe=path.join(dir,'Gambit.exe'),link=path.join(dir,'Gambit.lnk'),icons=path.join(dir,'marks');
+  fs.mkdirSync(icons);
+  const blue=path.join(icons,'ink.ico'),green=path.join(icons,'sage.ico');
+  for(const file of [link,blue,green])fs.writeFileSync(file,'test');
+  let info={target:exe,icon:exe},writes=[];
+  const shell={readShortcutLink:()=>info,writeShortcutLink:(p,op,opts)=>{writes.push([p,op,opts]);info.icon=opts.icon;return true;}};
+  const update=(theme='ink')=>syncShortcut(shell,link,exe,theme);
+  assert.equal(update(),true);
+  update();
+  assert.equal(writes.length,1);
+  assert.equal(update('sage'),true);
+  assert.deepEqual(writes.at(-1),[link,'update',{icon:green,iconIndex:0}]);
+  info.icon=path.join(dir,'custom.ico');
+  assert.equal(update(),false);
+  info={target:path.join(dir,'another.exe'),icon:exe};
+  assert.equal(update(),false);
+  assert.equal(update('..'),false);
+  assert.equal(writes.length,2);
+});

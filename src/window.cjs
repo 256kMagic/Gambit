@@ -1,0 +1,105 @@
+'use strict';
+const { BrowserWindow, ipcMain, clipboard, dialog, app, Menu } = require('electron');
+const { appearance, colors, resolveTheme } = require('./appearance.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const { openDesktop, webLink } = require('./desktop.cjs');
+function nativeDialogs(win) {
+  async function pick(properties, filters, defaultPath) {
+    const d = await dialog.showOpenDialog(win,{ properties, filters, defaultPath });
+    return d.canceled ? [] : d.filePaths;
+  }
+  return {
+    directory: async () => (await pick(['openDirectory']))[0],
+    executable: async () => (await pick(['openFile'], [{name:'MCP executable',extensions:['exe']}]))[0],
+    reviewExtension: async ({message,detail,button}) => {
+      const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit · Plugins & MCP',
+        message,detail,buttons:['Cancel',button],defaultId:0,cancelId:0,noLink:true});
+      return result.response===1;
+    },
+    files: dir => pick(['openFile','multiSelections'],undefined,dir),
+    importFile: async () => (await pick(['openFile'], [{name:'Conversations',extensions:['json','jsonl','ndjson','md','txt','markdown']}]))[0],
+    exportFile: async content => {
+      const d = await dialog.showSaveDialog(win,{defaultPath:'Gambit conversation.md', filters:[{name:'Markdown',extensions:['md']}]});
+      if (d.canceled) return false;
+      fs.writeFileSync(d.filePath, content, 'utf8');
+      return true;
+    }
+  };
+}
+async function createWindow(host, show = true) {
+  Menu.setApplicationMenu(null);
+  const theme = host.view().prefs.theme;
+  const mode = resolveTheme(theme,require('electron').nativeTheme.shouldUseDarkColors);
+  const win = new BrowserWindow({
+    width: 1440, height: 940, minWidth: 870, minHeight: 620, show: false, frame: false,
+    title: 'Gambit', backgroundColor:colors[mode], icon:path.join(__dirname,'marks',mode+'.png'),
+    webPreferences: { preload:path.join(__dirname,'preload.cjs'), sandbox:true, offscreen:!show,
+      contextIsolation:true, nodeIntegration:false, webSecurity:true, devTools:!app.isPackaged }
+  });
+  const look = appearance(win, theme, show, require('electron'));
+  const web = win.webContents;
+  host.dialog ||= nativeDialogs(win);
+  require('./file-window.cjs').attachFiles(win,host);
+  host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
+  host.push = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
+  web.setWindowOpenHandler(() => ({action:'deny'}));
+  web.on('will-navigate', event => event.preventDefault());
+  web.on('will-attach-webview', event => event.preventDefault());
+  web.session.setPermissionRequestHandler((_w,_permission,callback) => callback(false));
+  web.session.setPermissionCheckHandler(() => false);
+  web.session.on('will-download', event => event.preventDefault());
+  ipcMain.handle('relay', async (event,op,data) => {
+    if (event.sender !== web || !event.senderFrame || event.senderFrame !== web.mainFrame) throw Error('Invalid origin.');
+    try {
+      switch (op) {
+        case 'projectReveal': {
+          const dir=require('./workspace.cjs').location(host,data);
+          if(await require('electron').shell.openPath(dir))throw Error('Windows could not open this folder.');
+          break;
+        }
+        case 'mediaReveal': require('electron').shell.showItemInFolder(require('./studio.cjs').localAsset(host,data.index).file); break;
+        case 'previewIcon': look.preview(data); break;
+        case 'theme':
+        case 'prefs': {
+          const value = await host.command(op,data);
+          look.save(value.prefs.theme);
+          return { value };
+        }
+        case 'desktopApp': await openDesktop(data); break;
+        case 'openLink': {
+          const url=webLink(data);
+          const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Open in browser'],
+            defaultId:0,cancelId:0,message:'Open '+new URL(url).hostname+' in your browser?',detail:url});
+          if(result.response===1)await require('electron').shell.openExternal(url);
+          break;
+        }
+        case 'minimize': win.minimize(); break;
+        case 'maximize': win.isMaximized() ? win.unmaximize() : win.maximize(); break;
+        case 'close': win.close(); break;
+        case 'copy': if (typeof data === 'string') clipboard.writeText(data); break;
+        default: return { value:await host.command(op, data) };
+      }
+      return {};
+    } catch (e) { return { error:e.message || 'Action failed.' }; }
+  });
+  win.on('close', e => {
+    const count=host.workingCount??Number(!!host.active);
+    if (!count) return;
+    const result = dialog.showMessageBoxSync(win, {type:'question', buttons:['Keep working','Stop and close'],
+      defaultId:0, cancelId:0, message:count===1?'An assistant is working. Stop it and close Gambit?':
+        count+' requests are running. Stop all and close Gambit?',detail:'This includes work in background chats. Completed work may still count toward provider usage.'});
+    if (result !== 1) e.preventDefault();
+    else if(host.stopAll)host.stopAll();
+    else host.active?.abort();
+  });
+  win.on('closed', () => { ipcMain.removeHandler('relay');host.extensions?.close(); });
+  require('./native.cjs').attachNative(win, host);
+  host.mountGemini = require('./sites.cjs').attachSites(win,host);
+  web.on('render-process-gone',()=>{host.webJob?.abort();host.extensions?.close();});
+  web.on('did-start-navigation',event=>{if(event.isMainFrame&&!event.isSameDocument)host.webJob?.abort();});
+  await win.loadFile(path.join(__dirname,'index.html'));
+  if (show) win.show();
+  return win;
+}
+module.exports = { createWindow };

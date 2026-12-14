@@ -1,0 +1,93 @@
+.studio .pair,.media-heading{font-size:15px;font-weight:600}
+.with-logo,.studio-row,.studio-sites,.studio-account,.media-meter,.media-account{display:flex;align-items:center;gap:10px}
+.studio-account{justify-content:space-between;color:var(--sub);font-size:13px;margin-bottom:13px}
+.studio-account .link,.media-account .link,.media-heading .link{padding:4px 6px;white-space:nowrap;flex:none}
+.studio .googleAccess{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin:0 0 16px;padding:10px 12px;border-radius:10px}
+.studio .googleAccess span{display:flex;align-items:center;gap:6px}
+.studio .googleAccess .i{color:var(--accent)}
+.covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:9px}
+button.cover-btn{display:grid;grid-template-columns:1fr auto;gap:0;overflow:hidden;padding:0;text-align:left;border-radius:14px;background:var(--well);border:1px solid var(--edge);color:var(--text)}
+button.cover-btn:hover{border-color:var(--accent);background:var(--soft)}
+.cover-btn .i{margin-right:14px;color:var(--accent)}
+.cover{width:100%;height:auto;display:block;grid-column:1/-1}
+.cover-btn span{display:grid;gap:2px;padding:12px 15px 13px}
+.cover-btn b{font-size:16px}
+.studio small,.media-account small,.media-launch small{font-size:13px;font-weight:400;color:var(--muted);display:block}
+.studio-sites{margin:14px 0}
+.studio-sites button{flex:1;font-size:13px}
+.studio-row{border-top:1px solid var(--line);padding:8px 0 1px;gap:2px}
+.studio-launch{flex:1;justify-content:start;text-align:left;gap:14px;padding:8px 6px;color:var(--text)}
+.studio-row small,.media-account small,.media-launch small{margin-top:3px}
+#mediaForm [hidden],#popup :is(.media-api-action,.media-web-action)[hidden]{display:none}
+#popup:has(#mediaForm) .dlgfoot{flex-wrap:wrap}
+#popup:has(#mediaForm) #error:not(:empty){max-width:none;flex-basis:100%}
+.media-mode,.media-sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.media-mode{gap:4px;padding:4px;margin:2px 0 18px;background:var(--well);border:1px solid var(--line);border-radius:13px}
+.media-mode button{font-weight:600;color:var(--muted)}
+.media-mode button:hover{color:var(--text)}
+.media-mode button[aria-pressed=true]{color:var(--accent);background:var(--soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--bg));box-shadow:0 2px 5px var(--shadow)}
+.media-prompt-label{display:flex;justify-content:space-between;align-items:baseline}
+#popup .media-prompt-label label{margin:0}
+#mediaOptional,.media-heading small{margin-left:6px}
+#mediaCount{font-variant-numeric:tabular-nums}
+#popup #mediaPrompt{display:block;min-height:70px;margin-bottom:0;line-height:1.55}
+.media-heading{margin:16px 0 10px}
+.media-sites{gap:13px}
+button.media-launch{justify-content:flex-start;gap:13px;border-radius:13px;padding:15px;border:1px solid var(--edge);color:var(--text);background:var(--panel);box-shadow:0 2px 4px var(--shadow)}
+.media-launch>span{flex:1}
+.media-launch span b{font-size:15px;font-weight:650}
+.media-launch .i{color:var(--accent)}
+.media-launch .i:first-child{width:30px}
+button.media-launch:hover,button.media-launch:focus-visible{background:var(--soft);border-color:var(--accent)}
+.media-account{margin-top:14px;padding:11px 12px;border-radius:13px;background:var(--well);border:1px solid var(--line);gap:14px;font-size:13px}
+.media-account .cover{height:49px;width:86px;border-radius:8px;flex:none}
+.media-account span{flex:1}
+.media-account small{color:var(--sub)}
+.animation-source{display:flex;align-items:center;gap:16px;padding:12px;margin:2px 0 16px;border-radius:14px;background:var(--well);border:1px solid var(--line)}
+.animation-source img{width:140px;height:95px;object-fit:contain;background:var(--rail);border-radius:8px;flex:none}
+.animation-source>div{min-width:0;display:grid;gap:5px}
+.animation-source b{display:flex;align-items:center;gap:8px}
+.animation-source small{font-size:13px;color:var(--sub)}
+#animationFile{font-size:13px;color:var(--accent);overflow-wrap:anywhere;user-select:text}
+.media-return{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:12px;color:var(--sub)}
+.media-return .i{flex:none;color:var(--accent)}
+.media-return b{font-weight:600;color:var(--text)}
+.media-resume{display:flex;align-items:center;gap:12px;margin-top:12px}
+.media-resume button{flex:none;font-size:13px}
+.media-resume small{font-size:12px;line-height:1.4;color:var(--muted)}
+#popup #mediaAccountPanel label.toggle{cursor:pointer;width:fit-content}
+#webAuto{margin:0 1px;width:15px;height:15px}
+#mediaForm[data-kind=video] .media-models{display:grid;grid-template-columns:1fr 1.22fr;gap:14px}
+#popup .media-models label{margin:0 0 5px}
+.media-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.media-pair select,#mediaModel{width:100%}
+.media-meter{font-size:13px;color:var(--muted)}
+.media-meter.high{color:var(--warn)}
+#mediaForm .media-info{font-size:13px;overflow-wrap:anywhere}
+.asset-view{margin:6px auto 18px;border-radius:12px;background:var(--well);display:flex;justify-content:center;overflow:hidden}
+.asset-view :is(img,video){display:block;max-width:100%;max-height:57vh;object-fit:contain}
+.asset-view audio{width:100%;margin:18px}
+.generating .cover{height:120px;border-radius:14px;margin:8px 0 16px}
+#popup .dlghead button[hidden]{display:none}
+@media(max-height:740px){
+ .cover-btn .cover{height:84px}
+ .studio-sites{margin:11px 0 14px}
+ .studio-row{padding:3px 0}
+ .studio-launch{padding:6px}
+ .cover-btn span{padding-block:7px}
+ .studio-account{margin-bottom:6px}
+ .studio .googleAccess{padding-block:6px;margin-bottom:8px}
+ #popup:has(#mediaForm) .dlghead{padding-block:12px 8px}
+ #popup:has(#mediaForm) .dlgfoot{padding-block:11px}
+ #popup:has(#mediaForm) .dlgbody{padding-bottom:13px}
+ .media-mode{margin-bottom:8px}
+ .media-mode button{padding-block:6px}
+ #popup #mediaPrompt{height:72px;padding-block:7px}
+ .media-heading{margin:8px 0 5px}
+ button.media-launch{padding:9px 13px}
+ .media-account{padding-block:8px;margin-top:10px}
+ .media-account .cover{width:72px;height:42px}
+ .animation-source{margin-bottom:10px;padding:9px}
+ .animation-source img{width:106px;height:81px}
+ .media-return,#popup #mediaAccountPanel label.toggle{margin-top:8px}
+}
