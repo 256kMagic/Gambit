@@ -44,6 +44,8 @@ function fixture(t) {
   function open(folder = dir) {
     const host = new Host({ dir: folder, vault, cli, api, dialog, readMeters: async () => ({}),
       push: (name, data) => events.push([name, structuredClone(data)]) });
+    // The fixture folder is inside Gambit's own repository. Undo snapshots have their own tests.
+    host.db.prefs.checkpoints = false;
     const cmd = host.command.bind(host);
     const preview = text => cmd('preview', { text });
     const send = async text => cmd('send', { text, signature: (await preview(text)).signature });

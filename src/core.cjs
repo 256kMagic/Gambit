@@ -186,6 +186,7 @@ function restore(db) {
   if (db.prefs.contextCap !== undefined && !contextCaps.includes(db.prefs.contextCap)) delete db.prefs.contextCap;
   if (db.prefs.reviewCommands !== undefined && typeof db.prefs.reviewCommands !== 'boolean') delete db.prefs.reviewCommands;
   if (db.prefs.nativeSessions !== undefined && typeof db.prefs.nativeSessions !== 'boolean') delete db.prefs.nativeSessions;
+  if (db.prefs.checkpoints !== undefined && typeof db.prefs.checkpoints !== 'boolean') delete db.prefs.checkpoints;
   for (const c of db.threads) {
     const n = c.native;
     if (n !== undefined && !(n && agents.includes(n.provider) && typeof n.session === 'string' &&

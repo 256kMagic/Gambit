@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.17.6 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.18.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.18.0** — Review and undo agent edits. Before Codex, Claude Code or Antigravity edits a project, Gambit saves a snapshot. Each editing reply then shows a button such as **+12 −3 · 2 files · Review and undo** with a diff for each file. Revert one part, one file or the whole reply. See [Review and undo](#review-and-undo).
 
 **New in 0.17.6** — Paste, drop or attach up to 6 pictures with a message for Codex, Claude Code and the API assistants. Large pictures are shrunk to fit. Pictures are sent once and never saved; the chat keeps only their names. The Antigravity CLI accepts text only. Messages now send without a review popup unless something needs approval, such as a project brief, an API tool, a skill or MCP tools.
 
@@ -151,7 +153,13 @@ If Antigravity stops at a terminal command, check the folder beside the message 
 
 In a Codex, Claude Code or Antigravity CLI chat, each progress update restarts a 15-minute inactivity timer. Long tasks can keep working while the agent reports progress. A silent command can still time out. Use **Stop** to end a run sooner.
 
-Review changes in your own version control. Stopping a request cannot reverse actions already taken. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
+### Review and undo
+
+Before Codex, Claude Code or Antigravity edits a project, Gambit saves a snapshot of the folder. After the reply, a button such as **+12 −3 · 2 files · Review and undo** opens a diff for each file. Revert one part of a file, a whole file or every change from that reply. Gambit leaves alone any file that a later reply or you changed since, and says which files it kept. Replies that fail or are stopped after editing get the same option in the error notice.
+
+In a git project, snapshots are hidden commits under `refs/gambit/` in that repository. Your branches, staging area, HEAD and files are never changed, and nothing is pushed. In other folders, Gambit keeps a separate repository in its profile folder and skips `node_modules` and similar folders. New files over 20 MB are not saved. Snapshots expire after 30 days. Commands such as database changes or deployments cannot be undone this way. Turn snapshots off in **Settings → Save an undo snapshot before agents edit a project**.
+
+Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
 
 ## Watching usage
 

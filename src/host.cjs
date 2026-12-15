@@ -19,6 +19,7 @@ const reviewAgents = ['claude', 'antigravity'];
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
+const checkpoints = require('./checkpoints.cjs');
 const { version } = require('../package.json');
 
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
@@ -316,6 +317,7 @@ class Host {
       fs.mkdirSync(cwd,{recursive:true});
     }
     const before = structuredClone(this.db);
+    delete chat.failedCheckpoint;
     start(this.db, text);
     delete chat.failureCode;
     this.rememberModel(chat);
@@ -324,7 +326,8 @@ class Host {
     if (tool) chat.pending.tool=tool;
     if(p.projectVersion)chat.projectSeen=p.projectVersion;
     try { this.save(); } catch (e) { this.db = before; throw e; }
-    const job={...token,id,controller,stream:'',status:''};
+    const undo=agent&&allowEdits&&!!chat.folder&&!contextOnly&&this.db.prefs.checkpoints!==false;
+    const job={...token,id,controller,stream:'',status:'',folder:undo?chat.folder:''};
     this.jobs.set(uuid,job);
     const progress=(kind,text)=>{
       if(this.jobs.get(uuid)!==job||controller.signal.aborted||typeof text!=='string')return;
@@ -332,7 +335,7 @@ class Host {
       else job.status=text;
       this.push(kind,{...token,text});
     };
-    let response, failure, failedUsage, failureCode, failureError;
+    let response, failure, failedUsage, failureCode, failureError, snapshot, snapshotError, saved;
     const startedAt = Date.now();
     const history=[];
     try {
@@ -360,6 +363,12 @@ class Host {
         }
       }
       finally { this.push('started',this.view()); }
+      // Record the project before the agent can change it. Undo is optional: a
+      // snapshot failure never blocks the reply.
+      if(undo){
+        request.onStatus('Saving an undo snapshot…');
+        snapshot=await checkpoints.before(chat.folder,this.dir,uuid,token.request).catch(e=>{snapshotError=e;return null;});
+      }
       controller.signal.throwIfAborted();
       const attempt=req=>toolbox && agent ? assistedCli(send,req,toolbox) : send(toolbox ? {...req,toolbox} : req);
       try { response = await attempt(request); }
@@ -385,6 +394,8 @@ class Host {
       failure = e?.message || 'Request failed.';
       if (!controller.signal.aborted && /sign.in|login/i.test(failure)) this.sessions[id] = false;
     }
+    // Stops and failures can follow real edits. Record them for undo as well.
+    if(snapshot)saved=await checkpoints.after(snapshot).catch(e=>{snapshotError=e;return null;});
     this.diagnostics.record({
       provider: id, kind: 'send',
       outcome: controller.signal.aborted ? 'aborted' : failure ? 'error' : 'ok',
@@ -421,6 +432,8 @@ class Host {
         this.extensions.skills.delete(skillScope);
       }
       if(!failure&&history.length)target.turns.at(-1).mcp=history;
+      if(saved){if(failure)target.failedCheckpoint=saved;else target.turns.at(-1).checkpoint=saved;}
+      else if(!failure&&snapshotError)target.turns.at(-1).checkpointError='Undo is unavailable for this reply.';
       if(!failure&&pictures.length){
         // Keep names and sizes only. Pictures added during the reply stay for the next message.
         target.turns.at(-1).images=pictures.map(({name,mime,size})=>({name,mime,size}));
@@ -518,6 +531,20 @@ class Host {
       }
       if (next.length) this.images.set(chat.uuid, next); else this.images.delete(chat.uuid);
       return this.view();
+    }
+    if (op === 'checkpointDiff' || op === 'checkpointRevert') {
+      check(data.uuid === chat.uuid, 'Chat changed.');
+      const cp = data.turn === 'failed' ? chat.failedCheckpoint
+        : Number.isInteger(data.turn) && data.turn >= 0 && data.turn < chat.turns.length ? chat.turns[data.turn].checkpoint : null;
+      check(cp, 'No undo snapshot for this reply.');
+      if (op === 'checkpointDiff') return checkpoints.diff(cp);
+      check(data.file === undefined || (typeof data.file === 'string' && data.file.length <= 1024), 'Invalid file.');
+      check(data.hunk === undefined || (Number.isInteger(data.hunk) && data.file !== undefined), 'Invalid change.');
+      // Never write while an agent or a team could still be editing this folder.
+      const busy = this.exclusive || [...this.jobs.values()].some(j => j.folder && path.resolve(j.folder).toLowerCase() === path.resolve(cp.folder).toLowerCase());
+      check(!busy, 'Wait for the running reply in this folder to finish before undoing changes.');
+      const result = await checkpoints.revert(cp, { file: data.file, hunk: data.hunk });
+      return { ...result, diff: await checkpoints.diff(cp) };
     }
     if (op === 'draft') {
       // Typing saves often. Undo this one field on failure instead of cloning the whole profile.
@@ -678,6 +705,7 @@ class Host {
             if(typeof data.autoWebMedia==='boolean')db.prefs.autoWebMedia=data.autoWebMedia;
             if(typeof data.reviewCommands==='boolean')db.prefs.reviewCommands=data.reviewCommands;
             if(typeof data.nativeSessions==='boolean')db.prefs.nativeSessions=data.nativeSessions;
+            if(typeof data.checkpoints==='boolean')db.prefs.checkpoints=data.checkpoints;
             if(data.contextCap!==undefined){
               check(contextCaps.includes(data.contextCap),'Choose a supported handoff context limit.');
               db.prefs.contextCap=data.contextCap;

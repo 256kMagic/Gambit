@@ -18,6 +18,8 @@ function fixture(t){
     cli:{runCli:run},api:{runApi:run}};
   function load(){
     const host=new Host(opts);
+    // The fixture folder is inside Gambit's own repository. Undo snapshots have their own tests.
+    host.db.prefs.checkpoints=false;
     for(const id of ['codex','claude','antigravity'])host.clis[id]={available:true};
     const cmd=host.command.bind(host);
     const grant=(level,options={})=>{

@@ -341,6 +341,8 @@ function notices() {
         html+='<div class="notice warn"><span>'+esc(message)+'</span>'+
           btn('retryContext','eye','Use chat only')+btn('attach','attach','Attach excerpt')+'</div>';
       }else html+='<div class="notice warn">'+esc(c.failure)+action+'</div>';
+      if(c.failedCheckpoint)html+='<div class="notice">'+esc('The reply changed '+changeCount(c.failedCheckpoint)+' before it ended.')+
+        btn('diffOpen','code','Review and undo','','','failed')+'</div>';
     }
     else if(u.warning) html+=`<div class="notice warn">${metalabel(c.id)} · ${esc(u.reason)}${action}</div>`;
     else if(!possible(c.id)) html+=`<div class="notice">${metalabel(c.id)} needs setup. Your draft stays here.${btn('connect','plug','Connect','','',c.id)}</div>`;
@@ -406,7 +408,7 @@ function turnKey(c,t,n,prevId) {
   const hasSwarm=!!(t.swarm&&state.swarms?.some(r=>r.uuid===t.swarm));
   return [c.uuid,n,t.at||0,t.id,prevId||'',t.manual?1:0,(t.question||'').length,(t.answer||'').length,
     t.model||'',t.effort||'',t.tool||'',t.skill||'',t.mcp?.length||0,t.verification?1:0,
-    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0,t.images?.length||0].join('|');
+    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0,t.images?.length||0,t.checkpoint?.after||''].join('|');
 }
 // Counts and edited project files recorded from the agent's own event stream.
 function activityTrace(a) {
@@ -420,6 +422,53 @@ function activityTrace(a) {
   return files.length?'<details class="extTrace activity"><summary>'+label+'</summary><ul>'+files.map(f=>'<li><code>'+esc(f)+'</code></li>').join('')+'</ul></details>'
     :'<div class="extTrace activity">'+label+'</div>';
 }
+// Changes saved by an undo snapshot. Review a reply's diff and revert all, a file or one part.
+const changeCount=cp=>cp.files.length+' file'+(cp.files.length===1?'':'s')+' (+'+cp.added+' −'+cp.removed+')';
+function changesButton(cp,n){
+  if(!cp?.files?.length)return '';
+  return '<div class="extTrace">'+btn('diffOpen','code','<span class="add">+'+cp.added+'</span> <span class="del">−'+cp.removed+'</span> · '+
+    cp.files.length+' file'+(cp.files.length===1?'':'s')+' · Review and undo','diffChip','Review the changes from this reply',n)+'</div>';
+}
+let diffView=null;
+const stateLabel={applied:'',reverted:'Reverted',changed:'Changed since'};
+function diffLine(line){
+  const kind=line.startsWith('@@')?'hunkhead':line[0]==='+'?'add':line[0]==='-'?'del':'';
+  return '<span'+(kind?' class="'+kind+'"':'')+'>'+esc(line)+'</span>';
+}
+function drawDiff(){
+  const {diff}=diffView;
+  const files=diff.files.map((f,i)=>{
+    const status=f.status==='added'?'New':f.status==='deleted'?'Deleted':'';
+    const parts=f.hunks.map((h,j)=>'<div class="hunk"><div class="hunkbar">'+
+      (f.state==='reverted'||f.hunks.length<2?'':btn('diffRevert','sync','Revert this part','link','',i+':'+j))+'</div><pre class="diffcode">'+
+      h.replace(/\n$/,'').split('\n').map(diffLine).join('')+'</pre></div>').join('');
+    const note=f.binary?'<p>Binary file. Revert the whole file.</p>':f.truncated?'<p>Too large to show. Revert the whole file.</p>':'';
+    return '<details class="difffile"'+(diff.files.length<=3?' open':'')+'><summary><code>'+esc(f.path)+'</code>'+
+      (status?'<small>'+status+'</small>':'')+'<span class="add">+'+f.added+'</span><span class="del">−'+f.removed+'</span>'+
+      (stateLabel[f.state]?'<small class="state">'+stateLabel[f.state]+'</small>':'')+'<span class="grow"></span>'+
+      (f.state==='reverted'?'':btn('diffRevert','sync','Revert file','link','',String(i)))+'</summary>'+note+parts+'</details>';
+  }).join('');
+  const open=diff.files.filter(f=>f.state!=='reverted').length;
+  modal('Changes from this reply','<p>'+esc(changeCount(diff))+'. Reverting restores the project as it was before this reply. '+
+    'A file changed by a later reply or by you is left alone.'+(diff.skipped?' '+diff.skipped+' file(s) over 20 MB were not saved and cannot be reverted.':'')+'</p>'+files,
+    (open?btn('diffRevert','sync','Revert all changes','outline','','all'):'')+btn('dismiss','','Done','primary'),true);
+}
+async function openDiff(arg){
+  const turn=arg==='failed'?'failed':Number(arg);
+  const diff=await call('checkpointDiff',{uuid:state.chat.uuid,turn});
+  diffView={uuid:state.chat.uuid,turn,diff};
+  drawDiff();
+}
+async function revertDiff(arg){
+  if(!diffView||diffView.uuid!==state.chat.uuid)return;
+  const [file,hunk]=arg==='all'?[]:arg.split(':').map(Number);
+  const data={uuid:diffView.uuid,turn:diffView.turn,
+    ...(file!==undefined&&{file:diffView.diff.files[file].path}),...(hunk!==undefined&&!Number.isNaN(hunk)&&{hunk})};
+  const result=await call('checkpointRevert',data);
+  diffView.diff=result.diff;
+  drawDiff();
+  say(result.kept.length?'Reverted '+result.reverted.length+'. Left '+result.kept.length+' file(s) that changed after this reply.':'Changes reverted');
+}
 function renderTurnHtml(c,t,n,prevId) {
   return `${n&&prevId!==t.id?'<div class="bridge">'+icon('hand',15)+' Continued with '+metalabel(t.id)+'</div>':''}
     <article id="turn-${n}"><div class="question">${esc(t.question)}</div>
@@ -429,7 +478,7 @@ function renderTurnHtml(c,t,n,prevId) {
     ${t.verification?'<div class="extTrace">'+icon(t.verification.proof&&t.verification.skill?'check':'info',15)+
       (t.verification.proof?'MCP code matched':t.verification.called?'MCP ran · Code missing or incorrect':'MCP code missing')+' · '+(t.verification.skill?'Skill followed':'Skill marker missing')+'</div>':''}
     ${t.mcp?.length?'<div class="extTrace">'+icon('plug',15)+esc(t.mcp.map(x=>x.title).join(' · '))+'</div>':''}
-    ${activityTrace(t.activity)}
+    ${changesButton(t.checkpoint,n)}${activityTrace(t.activity)}
     <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
@@ -651,6 +700,7 @@ function preferences() {
     <p>Media requests use your Google account in Gambit. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
     <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude and Antigravity request project commands, approved one at a time in chat (Project edits mode)</label>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Gambit approval card instead of granting blanket Full access.</p>
+    <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Gambit resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Gambit’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Gambit ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
@@ -790,7 +840,7 @@ async function act(op,arg='') {
   if(planningBusy())return;
   if(swarmActive()&&op.startsWith('swarm'))return swarmAction(op,arg);
   const parallel=state.running&&!state.exclusive&&!swarmActive();
-  const whileBusy=['new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
+  const whileBusy=['diffOpen','diffRevert','new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
     'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage',
     'diagnostics','clearDiagnostics','copyDiagnostics','extensions',
     'projectImport','projectPin','projectVisited','projectLabel','projectResetLabel','projectEditLabel','projectDone',
@@ -911,7 +961,7 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked});
     case 'usage': return usage();
     case 'diagnostics': return showDiagnostics();
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
@@ -962,6 +1012,8 @@ async function act(op,arg='') {
     case 'attach':case 'files':return openFiles();
     case 'readerBuild':return proposeReaderBuild();
     case 'detach':return change('detach',{uuid:arg});
+    case 'diffOpen':return openDiff(arg);
+    case 'diffRevert':return revertDiff(arg);
     case 'imagePick':return change('imagePick',{uuid:c.uuid});
     case 'imageRemove':return change('imageRemove',{uuid:c.uuid,image:arg});
     case 'refreshSnapshot':return change('refreshSnapshot',{uuid:arg}).then(()=>say('Snapshot refreshed from disk'));
