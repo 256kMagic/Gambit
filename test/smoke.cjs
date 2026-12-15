@@ -185,17 +185,17 @@ async function smoke() {
   await chooseValue('gemini-4-neon-medium');await until('!document.querySelector("#picker").open');
   await click('pickEffort');await until('document.querySelector("#picker[open] [data-value=low]")');
   await chooseValue('low');await until('!document.querySelector("#picker").open');
-  await click('send');await until('document.querySelector(".paper")');
-  assert.equal(calls.length,1);await shot('handoff');
-  await click('confirm');await until('document.querySelectorAll(".answer").length===2');
+  // Switching assistants sends directly. Nothing in this handoff needs approval.
+  await click('send');await until('document.querySelectorAll(".answer").length===2');
+  assert.ok(!(await run('document.querySelector("#popup").open')));
   assert.ok(calls[1].prompt.includes('three-step rollout'));
   assert.equal(calls[1].effort,'low');
   await shot('conversation');
   await click('switch','codex');await until('document.querySelector(".model").innerText.includes("Codex")');
   assert.ok(await run('document.querySelector(".pickEffort").textContent.includes("High")'));
   await input('#message','Recap the decision.');
-  await click('send');await until('document.querySelector(".paper")');
-  assert.equal(calls.length,2);await click('confirm');await until('document.querySelectorAll(".answer").length===3');
+  await click('send');await until('document.querySelectorAll(".answer").length===3');
+  assert.equal(calls.length,3);
   assert.ok(calls[2].prompt.includes('rollback check') && calls[2].prompt.includes('Keep a recovery path.'));
   await click('usage');await until('document.querySelector(".usageRow")');await shot('usage');
   await click('dismiss');await click('connect');await until('document.querySelector(".tabs")');

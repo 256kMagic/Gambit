@@ -1,4 +1,5 @@
 'use strict';
+const { validRequestImages } = require('./images.cjs');
 
 // All transport stays in the main process. Conversations belong to Gambit.
 const defaults = {
@@ -695,7 +696,7 @@ async function runTools(options, route, data) {
         outputs.push(output);
       }
       append(data, outputs);
-      if (Buffer.byteLength(JSON.stringify(data)) > 8 * 1024 * 1024)
+      if (Buffer.byteLength(JSON.stringify(data)) > 8 * 1024 * 1024 + (options.pictureBytes || 0))
         throw new ApiError('The MCP conversation exceeded 8 MiB. No further message was sent.');
       if (reply.text) {
         result.text += '\n\n';
@@ -717,6 +718,22 @@ function structuredMessages(options) {
   if (!Array.isArray(list) || list.length < 2) return null;
   if (!list.every(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())) return null;
   return list.map(({ role, content }) => ({ role, content }));
+}
+
+// Put this turn's pictures in the current user message, in each provider's format.
+function withImages(id, data, images) {
+  if (!images.length) return 0;
+  if (id === 'openai' && !Array.isArray(data.input)) data.input = [{ role: 'user', content: data.input }];
+  const list = id === 'openai' ? data.input : data.messages;
+  const at = list.findLastIndex(m => m.role === 'user');
+  const message = list[at];
+  const text = typeof message.content === 'string'
+    ? [{ type: id === 'openai' ? 'input_text' : 'text', text: message.content }] : message.content;
+  const parts = images.map(({ mime, data: base64 }) => id === 'openai' ? { type: 'input_image', image_url: 'data:' + mime + ';base64,' + base64 }
+    : id === 'anthropic' ? { type: 'image', source: { type: 'base64', media_type: mime, data: base64 } }
+    : { type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + base64 } });
+  list[at] = { ...message, content: [...parts, ...text] };
+  return images.reduce((n, image) => n + image.data.length, 0);
 }
 
 async function runApi(options) {
@@ -782,8 +799,11 @@ async function runApi(options) {
       if (effort) data.reasoning_effort = effort;
     }
   }
+  let images;
+  try { images = validRequestImages(options.images); } catch (error) { throw new ApiError(error.message); }
+  const pictureBytes = withImages(id, data, images);
   onStatus?.('Connecting…');
-  if (options.toolbox) return runTools(options, route, data);
+  if (options.toolbox) return runTools({ ...options, pictureBytes }, route, data);
   return request(options, route, data, (res, signal) => {
     onStatus?.('Receiving reply…');
     return readAnswer(res, signal, options);

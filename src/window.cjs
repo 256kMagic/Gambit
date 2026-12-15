@@ -19,6 +19,7 @@ function nativeDialogs(win) {
       return result.response===1;
     },
     files: dir => pick(['openFile','multiSelections'],undefined,dir),
+    images: () => pick(['openFile','multiSelections'],[{name:'Pictures',extensions:['png','jpg','jpeg','gif','webp']}]),
     importFile: async () => (await pick(['openFile'], [{name:'Conversations',extensions:['json','jsonl','ndjson','md','txt','markdown']}]))[0],
     exportFile: async content => {
       const d = await dialog.showSaveDialog(win,{defaultPath:'Gambit conversation.md', filters:[{name:'Markdown',extensions:['md']}]});

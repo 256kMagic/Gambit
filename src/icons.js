@@ -43,6 +43,7 @@ const paths = {
  box:'M3 6l9-4 9 4v12l-9 4-9-4zm0 0 9 4 9-4m-9 4v12',
  pin:'M9 3h10m-9 0v7l-4 4v1h16v-1l-4-4V3m-4 12v7',
  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5m0-9v.5',
+ image:'M3 4h18v16H3zm0 12 5-5 4 4 3-3 6 6M14 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
  eye:'M2 12Q12-3 22 12 12 27 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z'
 };
 function icon(name, size=17) {

@@ -46,8 +46,13 @@ function workDone(t, compact = false) {
   if (a.commands) parts.push('Commands run: ' + a.commands);
   return parts.length ? '[Work done in the project] ' + parts.join('. ') : '';
 }
+// Picture bytes are never kept. Tell the next assistant they existed.
+function pictures(t) {
+  const names = Array.isArray(t.images) ? t.images.map(i => i?.name).filter(n => typeof n === 'string') : [];
+  return names.length ? '\n[Pictures attached: ' + names.slice(0, 6).join(', ') + ']' : '';
+}
 function describe(t, i, compact = false) {
-  const q = compact ? brief(t.question, 230) : t.question;
+  const q = (compact ? brief(t.question, 230) : t.question) + pictures(t);
   const a = compact ? brief(t.answer, 420) : t.answer;
   const work = workDone(t, compact);
   return ['Turn ' + (i + 1) + ' • You', q, labels[t.id] + (t.manual ? ' (pasted)' : ''), a, ...(work ? [work] : [])].join('\n');
@@ -109,7 +114,7 @@ function packet(chat, input, limit = cap) {
       messages = [];
       for (let i = 0; i < recentTurns.length; i++) {
         const t = recentTurns[i];
-        const q = (t.question || '').trim() || '(empty)';
+        const q = ((t.question || '').trim() || '(empty)') + pictures(t);
         const work = workDone(t);
         const a = ((t.answer || '').trim() || '(empty)') + (work ? '\n\n' + work : '');
         const who = t.id !== chat.id || t.manual ? '[' + labels[t.id] + (t.manual ? ' (pasted)' : '') + ']\n' : '';

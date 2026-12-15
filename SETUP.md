@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.17.5 installer adds native session resume, the per-reply activity log and Claude command review. Close Gambit and run `Gambit-Setup-0.17.5-x64.exe` to install it or update 0.17.2, 0.17.3 or 0.17.4. The installer does not bundle the integrated terminal or media tools.
+The local v0.17.6 installer adds picture attachments and sends messages without a review popup unless something needs approval. Close Gambit and run `Gambit-Setup-0.17.6-x64.exe` to install it or update 0.17.2 to 0.17.5. The installer does not bundle the integrated terminal or media tools.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

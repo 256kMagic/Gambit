@@ -111,7 +111,8 @@ async function assistedCli(send, options, toolbox) {
       options.onStatus?.(round?'Reviewing tool result…':'Working with selected tools…');
       const spentSingleUse=toolbox.singleUse&&round>0;
       const onDelta=makeSafeDelta(options.onDelta,spentSingleUse,tag);
-      const reply=await send({...options,prompt,onDelta,...(session&&{session}),
+      // A resumed session already holds this turn's pictures.
+      const reply=await send({...options,prompt,onDelta,...(session&&{session}),...(resumed&&{images:undefined}),
         ...(options.textMcp&&!toolbox.singleUse&&{reviewedMessages:messages.slice()})});
       options.signal.throwIfAborted();
       if(session&&reply.session){session={mode:'resume',id:reply.session};resumed=true;}

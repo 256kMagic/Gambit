@@ -18,6 +18,7 @@ const { createCommandToolbox, mergeToolboxes } = require('./command-review.cjs')
 const reviewAgents = ['claude', 'antigravity'];
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
+const images = require('./images.cjs');
 const { version } = require('../package.json');
 
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
@@ -43,7 +44,7 @@ function readText(file, maxBytes) {
   return source;
 }
 function keyFor(chat, p, model, tool) {
-  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.native?.resume || ''])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.native?.resume || '', p.images.map(i => i.id)])).digest('hex');
 }
 // A CLI's own session only stays in step with the Gambit transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
@@ -73,6 +74,8 @@ class Host {
     this.meters = {};
     this.live = {};
     this.jobs = new Map();
+    // Pictures for each chat's next message. Memory only, never saved.
+    this.images = new Map();
     this.exclusive = null;
     this.foreground = false;
     this.models = {};
@@ -243,9 +246,9 @@ class Host {
     }
     const access=workspace.access(this);
     const rawChat=current(this.db);
-    const chat=rawChat.files?.some(f=>f.sourcePath)
-      ? {...rawChat, files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))}
-      : rawChat;
+    const pictures=this.images.get(rawChat.uuid), refreshable=rawChat.files?.some(f=>f.sourcePath);
+    const chat=pictures||refreshable ? {...rawChat, ...(pictures && {images:images.summary(pictures)}),
+      ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
     return { ...workspace.view(this),version,prefs, configs, list, connections, chat, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this),
@@ -269,6 +272,9 @@ class Host {
     report.accessLevel=contextOnly?'read':buildCopy&&chat.formatBuild&&chat.folder&&chat.id==='codex'?'edit':workspace.access(this).accessLevel;
     report.commandReview=!contextOnly && reviewAgents.includes(chat.id) && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
+    report.images=images.summary(this.images.get(chat.uuid)||[]);
+    check(!report.images.length || chat.id!=='antigravity',
+      'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.');
     const skill=!contextOnly && this.extensions.activeSkill();
     if(skill)report.skill={title:skill.title,text:skill.text};
     check(!tool || !report.mcp.names.length,'Use either the selected API tool or MCP tools for this message. Deselect one first.');
@@ -297,6 +303,7 @@ class Host {
     check(signature === p.signature, 'The conversation changed. Preview again before sending.');
     check(this.view().connections[id].available, 'Open Connections to set up ' + labels[id] + '.');
     const agent = agents.includes(id);
+    const pictures = (this.images.get(uuid)||[]).filter(i => p.images.some(x => x.id === i.id));
     const accessLevel = p.accessLevel;
     const allowEdits = accessLevel!=='read';
     const options = this.options(id);
@@ -336,7 +343,7 @@ class Host {
       const messages = !agent && p.messages?.length > 1 && !(id === 'nyquest' && tool === 'webSearch')
         ? p.messages.map((m, i) => i === 0 && skillBanner ? { ...m, content: skillBanner + '\n\n' + m.content } : m)
         : undefined;
-      const request={ ...options, prompt, ...(messages && { messages }), ...(tool && {tool, question:text.trim()}), cwd, allowEdits,accessLevel,formatSearch,
+      const request={ ...options, prompt, ...(messages && { messages }), ...(pictures.length && { images: images.forRequest(pictures) }), ...(tool && {tool, question:text.trim()}), cwd, allowEdits,accessLevel,formatSearch,
         ...(id==='antigravity'&&accessLevel==='full'&&{question:text.trim()}),
         ...(id==='antigravity' && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
         ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
@@ -414,6 +421,12 @@ class Host {
         this.extensions.skills.delete(skillScope);
       }
       if(!failure&&history.length)target.turns.at(-1).mcp=history;
+      if(!failure&&pictures.length){
+        // Keep names and sizes only. Pictures added during the reply stay for the next message.
+        target.turns.at(-1).images=pictures.map(({name,mime,size})=>({name,mime,size}));
+        const left=(this.images.get(uuid)||[]).filter(i=>!pictures.includes(i));
+        if(left.length)this.images.set(uuid,left);else this.images.delete(uuid);
+      }
       this.save();
     } finally {
       this.jobs.delete(uuid);
@@ -488,6 +501,23 @@ class Host {
     if (op === 'mediaAsset') {
       const {bytes,mime}=studio.localAsset(this,data.index);
       return 'data:'+mime+';base64,'+bytes.toString('base64');
+    }
+    if (op === 'imageAdd' || op === 'imageRemove' || op === 'imagePick') {
+      check(data.uuid === chat.uuid, 'Chat changed.');
+      const list = this.images.get(chat.uuid) || [];
+      let next;
+      if (op === 'imageRemove') next = list.filter(i => i.id !== data.image);
+      else if (op === 'imageAdd') {
+        check(Array.isArray(data.items) && data.items.length > 0 && data.items.length <= images.MAX_COUNT, images.LIMIT);
+        next = images.addImages(list, data.items.map(item => images.checkImage(images.fromBase64(item?.data), field(item?.name ?? '', 260))));
+      } else {
+        check(this.dialog.images, 'Picture selection is unavailable.');
+        const picked = await this.runForeground(() => this.dialog.images());
+        if (!picked?.length) return this.view();
+        next = images.addImages(list, picked.map(file => images.readImageFile(file)));
+      }
+      if (next.length) this.images.set(chat.uuid, next); else this.images.delete(chat.uuid);
+      return this.view();
     }
     if (op === 'draft') {
       // Typing saves often. Undo this one field on failure instead of cloning the whole profile.

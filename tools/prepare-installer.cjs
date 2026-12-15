@@ -38,6 +38,7 @@ if (version === '0.17.3') {
 const extra = {
   '0.17.4': 'Right-click to copy text. ',
   '0.17.5': 'Each assistant continues its own session, and replies list the files they changed. ',
+  '0.17.6': 'Attach pictures to messages, and send without a review popup. ',
 }[version] || '';
 const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
 const defines = {version, output, plugins, payload, targetExe, targetAsar, sizeKiB, extra};

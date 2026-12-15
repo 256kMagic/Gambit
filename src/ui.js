@@ -5,6 +5,7 @@ const call = window.relay.call;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn = (act, ico, label='', cls='', info='', arg='') => `<button type="button" data-do="${act}" data-arg="${esc(arg)}" class="${cls}" ${info?'title="'+esc(info)+'" aria-label="'+esc(info)+'"':''}>${ico?icon(ico):''}${label}</button>`;
 const mini = (op,i,title,arg) => btn(op,i,'','mini',title,arg);
+const pictureSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 const agents = ['codex','claude','antigravity'];
 const all = [...agents,'nyquest','openai','anthropic','local'];
 const shortTime = t => new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
@@ -308,8 +309,10 @@ function composer() {
     (tools.length?btn('clearTools','plug','<span class="ell">'+esc(tools.length===1?tools[0]:tools.length+' MCP tools')+'</span>'+sharedChip+icon('close',13),'chip',detach+' · '+tools.join(', ')):'')+
     c.files.map(f=>f.refreshable
       ?'<span class="chip-group">'+btn('refreshSnapshot','sync','','chip-refresh','Refresh '+f.name+' from disk',f.uuid)+btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)+'</span>'
-      :btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)).join('');
-  $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
+      :btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)).join('')+
+    (c.images||[]).map(i=>btn('imageRemove','image','<span class="ell">'+esc(i.name)+'</span><small>'+pictureSize(i.size)+'</small>'+icon('close',13),'chip','Remove picture '+i.name,i.id)).join('');
+  $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
+    mini('imagePick','image',id==='antigravity'?'Attach pictures · Antigravity cannot read pictures':'Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
     (agents.includes(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
@@ -403,7 +406,7 @@ function turnKey(c,t,n,prevId) {
   const hasSwarm=!!(t.swarm&&state.swarms?.some(r=>r.uuid===t.swarm));
   return [c.uuid,n,t.at||0,t.id,prevId||'',t.manual?1:0,(t.question||'').length,(t.answer||'').length,
     t.model||'',t.effort||'',t.tool||'',t.skill||'',t.mcp?.length||0,t.verification?1:0,
-    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0].join('|');
+    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0,t.images?.length||0].join('|');
 }
 // Counts and edited project files recorded from the agent's own event stream.
 function activityTrace(a) {
@@ -420,6 +423,7 @@ function activityTrace(a) {
 function renderTurnHtml(c,t,n,prevId) {
   return `${n&&prevId!==t.id?'<div class="bridge">'+icon('hand',15)+' Continued with '+metalabel(t.id)+'</div>':''}
     <article id="turn-${n}"><div class="question">${esc(t.question)}</div>
+    ${t.images?.length?'<div class="extTrace">'+icon('image',15)+esc(t.images.map(i=>i.name).join(' · '))+'</div>':''}
     <div class="speaker">${logo(t.id,24)}<b>${metalabel(t.id)}</b>${t.manual?'Pasted reply':''} <span class="ell">${esc(t.model||'')}${t.effort?' · '+esc(levelName(t.effort))+' effort':''}${t.tool?' · '+esc(apiInfo(t.id,t.tool)?.title):''}</span><small>${t.at?shortTime(t.at):''}</small></div>
     ${t.skill?'<div class="extTrace">'+icon('book',15)+esc(t.skill)+'</div>':''}
     ${t.verification?'<div class="extTrace">'+icon(t.verification.proof&&t.verification.skill?'check':'info',15)+
@@ -613,8 +617,8 @@ async function preview(ready=false,contextOnly=false) {
   pendingPreview=p;
   const c=state.chat;
   const compact=p.skipped+p.compacted;
-  const attached=c.files.length;
-  modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters</b>
+  const attached=c.files.length,pictures=p.images?.length||0;
+  modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${pictures?pictures+' picture'+(pictures===1?'':'s')+' · ':''}${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters</b>
     <p>${p.native?.resume?'Continuing '+esc(p.destination)+'’s own session. Only your new message is sent.':p.last?'Last used on turn '+p.last+'. '+p.since+' newer turn(s).':'First handoff to this assistant.'}</p></div></div>
     ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Pin essential details before continuing.</div>':''}
     <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:'Text only'}</p>
@@ -743,8 +747,10 @@ async function prepareMessage(confirmed,asChat){
   if(!state.connections[state.chat.id].available) return setup();
   const p=confirmed?pendingPreview:await call('preview',{uuid,text,tool:selectedTool()});
   if(!p||uuid!==state.chat.uuid||box.value!==text||state.running)return;
-  if(!confirmed && (p.reviewBrief||p.tool||p.skill||p.mcp?.names.length||p.switched||p.compacted||p.skipped||state.usage[state.chat.id].warning)) return preview(true);
+  // Stop only for something to approve. Usage warnings already show above the composer.
+  if(!confirmed && (p.reviewBrief||p.tool||p.skill||p.mcp?.names.length)) return preview(true);
   if(dlg.open) closeDialog();
+  if(!confirmed&&(p.compacted||p.skipped))say((p.compacted+p.skipped)+' earlier turns shortened to fit. Pin essential details in notes.');
   await dispatchChat('send',{uuid,text,signature:p.signature,tool:p.tool,contextOnly:p.contextOnly});
 }
 
@@ -956,6 +962,8 @@ async function act(op,arg='') {
     case 'attach':case 'files':return openFiles();
     case 'readerBuild':return proposeReaderBuild();
     case 'detach':return change('detach',{uuid:arg});
+    case 'imagePick':return change('imagePick',{uuid:c.uuid});
+    case 'imageRemove':return change('imageRemove',{uuid:c.uuid,image:arg});
     case 'refreshSnapshot':return change('refreshSnapshot',{uuid:arg}).then(()=>say('Snapshot refreshed from disk'));
     case 'notes':return notes();
     case 'pinReply':return notes(c.turns[Number(arg)].answer);
@@ -1080,6 +1088,67 @@ document.addEventListener('keydown',e=>{
 });
 box.addEventListener('input',()=>{clearTimeout(timer);resize();timer=setTimeout(saveDraft,600);});
 box.addEventListener('blur',saveDraft);
+// Pasted or dropped pictures go with the next message. Other files keep using Attach.
+const pictureTypes=['image/png','image/jpeg','image/gif','image/webp'];
+function readPicture(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve({name:file.name||'',data:String(reader.result).replace(/^data:[^,]*,/,'')});
+    reader.onerror=()=>reject(Error('Could not read the picture.'));
+    reader.readAsDataURL(file);
+  });
+}
+// Shrink pictures over the provider limit. Keep the format when it is small enough.
+const pictureLimit=5*1024*1024*3/4;
+async function fitPicture(file){
+  if(file.size<=pictureLimit)return readPicture(file);
+  const bitmap=await createImageBitmap(file);
+  try{
+    // Providers scale large pictures down anyway. Try smaller sizes for detailed ones.
+    for(const [edge,quality] of [[2048,0.88],[1600,0.8],[1280,0.7]]){
+      const scale=Math.min(1,edge/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+      if(blob&&blob.size<=pictureLimit)
+        return readPicture(new File([blob],(file.name||'Pasted picture').replace(/\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'}));
+    }
+  }finally{bitmap.close();}
+  throw Error('Pictures must be 3.75 MB or smaller.');
+}
+async function addPictures(files){
+  const uuid=state?.chat.uuid;
+  if(!uuid||state.running)return say('Wait for the reply to finish before adding pictures.');
+  const usable=files.filter(f=>pictureTypes.includes(f.type));
+  if(usable.length<files.length)say('Use PNG, JPEG, GIF or WebP pictures.');
+  const items=await Promise.all(usable.map(fitPicture));
+  if(!items.length||state.chat.uuid!==uuid)return;
+  draw(await call('imageAdd',{uuid,items}));
+}
+box.addEventListener('paste',e=>{
+  const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));
+  if(!files.length)return;
+  e.preventDefault();
+  addPictures(files).catch(error=>say(error.message));
+});
+// Drop pictures anywhere in the window. This also keeps a dropped file from replacing the app page.
+const dropTarget=()=>box.parentElement;
+document.addEventListener('dragover',e=>{
+  if(!e.dataTransfer?.types.includes('Files'))return;
+  e.preventDefault();
+  dropTarget()?.classList.add('dropping');
+});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dropTarget()?.classList.remove('dropping');});
+document.addEventListener('drop',e=>{
+  dropTarget()?.classList.remove('dropping');
+  const files=[...(e.dataTransfer?.files||[])];
+  if(!files.length)return;
+  e.preventDefault();
+  const pictures=files.filter(f=>f.type.startsWith('image/'));
+  if(!pictures.length)return say('Drop pictures here. Use Attach for other files.');
+  addPictures(pictures).catch(error=>say(error.message));
+});
 window.relay.onEvent((key,value)=>{
   if(key==='colabUsage'&&state){
     state.colab=value;

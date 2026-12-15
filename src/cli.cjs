@@ -4,6 +4,8 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const { validRequestImages, writeTemp } = require('./images.cjs');
+const NO_AGY_IMAGES = 'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.';
 
 const CLIS = {
   codex: { name: 'Codex', command: 'codex', override: 'RELAY_CODEX_PATH' },
@@ -138,9 +140,9 @@ async function findCli(id) {
 // installed version and help text, and report flags that runCli passes but
 // the help no longer lists. Advisory only: hidden flags can still work.
 const REQUIRED_FLAGS = {
-  codex: [['exec', '--help'], ['--json', '--sandbox', '--skip-git-repo-check', '--color']],
+  codex: [['exec', '--help'], ['--json', '--sandbox', '--skip-git-repo-check', '--color', '--image']],
   claude: [['--help'], ['--print', '--output-format', '--include-partial-messages', '--no-session-persistence',
-    '--session-id', '--resume', '--strict-mcp-config', '--disable-slash-commands', '--tools', '--permission-mode', '--model', '--effort']],
+    '--session-id', '--resume', '--input-format', '--strict-mcp-config', '--disable-slash-commands', '--tools', '--permission-mode', '--model', '--effort']],
   antigravity: [['--help'], ['--input-format', '--output-format', '--sandbox', '--disable-slash-commands',
     '--mode', '--settings', '--model', '--conversation']]
 };
@@ -315,9 +317,13 @@ function checkSession(session) {
       ((session.mode === 'resume' || session.id) && !SESSION_ID.test(session.id))) throw new Error('Invalid session.');
 }
 
-function invocation(id, prompt, model, edits, effort, chatAccess, full, question, session) {
+function invocation(id, prompt, model, edits, effort, chatAccess, full, question, session, images = [], imageFiles = []) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a prompt.');
   checkSession(session);
+  if (images.length && id === 'antigravity') throw new Error(NO_AGY_IMAGES);
+  // Codex takes picture files. A comma could split a path into two values.
+  if (imageFiles.some(file => !localPath(file) || file.includes(','))) throw new Error('Pictures could not be prepared.');
+  const pictures = imageFiles.flatMap(file => ['--image', file]);
   const choice = cliModelArgs(id, model, effort);
   const resume = session?.mode === 'resume' ? session.id : '';
   if (full) {
@@ -331,13 +337,13 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
     if (resume) return {
       args: [...(full ? ['--search'] : []), '-a', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only',
         'exec', 'resume', '--json', '--ignore-user-config', '--skip-git-repo-check',
-        ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []), ...choice, resume, '-'],
+        ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []), ...choice, ...pictures, resume, '-'],
       input: prompt
     };
     return {
       args: [...(full ? ['--search'] : []), '-a', 'never', 'exec', '--json', ...(session ? [] : ['--ephemeral']), '--ignore-user-config', '--skip-git-repo-check',
         ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []),
-        '--color', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only', ...choice, '-'],
+        '--color', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only', ...choice, ...pictures, '-'],
       input: prompt
     };
   }
@@ -348,8 +354,11 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
         '--restricted', '--strict-mcp-config', '--disable-slash-commands',
         '--tools', 'Read,Glob,Grep' + (edits ? ',Edit,Write' : '') + (full ? ',Bash,PowerShell,WebSearch,WebFetch' : ''),
         '--permission-mode', full ? 'auto' : edits ? 'acceptEdits' : 'dontAsk',
-        ...(full ? ['--permission-prompts','none'] : []), ...choice],
-      input: prompt
+        ...(full ? ['--permission-prompts','none'] : []), ...choice,
+        // Pictures need a structured message. Plain text stays the default.
+        ...(images.length ? ['--input-format', 'stream-json'] : [])],
+      input: images.length ? JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt },
+        ...images.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } }))] } }) + '\n' : prompt
     };
   }
   // agy 1.5.30 can ignore --mode with slash commands disabled. Enforce
@@ -635,12 +644,22 @@ const MISSING_SESSION = /no conversation found|no rollout found|thread\/resume f
 const CLAUDE_TOOLS = { Edit: 'edits', MultiEdit: 'edits', Write: 'edits', NotebookEdit: 'edits',
   Read: 'reads', Glob: 'searches', Grep: 'searches', Bash: 'commands', PowerShell: 'commands' };
 
-async function runCli({ id, prompt, model, effort, cwd, allowEdits, signal, onDelta, onStatus, formatSearch=false, chatAccess, accessLevel, question, session }) {
+async function runCli(options) {
+  const images = validRequestImages(options.images);
+  if (!images.length) return runCliTurn(options, []);
+  if (options.id === 'antigravity') throw new Error(NO_AGY_IMAGES);
+  if (options.id !== 'codex') return runCliTurn(options, images);
+  const temp = writeTemp(images);
+  try { return await runCliTurn(options, images, temp.files); }
+  finally { try { temp.cleanup(); } catch {} }
+}
+
+async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, onDelta, onStatus, formatSearch=false, chatAccess, accessLevel, question, session }, images, imageFiles = []) {
   // Legacy callers (e.g. swarm workers) may opt into edits, never full access.
   const edits = allowEdits === true && (chatAccess === undefined || chatAccess === 'project') &&
     (accessLevel === undefined || accessLevel === 'edit' || accessLevel === 'full');
   const full = edits && accessLevel === 'full' && !formatSearch && (id !== 'antigravity' || chatAccess === 'project');
-  const { args, input } = invocation(id, prompt, model, edits, effort, chatAccess, full, question, session);
+  const { args, input } = invocation(id, prompt, model, edits, effort, chatAccess, full, question, session, images, imageFiles);
   if(formatSearch && id==='codex' && !allowEdits)args.unshift('--search');
   let text = '', streamed = '', error = '', usage, done = false;
   let replyModel = id === 'antigravity' && model ? args[args.indexOf('--model') + 1] : '';
