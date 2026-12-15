@@ -35,7 +35,10 @@ if (version === '0.17.3') {
   assert.equal(targetAsar,'D40C7CCA28DD676A4CDCD903FA77B228184D9D61407594E68708358679B64D69');
   assert.equal(asar.listPackage(archive).length,100);
 }
-const extra = version === '0.17.4' ? 'Right-click to copy text. ' : '';
+const extra = {
+  '0.17.4': 'Right-click to copy text. ',
+  '0.17.5': 'Each assistant continues its own session, and replies list the files they changed. ',
+}[version] || '';
 const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
 const defines = {version, output, plugins, payload, targetExe, targetAsar, sizeKiB, extra};
 const add = [], remove = [], dirs = new Set();

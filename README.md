@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.17.4 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.17.5 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.17.5** — Each assistant continues its own Codex, Claude Code or Antigravity session when it answers again, so it keeps what it already read and only your new message is sent (Settings → Continue each assistant's own session, on by default). Each reply shows what the agent changed, such as "3 files changed · 2 commands", and handoffs tell the next assistant which files changed. Claude can ask to run commands in Project edits with in-chat approval, a reply can make up to 12 reviewed tool calls, and Connections warns when an installed CLI is missing an option Gambit relies on.
 
 **New in 0.17.4** — Select text and right-click **Copy**, or right-click a message, reply, code block, link or notice to copy it without selecting it first. Right-click the composer for editing commands.
 
