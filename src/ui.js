@@ -286,7 +286,7 @@ function accessDialog(c){
     ${choice('full','Allow project edits, commands and online work. Antigravity can run commands without asking, even outside the sandbox, with your Windows account’s access. Use only for trusted projects.')}
     </div>
     <p>Saved for this chat and folder across restarts and assistant switches. Provider limits apply. Review shared tool calls in chat.</p>
-    ${c.id==='antigravity'?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Ask in chat before running Antigravity commands (Project edits mode)</label>`:''}
+    ${c.id==='antigravity'||c.id==='claude'?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Let ${metalabel(c.id)} request commands, approved one at a time in chat (Project edits mode)</label>`:''}
     ${count>1?`<label class="toggle"><input type="checkbox" id="accessProject">Apply to all ${count} chats in this folder</label>`:''}
     <label>New chats in this folder<select id="accessDefault">
     <option value="keep">Keep current default · ${accessLabel[state.projectAccessDefault]||'Read only'}</option>
@@ -403,7 +403,19 @@ function turnKey(c,t,n,prevId) {
   const hasSwarm=!!(t.swarm&&state.swarms?.some(r=>r.uuid===t.swarm));
   return [c.uuid,n,t.at||0,t.id,prevId||'',t.manual?1:0,(t.question||'').length,(t.answer||'').length,
     t.model||'',t.effort||'',t.tool||'',t.skill||'',t.mcp?.length||0,t.verification?1:0,
-    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||''].join('|');
+    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0].join('|');
+}
+// Counts and edited project files recorded from the agent's own event stream.
+function activityTrace(a) {
+  if(!a||typeof a!=='object')return '';
+  const files=Array.isArray(a.files)?a.files:[];
+  const n=(v,one,many)=>v?v+' '+(v===1?one:many):'';
+  const parts=[files.length?n(files.length,'file changed','files changed'):n(a.edits,'edit','edits'),
+    n(a.commands,'command','commands'),n(a.reads,'file read','file reads'),n(a.searches,'search','searches')].filter(Boolean);
+  if(!parts.length)return '';
+  const label=icon('code',15)+esc(parts.join(' · '));
+  return files.length?'<details class="extTrace activity"><summary>'+label+'</summary><ul>'+files.map(f=>'<li><code>'+esc(f)+'</code></li>').join('')+'</ul></details>'
+    :'<div class="extTrace activity">'+label+'</div>';
 }
 function renderTurnHtml(c,t,n,prevId) {
   return `${n&&prevId!==t.id?'<div class="bridge">'+icon('hand',15)+' Continued with '+metalabel(t.id)+'</div>':''}
@@ -413,6 +425,7 @@ function renderTurnHtml(c,t,n,prevId) {
     ${t.verification?'<div class="extTrace">'+icon(t.verification.proof&&t.verification.skill?'check':'info',15)+
       (t.verification.proof?'MCP code matched':t.verification.called?'MCP ran · Code missing or incorrect':'MCP code missing')+' · '+(t.verification.skill?'Skill followed':'Skill marker missing')+'</div>':''}
     ${t.mcp?.length?'<div class="extTrace">'+icon('plug',15)+esc(t.mcp.map(x=>x.title).join(' · '))+'</div>':''}
+    ${activityTrace(t.activity)}
     <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
@@ -543,6 +556,8 @@ function setup(id=state.chat.id) {
     ${id==='nyquest'?'<p>Use a personal access token for shared chat or open the Nyquest website with a separate sign-in.</p>'+btn('browser','globe','Open Nyquest web app','outline','','nyquest'):''}
     ${agent?`<p>${esc(c.available?(id==='codex'?'Uses your Codex CLI login, including ChatGPT sign-in.':id==='claude'?'Uses Claude Code authentication. Desktop sign-in may be separate.':'Uses the Google Antigravity CLI.') : c.detail)}</p>
       <div class="path">${esc(c.path)}</div>
+      ${c.available&&c.version?'<small>Version '+esc(c.version)+'</small>':''}
+      ${c.available&&c.missing?.length?'<div class="notice warn">This '+esc(metalabel(id))+' CLI version no longer lists options Gambit uses: '+esc(c.missing.join(', '))+'. Replies may fail. Update the CLI or Gambit.</div>':''}
       <div class="row">${c.available?btn('login','plug','Sign in','outline')+btn('status','sync','Check sign-in','outline'):btn('scan','sync','Check again','outline')}</div>`:
       `<p>${id==='local'?'Use a running OpenAI-compatible server on this PC.':esc(c.baseUrl)+' · API usage may incur charges.'}</p>
        ${id==='local'?'<label>Server URL<input id="baseUrl" value="'+esc(cfg.baseUrl||c.baseUrl)+'"></label>':''}
@@ -600,7 +615,7 @@ async function preview(ready=false,contextOnly=false) {
   const compact=p.skipped+p.compacted;
   const attached=c.files.length;
   modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters</b>
-    <p>${p.last?'Last used on turn '+p.last+'. '+p.since+' newer turn(s).':'First handoff to this assistant.'}</p></div></div>
+    <p>${p.native?.resume?'Continuing '+esc(p.destination)+'’s own session. Only your new message is sent.':p.last?'Last used on turn '+p.last+'. '+p.since+' newer turn(s).':'First handoff to this assistant.'}</p></div></div>
     ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Pin essential details before continuing.</div>':''}
     <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:'Text only'}</p>
     ${p.accessLevel==='full'&&c.id==='antigravity'?'<div class="notice warn">Antigravity can run commands with your Windows permissions outside this folder.</div>':''}
@@ -630,8 +645,10 @@ function preferences() {
     <p>Checks use each CLI’s account connection without sending a prompt.</p>
     <label class="toggle"><input id="autoWebMedia" type="checkbox" ${p.autoWebMedia===true?'checked':''}> Run media requests in Gemini without review</label>
     <p>Media requests use your Google account in Gambit. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
-    <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Ask in chat before running Antigravity project commands (Project edits mode)</label>
-    <p>Lets Antigravity request one shell command at a time via an inline Gambit approval card instead of granting blanket Full access.</p>
+    <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude and Antigravity request project commands, approved one at a time in chat (Project edits mode)</label>
+    <p>Lets Claude Code and Antigravity run tests and checks through an inline Gambit approval card instead of granting blanket Full access.</p>
+    <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
+    <p>When the same assistant answers again with the same project, access and model, Gambit resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Gambit’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Gambit ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
     btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
@@ -888,7 +905,7 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked});
     case 'usage': return usage();
     case 'diagnostics': return showDiagnostics();
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
@@ -935,7 +952,7 @@ async function act(op,arg='') {
       return change('edits',{uuid:arg,folder:defaults.dataset.folder,level:$('input[name=accessLevel]:checked').value,
         applyProject:!!$('#accessProject')?.checked,...(reviewBox?{reviewCommands:reviewBox.checked}:{}),...(defaults.value==='keep'?{}:{rememberProject:defaults.value==='set'})});
     }
-    case 'enableCommandReview': return change('reviewCommands',{enabled:true}).then(()=>say('Per-command review enabled for Antigravity Project edits'));
+    case 'enableCommandReview': return change('reviewCommands',{enabled:true}).then(()=>say('Per-command review enabled for Project edits'));
     case 'attach':case 'files':return openFiles();
     case 'readerBuild':return proposeReaderBuild();
     case 'detach':return change('detach',{uuid:arg});

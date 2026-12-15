@@ -13,6 +13,9 @@ const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
 const { assistedCli } = require('./extension-turn.cjs');
 const { createCommandToolbox, mergeToolboxes } = require('./command-review.cjs');
+// Claude Code has no Bash in Project edits and Antigravity cannot show native
+// prompts. Both can request one reviewed command at a time instead.
+const reviewAgents = ['claude', 'antigravity'];
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const { version } = require('../package.json');
@@ -40,7 +43,15 @@ function readText(file, maxBytes) {
   return source;
 }
 function keyFor(chat, p, model, tool) {
-  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.native?.resume || ''])).digest('hex');
+}
+// A CLI's own session only stays in step with the Gambit transcript while
+// the same provider, folder, access, model, notes and snapshots continue it.
+// Any other change, a turn from another provider, a pasted reply, a failure
+// or a branch starts a new session from the full transcript.
+function nativeKey(chat, projected, cwd, accessLevel, contextOnly, commandReview, model) {
+  return createHash('sha256').update(JSON.stringify([chat.id, cwd, accessLevel, contextOnly, commandReview, model,
+    projected.notes, projected.files.map(f => [f.name, f.text])])).digest('hex');
 }
 
 class Host {
@@ -142,6 +153,10 @@ class Host {
   }
   async scan() {
     this.clis = await this.cli.discover();
+    for (const [id, c] of Object.entries(this.clis || {})) {
+      if (c?.available && c.checked) this.diagnostics.record({ provider: id, kind: 'scan',
+        outcome: c.missing?.length ? 'error' : 'ok', code: c.missing?.length ? 'CLI_FLAGS_MISSING' : '' });
+    }
     await this.refresh();
   }
   async status(id) {
@@ -252,13 +267,27 @@ class Host {
     report.contextOnly=contextOnly;
     // buildCopy is supplied internally by the isolated reader build only.
     report.accessLevel=contextOnly?'read':buildCopy&&chat.formatBuild&&chat.folder&&chat.id==='codex'?'edit':workspace.access(this).accessLevel;
-    report.commandReview=!contextOnly && chat.id==='antigravity' && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
+    report.commandReview=!contextOnly && reviewAgents.includes(chat.id) && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
     const skill=!contextOnly && this.extensions.activeSkill();
     if(skill)report.skill={title:skill.title,text:skill.text};
     check(!tool || !report.mcp.names.length,'Use either the selected API tool or MCP tools for this message. Deselect one first.');
     if(projected.project)Object.assign(report,{project:projected.project,projectVersion:projected.version,reviewBrief:projected.review});
+    if(agents.includes(chat.id)&&this.db.prefs.nativeSessions!==false&&!buildCopy){
+      const key=nativeKey(chat,projected.chat,this.agentCwd(chat,contextOnly),report.accessLevel,contextOnly,report.commandReview,this.config(chat.id).model);
+      const n=chat.native,last=chat.turns.at(-1);
+      const resume=n?.provider===chat.id&&n.key===key&&n.turns===chat.turns.length&&last?.at===n.at&&last.id===chat.id&&!last.manual;
+      report.native={key,resume:resume?n.session:''};
+      // The CLI already holds the conversation. Send only the new request.
+      if(resume)Object.assign(report,{prompt:field(input,32000).trim(),compacted:0,skipped:0,bytes:Buffer.byteLength(field(input,32000).trim())});
+    }
     return { ...report, tool, signature: keyFor(chat, report, this.config(chat.id), tool) };
+  }
+  agentCwd(chat,contextOnly){
+    if(chat.folder&&!contextOnly)return chat.folder;
+    check(/^[a-f0-9-]{36}$/.test(chat.uuid),'Invalid chat identifier.');
+    const cwd=path.join(this.blank,chat.uuid);
+    return contextOnly?path.join(cwd,'context'):cwd;
   }
   async run({ text, signature, tool='',uuid=this.db.active, contextOnly=false }, formatSearch=false, buildCopy=false) {
     const chat = current(this.db), id = chat.id;
@@ -276,9 +305,7 @@ class Host {
     // Keep scratch work in a separate directory for each unlinked chat.
     let cwd=chat.folder||this.blank;
     if(agent&&(!chat.folder||contextOnly)){
-      check(/^[a-f0-9-]{36}$/.test(uuid),'Invalid chat identifier.');
-      cwd=path.join(this.blank,uuid);
-      if(contextOnly)cwd=path.join(cwd,'context');
+      cwd=this.agentCwd(chat,contextOnly);
       fs.mkdirSync(cwd,{recursive:true});
     }
     const before = structuredClone(this.db);
@@ -312,6 +339,7 @@ class Host {
       const request={ ...options, prompt, ...(messages && { messages }), ...(tool && {tool, question:text.trim()}), cwd, allowEdits,accessLevel,formatSearch,
         ...(id==='antigravity'&&accessLevel==='full'&&{question:text.trim()}),
         ...(id==='antigravity' && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
+        ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
       let toolbox;
       try {
@@ -326,8 +354,18 @@ class Host {
       }
       finally { this.push('started',this.view()); }
       controller.signal.throwIfAborted();
-      response = toolbox && agent ? await assistedCli(send,request,toolbox)
-        : await send(toolbox ? {...request,toolbox} : request);
+      const attempt=req=>toolbox && agent ? assistedCli(send,req,toolbox) : send(toolbox ? {...req,toolbox} : req);
+      try { response = await attempt(request); }
+      catch (e) {
+        // The CLI deleted or expired its session before doing any work.
+        // Rebuild the full context from the transcript in a new session.
+        if (e?.code !== 'SESSION_MISSING' || controller.signal.aborted) throw e;
+        delete chat.native;
+        const full = this.preview(text,tool,contextOnly,buildCopy).prompt;
+        request.onStatus('Earlier session not found. Sending the full conversation…');
+        response = await attempt({ ...request, prompt: skillBanner ? skillBanner + '\n\n' + full : full,
+          session: { mode: 'new', ...(id==='claude' && { id: randomUUID() }) } });
+      }
       controller.signal.throwIfAborted();
       check(response?.text?.trim(), 'The assistant returned an empty reply.');
       this.quota(id, response.quota);
@@ -358,11 +396,17 @@ class Host {
       check(target?.pending?.request===token.request,'The original request is no longer available.');
       if(controller.signal.aborted)failure='Stopped. Check any project changes before trying again.';
       if(failure&&history.length)failure+=' Check previous MCP actions before retrying. '+history.map(x=>x.title+' ('+x.status+')').join(', ');
+      const partial=failureError?.activity;
+      if(failure&&partial?.files?.length)failure+=' Files changed before it ended: '+partial.files.slice(0,12).join(', ')+(partial.files.length>12?' (+'+(partial.files.length-12)+' more)':'')+'.';
       if(failedUsage){
         const event=this.db.usage.find(item=>item.request===token.request);
         if(event)event.usage=failedUsage;
       }
       finish(this.db,target,response,failure);
+      // Remember the CLI session only after a complete, saved reply.
+      if(!failure&&p.native&&typeof response.session==='string')
+        target.native={provider:id,session:response.session,key:p.native.key,turns:target.turns.length,at:target.turns.at(-1).at};
+      else delete target.native;
       if(failureCode&&!controller.signal.aborted)target.failureCode=failureCode;
       if(uuid!==this.db.active)target.unread=true;
       if(!failure&&p.skill){
@@ -603,6 +647,7 @@ class Host {
             db.prefs.autoQuota = !!data.autoQuota;
             if(typeof data.autoWebMedia==='boolean')db.prefs.autoWebMedia=data.autoWebMedia;
             if(typeof data.reviewCommands==='boolean')db.prefs.reviewCommands=data.reviewCommands;
+            if(typeof data.nativeSessions==='boolean')db.prefs.nativeSessions=data.nativeSessions;
             if(data.contextCap!==undefined){
               check(contextCaps.includes(data.contextCap),'Choose a supported handoff context limit.');
               db.prefs.contextCap=data.contextCap;

@@ -165,6 +165,8 @@ The terminal icon beside Send opens an interactive native CLI inside Gambit. Tha
 
 **Browser** opens supported provider pages in up to 12 tabs. Click **+** to find another tool. In **Project**, edit the local prompt or preview a handoff, copy it and paste it into the page. Choose **Add reply** to review and save a reply or result. **Chat** hides the pages while work continues. Each provider has its own sign-in session. The trash button clears all tabs for that provider after a second click. Some sign-ins need a regular browser. See [browser controls and limits](WEB-TOOLS.md).
 
+**Settings → Continue each assistant’s own session** (on by default) lets Codex, Claude and Antigravity resume their own session when they answer again in the same chat with the same project, access level, model, notes and snapshots. Gambit then sends only the new message, so the agent keeps what it already read and the provider can reuse its prompt cache. Each CLI stores those session files in its own folder on this PC, outside Gambit’s encrypted profile. A turn from another assistant, a pasted reply, a failed reply, a branch or a settings change sends the full conversation again. If a CLI has deleted its session, Gambit resends the full conversation automatically.
+
 The shared chat carries context across assistants. Separate terminal sessions and ordinary website tabs require manual transfer. **Generate in Gemini** can return one media result automatically. Future handoffs can include its prompt and filename. The media itself stays in the project’s `Assets` folder or `Downloads\Gambit`. Gambit does not synchronize provider histories or memories.
 
 ## Storage and privacy

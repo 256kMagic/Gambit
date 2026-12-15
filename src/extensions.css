@@ -6,6 +6,9 @@
 #tools .extOpen b {font-size:11px}
 #tools .folder {min-width:30px;text-overflow:ellipsis}
 .extTrace {display:flex;gap:7px;align-items:center;color:var(--sub);font-size:12px;margin:4px 0 12px;overflow-wrap:anywhere}
+details.extTrace.activity {display:block}
+details.extTrace.activity summary {display:flex;gap:7px;align-items:center;cursor:pointer}
+details.extTrace.activity ul {margin:6px 0 0 22px;padding:0;max-height:220px;overflow:auto}
 .exCode.exSkill {max-height:none}
 details.extHint summary {padding:9px 11px;border-radius:8px;cursor:pointer;background:var(--soft);overflow-wrap:anywhere}
 #chips button.chip {max-width:100%}

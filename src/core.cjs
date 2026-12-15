@@ -33,13 +33,28 @@ function brief(value, limit) {
   const half = Math.floor((limit - 5) / 2);
   return (value.slice(0, half) + ' … ' + value.slice(-half)).toWellFormed();
 }
+// A provider continuing another one's work needs to know what changed on
+// disk, not only what was said. Counts and project-relative paths only.
+function workDone(t, compact = false) {
+  const a = t.activity;
+  if (!a || typeof a !== 'object') return '';
+  const files = Array.isArray(a.files) ? a.files.filter(f => typeof f === 'string') : [];
+  const shown = files.slice(0, compact ? 8 : 40);
+  const parts = [];
+  if (files.length) parts.push('Files changed: ' + shown.join(', ') + (files.length > shown.length ? ' (+' + (files.length - shown.length) + ' more)' : ''));
+  else if (a.edits) parts.push('File edits: ' + a.edits);
+  if (a.commands) parts.push('Commands run: ' + a.commands);
+  return parts.length ? '[Work done in the project] ' + parts.join('. ') : '';
+}
 function describe(t, i, compact = false) {
   const q = compact ? brief(t.question, 230) : t.question;
   const a = compact ? brief(t.answer, 420) : t.answer;
-  return ['Turn ' + (i + 1) + ' • You', q, labels[t.id] + (t.manual ? ' (pasted)' : ''), a].join('\n');
+  const work = workDone(t, compact);
+  return ['Turn ' + (i + 1) + ' • You', q, labels[t.id] + (t.manual ? ' (pasted)' : ''), a, ...(work ? [work] : [])].join('\n');
 }
 
-// The transcript is authoritative. Never treat local provider sessions as an up-to-date history.
+// The transcript is authoritative. A provider's own session is resumed only
+// while it provably matches this transcript (see nativeKey in host.cjs).
 function packet(chat, input, limit = cap) {
   const maxCap = resolveCap(limit);
   const history = chat.turns;
@@ -95,7 +110,8 @@ function packet(chat, input, limit = cap) {
       for (let i = 0; i < recentTurns.length; i++) {
         const t = recentTurns[i];
         const q = (t.question || '').trim() || '(empty)';
-        const a = (t.answer || '').trim() || '(empty)';
+        const work = workDone(t);
+        const a = ((t.answer || '').trim() || '(empty)') + (work ? '\n\n' + work : '');
         const who = t.id !== chat.id || t.manual ? '[' + labels[t.id] + (t.manual ? ' (pasted)' : '') + ']\n' : '';
         messages.push({ role: 'user', content: i === 0 ? lead + '\n\n' + q : q });
         messages.push({ role: 'assistant', content: who + a });
@@ -139,7 +155,8 @@ function finish(db, chat, response, failure) {
   } else {
     const { id, at, question } = pending;
     chat.turns.push({ id, at, question, answer: response.text, model: response.model || (pending.model ?? db.configs[id].model),
-      effort: pending.effort ?? db.configs[id].effort ?? '', ...(pending.tool && {tool:pending.tool}), usage: response.usage });
+      effort: pending.effort ?? db.configs[id].effort ?? '', ...(pending.tool && {tool:pending.tool}), usage: response.usage,
+      ...(response.activity && { activity: response.activity }) });
     if (event) {
       event.state = 'ok';
       event.usage = response.usage;
@@ -163,6 +180,13 @@ function restore(db) {
   if (!['light','dark','system','sage','ink','plum','sand'].includes(db.prefs.theme)) db.prefs.theme='ink';
   if (db.prefs.contextCap !== undefined && !contextCaps.includes(db.prefs.contextCap)) delete db.prefs.contextCap;
   if (db.prefs.reviewCommands !== undefined && typeof db.prefs.reviewCommands !== 'boolean') delete db.prefs.reviewCommands;
+  if (db.prefs.nativeSessions !== undefined && typeof db.prefs.nativeSessions !== 'boolean') delete db.prefs.nativeSessions;
+  for (const c of db.threads) {
+    const n = c.native;
+    if (n !== undefined && !(n && agents.includes(n.provider) && typeof n.session === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.session) &&
+        typeof n.key === 'string' && Number.isInteger(n.turns) && Number.isFinite(n.at))) delete c.native;
+  }
   for (const event of db.usage) if (event.id==='google' && event.state==='pending') event.state='interrupted';
   for (const id of providers) db.configs[id].effort ??= '';
   for (const c of db.threads) if (c.pending) finish(db, c, null, 'Gambit closed before the reply finished. Verify any changes and provider usage before resending.');
