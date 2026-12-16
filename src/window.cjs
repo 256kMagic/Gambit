@@ -95,7 +95,8 @@ async function createWindow(host, show = true) {
           const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Close and update'],defaultId:1,cancelId:0,
             message:'Close Gambit and install '+ready.version+'?',detail:'Setup backs up the current version first. Your chats and settings stay in your profile.'});
           if(result.response!==1)break;
-          require('./updater.cjs').launchInstaller(ready.file);
+          // Gambit stays open if the waiter could not start, and says where Setup is.
+          await require('./updater.cjs').launchInstaller(ready.file);
           require('electron').app.quit();
           break;
         }
