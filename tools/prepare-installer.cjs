@@ -44,6 +44,7 @@ const extra = {
   '0.19.0': 'Comment on changes, ask another assistant to review, and commit. ',
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
+  '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
 }[version] || '';
 const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
 const defines = {version, output, plugins, payload, targetExe, targetAsar, sizeKiB, extra};

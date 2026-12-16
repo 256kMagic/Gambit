@@ -73,7 +73,7 @@ test('a download that does not match its checksum is never saved', async t => {
 });
 
 test('GitHub errors explain a private repository, a refused token and a release without files', async t => {
-  await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { status: 404 }).fetchImpl, credential: async () => '' }), /no GitHub sign-in that can read/);
+  await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { status: 404 }).fetchImpl, credential: async () => '' }), /could not use the GitHub sign-in on this PC/);
   await assert.rejects(updater.check({ prefs: {}, token: TOKEN, current: '0.18.0', fetchImpl: github(t, { status: 401 }).fetchImpl }), /refused the token/);
   await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { assets: [] }).fetchImpl }), /no Gambit Setup file/);
   await assert.rejects(updater.check({ prefs: {}, current: '0.18.0',

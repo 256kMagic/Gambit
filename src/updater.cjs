@@ -54,14 +54,42 @@ function api(repo, token, accept = 'application/vnd.github+json') {
 
 // The github.com sign-in git already uses on this PC. Never shows a prompt:
 // without a stored credential the check simply has no token.
-function gitCredential() {
+// Git for Windows may be missing from PATH when Gambit starts from the Start
+// menu or an installer. Try PATH first, then the standard install locations.
+function gitPrograms() {
+  const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')];
+  return ['git', ...roots.filter(Boolean).map(root => path.join(root, 'Git', 'cmd', 'git.exe')).filter(file => fs.existsSync(file))];
+}
+// Why the last lookup found nothing. Never includes credential output.
+let credentialProblem = '';
+function lookup(program) {
   return new Promise(resolve => {
-    const child = childProcess.execFile('git', ['-c', 'credential.interactive=never', 'credential', 'fill'], {
-      windowsHide: true, timeout: 10_000, encoding: 'utf8',
+    // Git Credential Manager can take several seconds to start the first time.
+    const child = childProcess.execFile(program, ['-c', 'credential.interactive=never', 'credential', 'fill'], {
+      windowsHide: true, timeout: 30_000, encoding: 'utf8',
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '', SSH_ASKPASS: '' }
-    }, (error, stdout) => resolve(error ? '' : (/^password=(.+)$/m.exec(stdout)?.[1] || '').trim()));
+    }, (error, stdout, stderr) => {
+      const token = error ? '' : (/^password=(.+)$/m.exec(stdout)?.[1] || '').trim();
+      if (token) return resolve(token);
+      const first = String(stderr || '').split(/\r?\n/).find(line => line.trim() && !/password|token/i.test(line)) || '';
+      resolve({ problem: error?.code === 'ENOENT' ? 'git was not found' : error?.killed ? 'git did not answer within 30 seconds'
+        : error ? 'git exited with ' + (error.code ?? error.signal) + (first ? ': ' + first.trim().slice(0, 160) : '')
+        : 'git has no stored GitHub credential' });
+    });
+    child.stdin.on('error', () => {});
     child.stdin.end('protocol=https\nhost=github.com\n\n');
   });
+}
+async function gitCredential() {
+  const problems = [];
+  for (const program of gitPrograms()) {
+    const result = await lookup(program);
+    if (typeof result === 'string') { credentialProblem = ''; return result; }
+    problems.push(result.problem);
+    if (result.problem !== 'git was not found') break;
+  }
+  credentialProblem = [...new Set(problems)].join('; ');
+  return '';
 }
 
 // A saved token first. Otherwise try without one, which works once the
@@ -75,7 +103,8 @@ async function fromGithub({ repo, token, fetchImpl, credential }) {
     const signed = await credential();
     if (signed) { auth = 'git'; res = await ask(signed); }
   }
-  if (res.status === 404) throw Error(auth === 'none' ? 'No release found. This PC has no GitHub sign-in that can read ' + repo + '. Sign in with git, or save a token in Settings → Updates.'
+  if (res.status === 404) throw Error(auth === 'none' ? 'No release found. Gambit could not use the GitHub sign-in on this PC to read ' + repo +
+    (credential === gitCredential && credentialProblem ? ' (' + credentialProblem + ')' : '') + '. Sign in with git, or save a token in Settings → Updates.'
     : 'No release found. Check the repository name and that the ' + (auth === 'git' ? 'git sign-in' : 'token') + ' can read it.');
   if (res.status === 401 || res.status === 403) throw Error('GitHub refused the ' + (auth === 'git' ? 'git sign-in' : 'token') + '. Check that it can read ' + repo + '.');
   if (!res.ok) throw Error('GitHub did not answer the update check (' + res.status + ').');

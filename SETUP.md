@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.20.0 installer adds Windows notifications and update progress. From 0.19.1, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.20.0-x64.exe` to install it or update 0.17.2 to 0.19.1.
+The local v0.20.1 installer adds Windows notifications, update progress and a more reliable GitHub sign-in for updates. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.20.1-x64.exe` to install it or update 0.17.2 to 0.20.0.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

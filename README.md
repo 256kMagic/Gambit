@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.20.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.20.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.20.1** — Updates find git even when it is not on the PATH Gambit started with, allow more time for Git Credential Manager, and say why a sign-in could not be used.
 
 **New in 0.20.0** — Windows notifications when a reply finishes, fails or needs approval in another chat or while Gambit is in the background. Click one to open the chat, or turn them off in Settings. **Settings → Updates** shows download progress, and Gambit tells you once when it has been updated, with what is new.
 
