@@ -23,6 +23,7 @@ node_modules/
 *.pdb
 *.log
 *.tmp
+/tools/.tmp-*
 *.dmp
 __pycache__/
 *.py[cod]
