@@ -20,6 +20,7 @@ const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
 const checkpoints = require('./checkpoints.cjs');
+const updater = require('./updater.cjs');
 const { version } = require('../package.json');
 
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
@@ -252,8 +253,15 @@ class Host {
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
     return { ...workspace.view(this),version,prefs, configs, list, connections, chat, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
-      colab:colabUsage.status(this),
+      colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels };
+  }
+  // Update settings and the last check. URLs and tokens stay in this process.
+  updateView() {
+    const f = this.update?.found;
+    return { ...updater.settings(this.db.prefs), current: version, token: !!this.db.secrets.github,
+      found: f ? { version: f.version, newer: f.newer, title: f.title, notes: f.notes, size: f.size, source: f.source } : null,
+      ready: this.update?.ready ? { version: this.update.ready.version } : null };
   }
   options(id) {
     const c = this.config(id);
@@ -466,6 +474,29 @@ class Host {
       return this.webJob.action(data.action);
     }
     if (op === 'view') return this.view();
+    if (op === 'updateView') return this.updateView();
+    if (op === 'updateSettings' || op === 'updateCheck' || op === 'updateDownload' || op === 'updateFolder') {
+      if (op === 'updateFolder') return { folder: (await this.runForeground(() => this.dialog.directory())) || '' };
+      if (op === 'updateSettings') {
+        const next = updater.checkSettings(data);
+        this.db.prefs.update = next;
+        if (data.removeToken) delete this.db.secrets.github;
+        else if (data.token) this.db.secrets.github = data.token;
+        this.update = null;
+        this.save();
+        return this.updateView();
+      }
+      if (op === 'updateCheck') {
+        const found = await updater.check({ prefs: this.db.prefs, token: this.db.secrets.github, current: version });
+        this.update = { found };
+        return this.updateView();
+      }
+      // Downloading never starts the installer. That needs a separate, explicit step.
+      check(this.update?.found?.newer, 'Check for updates first.');
+      check(!this.workingCount, 'Wait for running replies to finish before updating.');
+      this.update.ready = await updater.download(this.update.found, { token: this.db.secrets.github });
+      return this.updateView();
+    }
     if (op === 'diagnostics') return { version, entries: this.diagnostics.list() };
     if (op === 'clearDiagnostics') { this.diagnostics.clear(); return { version, entries: [] }; }
     if (op === 'chatOverview') return this.chatOverview(data.uuids);

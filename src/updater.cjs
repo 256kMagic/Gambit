@@ -1,0 +1,129 @@
+'use strict';
+// Updates come from the newest GitHub Release, or from a folder such as a
+// network share or OneDrive. Each Setup file needs a matching .sha256 file.
+// The download must match it before Gambit starts the installer, and the
+// installer still checks the installed build before changing anything.
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const childProcess = require('node:child_process');
+
+const SETUP = /^Gambit-Setup-(\d+)\.(\d+)\.(\d+)-x64\.exe$/;
+const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+const TOKEN = /^(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})$/;
+const MAX_SETUP = 512 * 1024 * 1024;
+const DEFAULT_REPO = '256kMagic/Gambit';
+
+function parse(version) {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version));
+  return m ? m.slice(1).map(Number) : null;
+}
+function compare(a, b) {
+  const x = parse(a), y = parse(b);
+  if (!x || !y) throw Error('Invalid version.');
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+const versionOf = name => { const m = SETUP.exec(name); return m ? m.slice(1).join('.') : ''; };
+
+// The .sha256 file holds "<64 hex>  <file name>", as written for each release.
+function checksum(text, name) {
+  const m = /^([0-9a-f]{64})\s+\*?(\S+)\s*$/im.exec(String(text).trim());
+  if (!m || m[2] !== name) throw Error('The update checksum file is invalid.');
+  return m[1].toLowerCase();
+}
+
+function settings(prefs = {}) {
+  const u = prefs.update || {};
+  return { source: u.source === 'folder' ? 'folder' : 'github', repo: REPO.test(u.repo || '') ? u.repo : DEFAULT_REPO,
+    folder: typeof u.folder === 'string' ? u.folder : '', auto: u.auto !== false };
+}
+
+function checkSettings(data) {
+  if (!['github', 'folder'].includes(data.source)) throw Error('Choose GitHub or a folder.');
+  if (data.source === 'github' && !REPO.test(data.repo || '')) throw Error('Enter the repository as owner/name.');
+  if (data.source === 'folder' && (typeof data.folder !== 'string' || !path.isAbsolute(data.folder))) throw Error('Choose the folder that holds Gambit Setup files.');
+  if (data.token !== undefined && data.token !== '' && !TOKEN.test(data.token)) throw Error('Enter a GitHub token that starts with github_pat_ or ghp_.');
+  return { source: data.source, repo: data.repo || DEFAULT_REPO, folder: data.folder || '', auto: data.auto !== false };
+}
+
+function api(repo, token, accept = 'application/vnd.github+json') {
+  return { 'User-Agent': 'Gambit-Updater', Accept: accept, 'X-GitHub-Api-Version': '2022-11-28', ...(token && { Authorization: 'Bearer ' + token }) };
+}
+
+async function fromGithub({ repo, token, fetchImpl }) {
+  const res = await fetchImpl('https://api.github.com/repos/' + repo + '/releases/latest', { headers: api(repo, token), signal: AbortSignal.timeout(20_000) });
+  if (res.status === 404) throw Error(token ? 'No release found. Check the repository name and that the token can read it.'
+    : 'No release found. A private repository needs a GitHub token in Settings → Updates.');
+  if (res.status === 401 || res.status === 403) throw Error('GitHub refused the token. Check that it can read ' + repo + '.');
+  if (!res.ok) throw Error('GitHub did not answer the update check (' + res.status + ').');
+  const release = await res.json();
+  const setup = (release.assets || []).find(a => SETUP.test(a.name));
+  if (!setup) throw Error('The latest release has no Gambit Setup file.');
+  const sum = release.assets.find(a => a.name === setup.name + '.sha256');
+  if (!sum) throw Error('The latest release has no checksum file for ' + setup.name + '.');
+  return { version: versionOf(setup.name), name: setup.name, size: setup.size, notes: String(release.body || '').slice(0, 4000),
+    title: String(release.name || release.tag_name || '').slice(0, 200), github: { repo, setup: setup.url, sum: sum.url } };
+}
+
+function fromFolder(folder) {
+  if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw Error('The update folder is not available.');
+  const names = fs.readdirSync(folder).filter(name => SETUP.test(name) && fs.existsSync(path.join(folder, name + '.sha256')));
+  if (!names.length) throw Error('The update folder has no Gambit Setup file with a .sha256 file.');
+  const name = names.sort((a, b) => compare(versionOf(b), versionOf(a)))[0];
+  return { version: versionOf(name), name, size: fs.statSync(path.join(folder, name)).size, notes: '', title: 'Gambit ' + versionOf(name),
+    folder: { setup: path.join(folder, name), sum: path.join(folder, name + '.sha256') } };
+}
+
+// What is available, compared with this build.
+async function check({ prefs, token, current, fetchImpl = fetch }) {
+  const s = settings(prefs);
+  const found = s.source === 'folder' ? fromFolder(s.folder) : await fromGithub({ repo: s.repo, token, fetchImpl });
+  return { ...found, current, newer: compare(found.version, current) > 0, source: s.source };
+}
+
+async function readAsset(url, token, fetchImpl, limit) {
+  // GitHub redirects asset downloads to storage. fetch drops the token on that cross-site redirect.
+  const res = await fetchImpl(url, { headers: api('', token, 'application/octet-stream'), redirect: 'follow', signal: AbortSignal.timeout(15 * 60_000) });
+  if (!res.ok) throw Error('The update download failed (' + res.status + ').');
+  const size = Number(res.headers.get('content-length') || 0);
+  if (size > limit) throw Error('The update file is too large.');
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length > limit) throw Error('The update file is too large.');
+  return bytes;
+}
+
+// Download or copy the Setup file into a fresh temporary folder and check it.
+async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir() } = {}) {
+  if (!SETUP.test(found?.name || '')) throw Error('Check for updates again.');
+  let setup, sumText;
+  if (found.github) {
+    sumText = (await readAsset(found.github.sum, token, fetchImpl, 4096)).toString('utf8');
+    setup = await readAsset(found.github.setup, token, fetchImpl, MAX_SETUP);
+  } else if (found.folder) {
+    if (fs.statSync(found.folder.setup).size > MAX_SETUP) throw Error('The update file is too large.');
+    sumText = fs.readFileSync(found.folder.sum, 'utf8');
+    setup = fs.readFileSync(found.folder.setup);
+  } else throw Error('Check for updates again.');
+  const expected = checksum(sumText, found.name);
+  const actual = crypto.createHash('sha256').update(setup).digest('hex');
+  if (actual !== expected) throw Error('The downloaded update does not match its checksum. Nothing was installed.');
+  const dir = fs.mkdtempSync(path.join(tempDir, 'gambit-update-'));
+  const file = path.join(dir, found.name);
+  fs.writeFileSync(file, setup, { flag: 'wx' });
+  return { file, version: found.version, sha256: actual };
+}
+
+// The installer refuses to run while Gambit is open. Start it from a small
+// PowerShell waiter that outlives this process, then Gambit quits.
+function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn) {
+  if (!SETUP.test(path.basename(file)) || !path.isAbsolute(file) || /['"`$]/.test(file)) throw Error('Invalid update file.');
+  const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const script = "Wait-Process -Id " + Number(pid) + " -Timeout 120 -ErrorAction SilentlyContinue; Start-Process -FilePath '" + file + "'";
+  const child = spawn(shell, ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
+    { detached: true, stdio: 'ignore', windowsHide: true });
+  child.unref();
+}
+
+module.exports = { compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };

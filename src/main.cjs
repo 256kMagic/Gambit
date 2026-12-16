@@ -49,6 +49,10 @@ else {
         }).catch(()=>{}); // Offline choices remain accessible with manual refresh.
       }
       host.poll();
+      // A quiet check once per launch. Failures, such as a private repository without a token, stay silent.
+      if (require('./updater.cjs').settings(host.db.prefs).auto) setTimeout(() => host.command('updateCheck')
+        .then(found => { if (found.found?.newer && !win.isDestroyed()) host.push('update', { version: found.found.version }); })
+        .catch(() => {}), 15000);
       const timer=setInterval(()=>host.poll(),600000);
       win.once('closed',()=>clearInterval(timer));
     }

@@ -353,6 +353,7 @@ function notices() {
   }
   if(swarmActive())html='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running</span>'+btn('swarm','','View tasks')+'</div>';
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
+  if(state.update&&!state.running)html+='<div class="notice">'+esc('Gambit '+state.update.version+' is available.')+btn('updates','sync','Update')+'</div>';
   $('#notices').innerHTML=html;
 }
 function rich(text) {
@@ -683,6 +684,39 @@ async function preview(ready=false,contextOnly=false) {
     btn('copyPrompt','copy','Copy text','outline')+btn('manual','edit','Paste reply','outline')+
     (box.value.trim()&&state.connections[c.id].available?btn('confirm','up','Send to '+p.destination,'primary'):btn('dismiss','','Close','primary')),true);
 }
+// Updates: a GitHub Release or a folder. The main process keeps download addresses and the token.
+let updateInfo=null;
+async function updates(refresh=true){
+  if(refresh)updateInfo=await call('updateView');
+  const u=updateInfo,f=u.found,github=u.source==='github';
+  const result=f?(f.newer?'<div class="notice"><b>'+esc(f.title||'Gambit '+f.version)+' is available.</b> You have '+esc(u.current)+'.</div>'+
+      (f.notes?'<pre class="paper">'+esc(f.notes)+'</pre>':''):'<div class="notice">You have the latest version, '+esc(u.current)+'.</div>'):'';
+  modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>
+    <label>Get updates from<select id="updSource"><option value="github" ${github?'selected':''}>GitHub Releases</option><option value="folder" ${github?'':'selected'}>A folder, such as a network share or OneDrive</option></select></label>
+    <div id="updGithub" ${github?'':'hidden'}><label>Repository<input id="updRepo" maxlength="140" value="${esc(u.repo)}"></label>
+    <label>GitHub token for a private repository<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'github_pat_… with read access to Contents'}"></label>
+    ${u.token?'<label class="toggle"><input id="updRemove" type="checkbox"> Forget the saved token</label>':''}
+    <p>Use a fine-grained token limited to this repository with read-only Contents access. It is stored with your encrypted profile.</p></div>
+    <div id="updFolder" ${github?'hidden':''}><label>Folder<input id="updPath" value="${esc(u.folder)}" placeholder="Folder with Gambit-Setup-x.y.z-x64.exe and its .sha256 file"></label>${btn('updateFolder','folder','Choose folder','outline')}</div>
+    <label class="toggle"><input id="updAuto" type="checkbox" ${u.auto?'checked':''}> Check for updates when Gambit starts</label>
+    <p>Gambit installs an update only after its download matches the release checksum. Setup backs up the current version first.</p>
+    ${result}${u.ready?'<div class="notice">Gambit '+esc(u.ready.version)+' is downloaded and verified.</div>':''}</div>`,
+    btn('updateSave','check','Save','outline')+btn('updateCheck','sync','Check now','outline')+
+    (u.ready?btn('updateInstall','up','Close and update','primary'):f?.newer?btn('updateDownload','import','Download '+esc(f.version),'primary'):btn('dismiss','','Done','primary')),true);
+  $('#updSource').onchange=e=>{$('#updGithub').hidden=e.target.value!=='github';$('#updFolder').hidden=e.target.value==='github';};
+}
+async function saveUpdates(){
+  updateInfo=await call('updateSettings',{source:$('#updSource').value,repo:$('#updRepo').value.trim(),folder:$('#updPath').value.trim(),
+    token:$('#updToken').value.trim(),removeToken:!!$('#updRemove')?.checked,auto:$('#updAuto').checked});
+}
+async function updateAction(op){
+  if(op==='updateFolder'){const {folder}=await call('updateFolder');if(folder)$('#updPath').value=folder;return;}
+  if(op==='updateSave'){await saveUpdates();await updates(false);return say('Update settings saved');}
+  if(op==='updateCheck'){await saveUpdates();say('Checking for updates…');updateInfo=await call('updateCheck');
+    state.update=updateInfo.found?.newer?{version:updateInfo.found.version}:null;notices();return updates(false);}
+  if(op==='updateDownload'){say('Downloading the update…');updateInfo=await call('updateDownload');return updates(false);}
+  if(op==='updateInstall'){await saveDraft();return call('updateInstall');}
+}
 function preferences() {
   const p=state.prefs, capValue=p.contextCap||64000;
   modal('Settings',`<div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
@@ -704,7 +738,7 @@ function preferences() {
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Gambit resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Gambit’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Gambit ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
-    btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
+    btn('updates','sync','Updates','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
 }
 let lastDiagnostics=null;
@@ -1013,6 +1047,8 @@ async function act(op,arg='') {
     case 'readerBuild':return proposeReaderBuild();
     case 'detach':return change('detach',{uuid:arg});
     case 'diffOpen':return openDiff(arg);
+    case 'updates':return updates();
+    case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':return updateAction(op);
     case 'diffRevert':return revertDiff(arg);
     case 'imagePick':return change('imagePick',{uuid:c.uuid});
     case 'imageRemove':return change('imageRemove',{uuid:c.uuid,image:arg});
@@ -1202,6 +1238,7 @@ document.addEventListener('drop',e=>{
   addPictures(pictures).catch(error=>say(error.message));
 });
 window.relay.onEvent((key,value)=>{
+  if(key==='update'&&state){state.update=value;notices();return;}
   if(key==='colabUsage'&&state){
     state.colab=value;
     if(!$('#inspector').contains(document.activeElement))inspector();

@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.18.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.18.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.18.1** — Gambit can update itself. Open **Settings → Updates** to check the latest GitHub Release, or a folder such as a network share or OneDrive. Gambit downloads the Setup file, checks it against its checksum, then closes and runs it. See [Updates](#updates).
 
 **New in 0.18.0** — Review and undo agent edits. Before Codex, Claude Code or Antigravity edits a project, Gambit saves a snapshot. Each editing reply then shows a button such as **+12 −3 · 2 files · Review and undo** with a diff for each file. Revert one part, one file or the whole reply. See [Review and undo](#review-and-undo).
 
@@ -180,6 +182,15 @@ The terminal icon beside Send opens an interactive native CLI inside Gambit. Tha
 **Settings → Continue each assistant’s own session** (on by default) lets Codex, Claude and Antigravity resume their own session when they answer again in the same chat with the same project, access level, model, notes and snapshots. Gambit then sends only the new message, so the agent keeps what it already read and the provider can reuse its prompt cache. Each CLI stores those session files in its own folder on this PC, outside Gambit’s encrypted profile. A turn from another assistant, a pasted reply, a failed reply, a branch or a settings change sends the full conversation again. If a CLI has deleted its session, Gambit resends the full conversation automatically.
 
 The shared chat carries context across assistants. Separate terminal sessions and ordinary website tabs require manual transfer. **Generate in Gemini** can return one media result automatically. Future handoffs can include its prompt and filename. The media itself stays in the project’s `Assets` folder or `Downloads\Gambit`. Gambit does not synchronize provider histories or memories.
+
+## Updates
+
+Open **Settings → Updates**. Gambit shows the installed version and checks one source:
+
+- **GitHub Releases** for `256kMagic/Gambit`, or another repository you enter. This repository is private, so add a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to it with read-only **Contents** access. The token is saved with your encrypted profile and is sent only to GitHub.
+- **A folder**, such as a network share or OneDrive, that holds `Gambit-Setup-x.y.z-x64.exe` and its `.sha256` file. Gambit uses the newest version in the folder.
+
+Choose **Check now**, then **Download**. Gambit installs only a download that matches its checksum. **Close and update** closes Gambit and starts Setup, which backs up the current version first. Gambit checks once at startup and shows a notice when an update is available. Turn that off in the same window. Builds before 0.18.1 have no updater, so install 0.18.1 by running its Setup once.
 
 ## Storage and privacy
 

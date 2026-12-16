@@ -80,6 +80,18 @@ async function createWindow(host, show = true) {
         case 'minimize': win.minimize(); break;
         case 'maximize': win.isMaximized() ? win.unmaximize() : win.maximize(); break;
         case 'close': win.close(); break;
+        case 'updateInstall': {
+          // Only a download that matched its checksum, and only with no work running.
+          const ready=host.update?.ready;
+          if(!ready||!require('node:fs').existsSync(ready.file))throw Error('Download the update first.');
+          if(host.workingCount)throw Error('Wait for running replies to finish before updating.');
+          const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Close and update'],defaultId:1,cancelId:0,
+            message:'Close Gambit and install '+ready.version+'?',detail:'Setup backs up the current version first. Your chats and settings stay in your profile.'});
+          if(result.response!==1)break;
+          require('./updater.cjs').launchInstaller(ready.file);
+          require('electron').app.quit();
+          break;
+        }
         case 'copyMenu': return { value:await showCopyMenu(win,data,Menu) };
         case 'copy': if (typeof data === 'string') clipboard.writeText(data); break;
         default: return { value:await host.command(op, data) };
