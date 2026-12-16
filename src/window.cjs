@@ -46,7 +46,8 @@ async function createWindow(host, show = true) {
   require('./file-window.cjs').attachFiles(win,host);
   host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
   const send = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
-  const notify = require('./notify.cjs').createNotifier({ win, host, Notification: require('electron').Notification, send });
+  // Off-screen windows, such as test runs, never notify or flash the taskbar.
+  const notify = show ? require('./notify.cjs').createNotifier({ win, host, Notification: require('electron').Notification, send }) : () => {};
   host.push = (name, value) => {
     send(name, value);
     try { notify(name, value); } catch {}

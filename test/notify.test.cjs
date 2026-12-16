@@ -113,3 +113,8 @@ test('a GitHub download reports progress as it arrives', async t => {
   assert.deepEqual(seen.at(-1), [bytes.length, bytes.length]);
   assert.ok(seen.length >= 3);
 });
+
+test('only a shown window creates a notifier', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'window.cjs'), 'utf8');
+  assert.ok(src.includes("const notify = show ? require('./notify.cjs').createNotifier("), 'tests use show = false and must stay silent');
+});
