@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.19.1 installer lets **Settings → Updates** use this PC's git sign-in for GitHub, and includes comments, review by another assistant and git commits in **Review and undo**. From 0.18.1, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.19.1-x64.exe` to install it or update 0.17.2 to 0.19.0. The installer does not bundle the integrated terminal or media tools.
+The local v0.20.0 installer adds Windows notifications and update progress. From 0.19.1, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.20.0-x64.exe` to install it or update 0.17.2 to 0.19.1.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

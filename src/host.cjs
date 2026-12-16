@@ -21,6 +21,7 @@ const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
 const checkpoints = require('./checkpoints.cjs');
 const updater = require('./updater.cjs');
+const whatsNew = require('./whats-new.cjs');
 const { version } = require('../package.json');
 
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
@@ -85,6 +86,12 @@ class Host {
     this.listing = {};
     this.diagnostics = new Diagnostics();
     this.extensions = new Extensions(this);
+    // Say once that Gambit was updated, however it was installed. A new profile is not an update.
+    const previous = this.db.prefs.lastVersion;
+    if (previous !== version) {
+      if (previous || this.db.threads.some(t => t.turns.length)) this.updated = { from: previous || '', version };
+      this.db.prefs.lastVersion = version;
+    }
     this.save();
   }
   // A normal reply belongs to its chat. Planning, media and swarm have
@@ -254,6 +261,7 @@ class Host {
     return { ...workspace.view(this),version,prefs, configs, list, connections, chat, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
+      updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
@@ -475,6 +483,7 @@ class Host {
     }
     if (op === 'view') return this.view();
     if (op === 'updateView') return this.updateView();
+    if (op === 'dismissUpdated') { this.updated = null; return this.view(); }
     if (op === 'updateSettings' || op === 'updateCheck' || op === 'updateDownload' || op === 'updateFolder') {
       if (op === 'updateFolder') return { folder: (await this.runForeground(() => this.dialog.directory())) || '' };
       if (op === 'updateSettings') {
@@ -494,7 +503,14 @@ class Host {
       // Downloading never starts the installer. That needs a separate, explicit step.
       check(this.update?.found?.newer, 'Check for updates first.');
       check(!this.workingCount, 'Wait for running replies to finish before updating.');
-      this.update.ready = await updater.download(this.update.found, { token: this.db.secrets.github });
+      let last = 0;
+      this.update.ready = await updater.download(this.update.found, { token: this.db.secrets.github,
+        onProgress: (done, total) => {
+          const now = Date.now();
+          if (now - last < 250 && done < total) return;
+          last = now;
+          this.push('updateProgress', { done, total });
+        } });
       return this.updateView();
     }
     if (op === 'diagnostics') return { version, entries: this.diagnostics.list() };
@@ -744,6 +760,7 @@ class Host {
             if(typeof data.reviewCommands==='boolean')db.prefs.reviewCommands=data.reviewCommands;
             if(typeof data.nativeSessions==='boolean')db.prefs.nativeSessions=data.nativeSessions;
             if(typeof data.checkpoints==='boolean')db.prefs.checkpoints=data.checkpoints;
+            if(typeof data.notifications==='boolean')db.prefs.notifications=data.notifications;
             if(data.contextCap!==undefined){
               check(contextCaps.includes(data.contextCap),'Choose a supported handoff context limit.');
               db.prefs.contextCap=data.contextCap;

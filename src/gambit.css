@@ -201,3 +201,4 @@ pre.diffcode .diffline.noted{box-shadow:inset 3px 0 var(--accent)}
 .diffcommit small{grid-column:1/-1;color:var(--sub)}
 p.hint{color:var(--sub);font-size:12px}
 .diffcomments>button{justify-self:start;margin-top:-4px}
+ul.whatsnew{margin:0;padding-left:20px;display:grid;gap:8px}

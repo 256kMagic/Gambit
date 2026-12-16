@@ -353,6 +353,8 @@ function notices() {
   }
   if(swarmActive())html='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running</span>'+btn('swarm','','View tasks')+'</div>';
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
+  if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Gambit updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
+    (state.updated.items.length?btn('whatsNew','book','What’s new'):'')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
   if(state.update&&!state.running)html+='<div class="notice">'+esc('Gambit '+state.update.version+' is available.')+btn('updates','sync','Update')+'</div>';
   $('#notices').innerHTML=html;
 }
@@ -784,7 +786,7 @@ async function updates(refresh=true){
     <div id="updFolder" ${github?'hidden':''}><label>Folder<input id="updPath" value="${esc(u.folder)}" placeholder="Folder with Gambit-Setup-x.y.z-x64.exe and its .sha256 file"></label>${btn('updateFolder','folder','Choose folder','outline')}</div>
     <label class="toggle"><input id="updAuto" type="checkbox" ${u.auto?'checked':''}> Check for updates when Gambit starts</label>
     <p>Gambit installs an update only after its download matches the release checksum. Setup backs up the current version first.</p>
-    ${result}${u.ready?'<div class="notice">Gambit '+esc(u.ready.version)+' is downloaded and verified.</div>':''}</div>`,
+    <div id="updProgress" role="status"></div>${result}${u.ready?'<div class="notice">Gambit '+esc(u.ready.version)+' is downloaded and verified.</div>':''}</div>`,
     btn('updateSave','check','Save','outline')+btn('updateCheck','sync','Check now','outline')+
     (u.ready?btn('updateInstall','up','Close and update','primary'):f?.newer?btn('updateDownload','import','Download '+esc(f.version),'primary'):btn('dismiss','','Done','primary')),true);
   $('#updSource').onchange=e=>{$('#updGithub').hidden=e.target.value!=='github';$('#updFolder').hidden=e.target.value==='github';};
@@ -798,7 +800,7 @@ async function updateAction(op){
   if(op==='updateSave'){await saveUpdates();await updates(false);return say('Update settings saved');}
   if(op==='updateCheck'){await saveUpdates();say('Checking for updates…');updateInfo=await call('updateCheck');
     state.update=updateInfo.found?.newer?{version:updateInfo.found.version}:null;notices();return updates(false);}
-  if(op==='updateDownload'){say('Downloading the update…');updateInfo=await call('updateDownload');return updates(false);}
+  if(op==='updateDownload'){document.querySelector('[data-do=updateDownload]')?.setAttribute('disabled','');say('Downloading the update…');updateInfo=await call('updateDownload');return updates(false);}
   if(op==='updateInstall'){await saveDraft();return call('updateInstall');}
 }
 function preferences() {
@@ -818,6 +820,7 @@ function preferences() {
     <p>Media requests use your Google account in Gambit. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
     <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude and Antigravity request project commands, approved one at a time in chat (Project edits mode)</label>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Gambit approval card instead of granting blanket Full access.</p>
+    <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Gambit resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Gambit’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
@@ -1079,7 +1082,7 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,notifications:$('#notifications').checked});
     case 'usage': return usage();
     case 'diagnostics': return showDiagnostics();
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
@@ -1132,6 +1135,9 @@ async function act(op,arg='') {
     case 'detach':return change('detach',{uuid:arg});
     case 'diffOpen':return openDiff(arg);
     case 'updates':return updates();
+    case 'dismissUpdated':return change('dismissUpdated');
+    case 'whatsNew':return modal('What’s new in Gambit '+esc(state.updated.version),'<ul class="whatsnew">'+state.updated.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>',
+      btn('dismissUpdated','check','Got it','primary'));
     case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':return updateAction(op);
     case 'diffRevert':keepComments();return revertDiff(arg);
     case 'diffComment':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
@@ -1324,6 +1330,12 @@ document.addEventListener('drop',e=>{
 });
 window.relay.onEvent((key,value)=>{
   if(key==='update'&&state){state.update=value;notices();return;}
+  if(key==='updateProgress'){
+    const el=document.getElementById('updProgress');
+    if(el)el.textContent='Downloading… '+(value.total?Math.floor(100*value.done/value.total)+'% · ':'')+(value.done/1048576).toFixed(1)+' MB';
+    return;
+  }
+  if(key==='openChat'&&state){if(value?.uuid&&value.uuid!==state.chat.uuid)invoke('open',value.uuid);return;}
   if(key==='colabUsage'&&state){
     state.colab=value;
     if(!$('#inspector').contains(document.activeElement))inspector();

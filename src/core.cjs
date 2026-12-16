@@ -187,6 +187,8 @@ function restore(db) {
   if (db.prefs.reviewCommands !== undefined && typeof db.prefs.reviewCommands !== 'boolean') delete db.prefs.reviewCommands;
   if (db.prefs.nativeSessions !== undefined && typeof db.prefs.nativeSessions !== 'boolean') delete db.prefs.nativeSessions;
   if (db.prefs.checkpoints !== undefined && typeof db.prefs.checkpoints !== 'boolean') delete db.prefs.checkpoints;
+  if (db.prefs.notifications !== undefined && typeof db.prefs.notifications !== 'boolean') delete db.prefs.notifications;
+  if (db.prefs.lastVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(db.prefs.lastVersion)) delete db.prefs.lastVersion;
   for (const c of db.threads) {
     const n = c.native;
     if (n !== undefined && !(n && agents.includes(n.provider) && typeof n.session === 'string' &&

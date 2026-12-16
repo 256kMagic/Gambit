@@ -104,19 +104,26 @@ async function check({ prefs, token, current, fetchImpl = fetch, credential = gi
   return { ...found, current, newer: compare(found.version, current) > 0, source: s.source };
 }
 
-async function readAsset(url, token, fetchImpl, limit) {
+async function readAsset(url, token, fetchImpl, limit, onProgress) {
   // GitHub redirects asset downloads to storage. fetch drops the token on that cross-site redirect.
   const res = await fetchImpl(url, { headers: api('', token, 'application/octet-stream'), redirect: 'follow', signal: AbortSignal.timeout(15 * 60_000) });
   if (!res.ok) throw Error('The update download failed (' + res.status + ').');
   const size = Number(res.headers.get('content-length') || 0);
   if (size > limit) throw Error('The update file is too large.');
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length > limit) throw Error('The update file is too large.');
-  return bytes;
+  if (!res.body) return Buffer.from(await res.arrayBuffer());
+  const parts = [];
+  let received = 0;
+  for await (const chunk of res.body) {
+    received += chunk.length;
+    if (received > limit) throw Error('The update file is too large.');
+    parts.push(chunk);
+    onProgress?.(received, size);
+  }
+  return Buffer.concat(parts);
 }
 
 // Download or copy the Setup file into a fresh temporary folder and check it.
-async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir(), credential = gitCredential } = {}) {
+async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir(), credential = gitCredential, onProgress } = {}) {
   if (!SETUP.test(found?.name || '')) throw Error('Check for updates again.');
   let setup, sumText;
   if (found.github) {
@@ -124,7 +131,7 @@ async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir()
     if (found.github.auth === 'git') token = await credential();
     else if (found.github.auth === 'none') token = '';
     sumText = (await readAsset(found.github.sum, token, fetchImpl, 4096)).toString('utf8');
-    setup = await readAsset(found.github.setup, token, fetchImpl, MAX_SETUP);
+    setup = await readAsset(found.github.setup, token, fetchImpl, MAX_SETUP, (done, total) => onProgress?.(done, total || found.size || 0));
   } else if (found.folder) {
     if (fs.statSync(found.folder.setup).size > MAX_SETUP) throw Error('The update file is too large.');
     sumText = fs.readFileSync(found.folder.sum, 'utf8');

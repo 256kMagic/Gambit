@@ -45,7 +45,13 @@ async function createWindow(host, show = true) {
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
   host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
-  host.push = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
+  const send = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
+  const notify = require('./notify.cjs').createNotifier({ win, host, Notification: require('electron').Notification, send });
+  host.push = (name, value) => {
+    send(name, value);
+    try { notify(name, value); } catch {}
+  };
+  win.on('focus', () => win.flashFrame(false));
   web.setWindowOpenHandler(() => ({action:'deny'}));
   web.on('will-navigate', event => event.preventDefault());
   web.on('will-attach-webview', event => event.preventDefault());
