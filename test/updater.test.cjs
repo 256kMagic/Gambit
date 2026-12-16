@@ -73,11 +73,38 @@ test('a download that does not match its checksum is never saved', async t => {
 });
 
 test('GitHub errors explain a private repository, a refused token and a release without files', async t => {
-  await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { status: 404 }).fetchImpl }), /private repository needs a GitHub token/);
+  await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { status: 404 }).fetchImpl, credential: async () => '' }), /no GitHub sign-in that can read/);
   await assert.rejects(updater.check({ prefs: {}, token: TOKEN, current: '0.18.0', fetchImpl: github(t, { status: 401 }).fetchImpl }), /refused the token/);
   await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { assets: [] }).fetchImpl }), /no Gambit Setup file/);
   await assert.rejects(updater.check({ prefs: {}, current: '0.18.0',
     fetchImpl: github(t, { assets: [{ name: 'Gambit-Setup-0.19.0-x64.exe', url: 'x' }] }).fetchImpl }), /no checksum file/);
+});
+
+test('a private repository uses the git sign-in on this PC without asking, and a public one needs none', async t => {
+  const name = 'Gambit-Setup-0.19.0-x64.exe';
+  const seen = [];
+  let lookups = 0;
+  const fetchImpl = async (url, opts) => {
+    seen.push(opts.headers.Authorization || '');
+    if (opts.headers.Authorization !== 'Bearer git-secret') return new Response('', { status: 404 });
+    if (url.endsWith('/releases/latest')) return new Response(JSON.stringify({ name: 'Gambit 0.19.0', assets: [
+      { name, size: setup.length, url: 'https://api.github.com/assets/1' }, { name: name + '.sha256', url: 'https://api.github.com/assets/2' }] }));
+    return new Response(url.endsWith('/2') ? sumFile(setup, name) : setup);
+  };
+  const credential = async () => { lookups++; return 'git-secret'; };
+  const found = await updater.check({ prefs: {}, current: '0.18.1', fetchImpl, credential });
+  assert.equal(found.newer, true);
+  assert.deepEqual(seen, ['', 'Bearer git-secret'], 'tries without a sign-in first');
+  assert.ok(!JSON.stringify(found).includes('git-secret'), 'the check result never holds the token');
+  const ready = await updater.download(found, { fetchImpl, credential, tempDir: temp(t) });
+  assert.deepEqual(fs.readFileSync(ready.file), setup);
+  assert.equal(lookups, 2);
+  // Public: the first request succeeds and the sign-in is never read.
+  const open = github(t);
+  let read = false;
+  await updater.check({ prefs: {}, current: '0.18.1', fetchImpl: open.fetchImpl, credential: async () => { read = true; return 'x'; } });
+  assert.equal(read, false);
+  assert.equal(open.requests[0].headers.Authorization, undefined);
 });
 
 test('a folder source picks the newest Setup that has a checksum file', async t => {

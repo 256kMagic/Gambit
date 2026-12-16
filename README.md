@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.19.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.19.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.19.1** — **Settings → Updates** no longer needs a token for a private repository. Gambit uses the GitHub sign-in that git already has on this PC.
 
 **New in 0.19.0** — In **Review and undo**, click any line to comment on it and send the comments to the assistant to fix. Ask another assistant to review the diff, for example Claude reviewing Codex. In git projects, commit the reply's changes, optionally to a new branch, with your own git name and hooks.
 
@@ -191,7 +193,7 @@ The shared chat carries context across assistants. Separate terminal sessions an
 
 Open **Settings → Updates**. Gambit shows the installed version and checks one source:
 
-- **GitHub Releases** for `256kMagic/Gambit`, or another repository you enter. This repository is private, so add a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to it with read-only **Contents** access. The token is saved with your encrypted profile and is sent only to GitHub.
+- **GitHub Releases** for `256kMagic/Gambit`, or another repository you enter. For a private repository, Gambit uses the GitHub sign-in that git already has on this PC, without asking, and sends it only to GitHub. A public repository needs no sign-in. You can save a token instead to use a different account. It is stored with your encrypted profile.
 - **A folder**, such as a network share or OneDrive, that holds `Gambit-Setup-x.y.z-x64.exe` and its `.sha256` file. Gambit uses the newest version in the folder.
 
 Choose **Check now**, then **Download**. Gambit installs only a download that matches its checksum. **Close and update** closes Gambit and starts Setup, which backs up the current version first. Gambit checks once at startup and shows a notice when an update is available. Turn that off in the same window. Builds before 0.18.1 have no updater, so install 0.18.1 by running its Setup once.

@@ -778,9 +778,9 @@ async function updates(refresh=true){
   modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>
     <label>Get updates from<select id="updSource"><option value="github" ${github?'selected':''}>GitHub Releases</option><option value="folder" ${github?'':'selected'}>A folder, such as a network share or OneDrive</option></select></label>
     <div id="updGithub" ${github?'':'hidden'}><label>Repository<input id="updRepo" maxlength="140" value="${esc(u.repo)}"></label>
-    <label>GitHub token for a private repository<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'github_pat_… with read access to Contents'}"></label>
+    <label>GitHub token (optional)<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'Not needed. Gambit uses this PC’s git sign-in'}"></label>
     ${u.token?'<label class="toggle"><input id="updRemove" type="checkbox"> Forget the saved token</label>':''}
-    <p>Use a fine-grained token limited to this repository with read-only Contents access. It is stored with your encrypted profile.</p></div>
+    <p>For a private repository, Gambit uses the GitHub sign-in that git already has on this PC. It never asks for it and sends it only to GitHub. A public repository needs no sign-in. Save a token only to use a different account. It is stored with your encrypted profile.</p></div>
     <div id="updFolder" ${github?'hidden':''}><label>Folder<input id="updPath" value="${esc(u.folder)}" placeholder="Folder with Gambit-Setup-x.y.z-x64.exe and its .sha256 file"></label>${btn('updateFolder','folder','Choose folder','outline')}</div>
     <label class="toggle"><input id="updAuto" type="checkbox" ${u.auto?'checked':''}> Check for updates when Gambit starts</label>
     <p>Gambit installs an update only after its download matches the release checksum. Setup backs up the current version first.</p>

@@ -52,11 +52,32 @@ function api(repo, token, accept = 'application/vnd.github+json') {
   return { 'User-Agent': 'Gambit-Updater', Accept: accept, 'X-GitHub-Api-Version': '2022-11-28', ...(token && { Authorization: 'Bearer ' + token }) };
 }
 
-async function fromGithub({ repo, token, fetchImpl }) {
-  const res = await fetchImpl('https://api.github.com/repos/' + repo + '/releases/latest', { headers: api(repo, token), signal: AbortSignal.timeout(20_000) });
-  if (res.status === 404) throw Error(token ? 'No release found. Check the repository name and that the token can read it.'
-    : 'No release found. A private repository needs a GitHub token in Settings → Updates.');
-  if (res.status === 401 || res.status === 403) throw Error('GitHub refused the token. Check that it can read ' + repo + '.');
+// The github.com sign-in git already uses on this PC. Never shows a prompt:
+// without a stored credential the check simply has no token.
+function gitCredential() {
+  return new Promise(resolve => {
+    const child = childProcess.execFile('git', ['-c', 'credential.interactive=never', 'credential', 'fill'], {
+      windowsHide: true, timeout: 10_000, encoding: 'utf8',
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '', SSH_ASKPASS: '' }
+    }, (error, stdout) => resolve(error ? '' : (/^password=(.+)$/m.exec(stdout)?.[1] || '').trim()));
+    child.stdin.end('protocol=https\nhost=github.com\n\n');
+  });
+}
+
+// A saved token first. Otherwise try without one, which works once the
+// repository is public, then with this PC's git sign-in for a private one.
+async function fromGithub({ repo, token, fetchImpl, credential }) {
+  const url = 'https://api.github.com/repos/' + repo + '/releases/latest';
+  const ask = value => fetchImpl(url, { headers: api(repo, value), signal: AbortSignal.timeout(20_000) });
+  let auth = token ? 'saved' : 'none';
+  let res = await ask(token);
+  if (res.status === 404 && !token) {
+    const signed = await credential();
+    if (signed) { auth = 'git'; res = await ask(signed); }
+  }
+  if (res.status === 404) throw Error(auth === 'none' ? 'No release found. This PC has no GitHub sign-in that can read ' + repo + '. Sign in with git, or save a token in Settings → Updates.'
+    : 'No release found. Check the repository name and that the ' + (auth === 'git' ? 'git sign-in' : 'token') + ' can read it.');
+  if (res.status === 401 || res.status === 403) throw Error('GitHub refused the ' + (auth === 'git' ? 'git sign-in' : 'token') + '. Check that it can read ' + repo + '.');
   if (!res.ok) throw Error('GitHub did not answer the update check (' + res.status + ').');
   const release = await res.json();
   const setup = (release.assets || []).find(a => SETUP.test(a.name));
@@ -64,7 +85,7 @@ async function fromGithub({ repo, token, fetchImpl }) {
   const sum = release.assets.find(a => a.name === setup.name + '.sha256');
   if (!sum) throw Error('The latest release has no checksum file for ' + setup.name + '.');
   return { version: versionOf(setup.name), name: setup.name, size: setup.size, notes: String(release.body || '').slice(0, 4000),
-    title: String(release.name || release.tag_name || '').slice(0, 200), github: { repo, setup: setup.url, sum: sum.url } };
+    title: String(release.name || release.tag_name || '').slice(0, 200), github: { repo, setup: setup.url, sum: sum.url, auth } };
 }
 
 function fromFolder(folder) {
@@ -77,9 +98,9 @@ function fromFolder(folder) {
 }
 
 // What is available, compared with this build.
-async function check({ prefs, token, current, fetchImpl = fetch }) {
+async function check({ prefs, token, current, fetchImpl = fetch, credential = gitCredential }) {
   const s = settings(prefs);
-  const found = s.source === 'folder' ? fromFolder(s.folder) : await fromGithub({ repo: s.repo, token, fetchImpl });
+  const found = s.source === 'folder' ? fromFolder(s.folder) : await fromGithub({ repo: s.repo, token, fetchImpl, credential });
   return { ...found, current, newer: compare(found.version, current) > 0, source: s.source };
 }
 
@@ -95,10 +116,13 @@ async function readAsset(url, token, fetchImpl, limit) {
 }
 
 // Download or copy the Setup file into a fresh temporary folder and check it.
-async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir() } = {}) {
+async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir(), credential = gitCredential } = {}) {
   if (!SETUP.test(found?.name || '')) throw Error('Check for updates again.');
   let setup, sumText;
   if (found.github) {
+    // Download the way the check succeeded. The token itself is never kept.
+    if (found.github.auth === 'git') token = await credential();
+    else if (found.github.auth === 'none') token = '';
     sumText = (await readAsset(found.github.sum, token, fetchImpl, 4096)).toString('utf8');
     setup = await readAsset(found.github.setup, token, fetchImpl, MAX_SETUP);
   } else if (found.folder) {
