@@ -175,12 +175,25 @@ async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir()
   return { file, version: found.version, sha256: actual };
 }
 
-// The installer refuses to run while Gambit is open. Start it from a small
-// PowerShell waiter that outlives this process, then Gambit quits.
-function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn) {
-  if (!SETUP.test(path.basename(file)) || !path.isAbsolute(file) || /['"`$]/.test(file)) throw Error('Invalid update file.');
+// The installer refuses to run while any Gambit.exe is open, and Electron's
+// helper processes can outlive the main one. A small PowerShell waiter that
+// outlives this process waits for all of them, then starts Setup. It notes
+// each step in launch.log next to the download.
+function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, exe = process.execPath) {
+  const unsafe = p => !path.isAbsolute(p) || /['"`$]/.test(p);
+  if (!SETUP.test(path.basename(file)) || unsafe(file) || unsafe(exe)) throw Error('Invalid update file.');
   const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const script = "Wait-Process -Id " + Number(pid) + " -Timeout 120 -ErrorAction SilentlyContinue; Start-Process -FilePath '" + file + "'";
+  const log = path.join(path.dirname(file), 'launch.log');
+  const script = [
+    "$log='" + log + "'; $exe='" + exe + "'",
+    "function Note($m) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString('s') + ' ' + $m) -ErrorAction SilentlyContinue }",
+    "Note 'waiting for Gambit " + Number(pid) + "'",
+    "Wait-Process -Id " + Number(pid) + " -Timeout 120 -ErrorAction SilentlyContinue",
+    "$end = (Get-Date).AddSeconds(60)",
+    "while ((Get-Process -Name '" + path.basename(exe, '.exe') + "' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 250 }",
+    "if (Get-Process -Name '" + path.basename(exe, '.exe') + "' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { Note 'Gambit still open after 60 seconds' } else { Note 'Gambit closed' }",
+    "try { Start-Process -FilePath '" + file + "' -ErrorAction Stop; Note 'Setup started' } catch { Note ('Setup did not start: ' + $_.Exception.Message) }"
+  ].join('; ');
   const child = spawn(shell, ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
     { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();

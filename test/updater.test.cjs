@@ -123,16 +123,36 @@ test('a folder source picks the newest Setup that has a checksum file', async t 
   assert.deepEqual(fs.readFileSync(ready.file), setup);
 });
 
-test('the installer starts from a waiter after Gambit exits', () => {
+test('the installer starts from a waiter after every Gambit process exits', () => {
   const calls = [];
   const spawn = (exe, args, opts) => { calls.push({ exe, args, opts }); return { unref() {} }; };
   const file = path.join(os.tmpdir(), 'gambit-update-x', 'Gambit-Setup-0.19.0-x64.exe');
-  updater.launchInstaller(file, 4321, spawn);
+  const exe = path.join(os.tmpdir(), 'Programs', 'Gambit', 'app', 'Gambit.exe');
+  updater.launchInstaller(file, 4321, spawn, exe);
   assert.match(calls[0].exe, /powershell\.exe$/i);
   assert.equal(calls[0].opts.detached, true);
-  assert.match(calls[0].args.at(-1), /^Wait-Process -Id 4321 .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe'$/);
-  assert.throws(() => updater.launchInstaller(path.join(os.tmpdir(), "it's", 'Gambit-Setup-0.19.0-x64.exe'), 1, spawn), /Invalid update file/);
-  assert.throws(() => updater.launchInstaller(path.join(os.tmpdir(), 'other.exe'), 1, spawn), /Invalid update file/);
+  const script = calls[0].args.at(-1);
+  assert.match(script, /Wait-Process -Id 4321 .*Get-Process -Name 'Gambit' .*\$_\.Path -eq \$exe .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe'/);
+  assert.ok(script.includes("$exe='" + exe + "'"));
+  assert.ok(script.includes(path.join(path.dirname(file), 'launch.log')));
+  assert.throws(() => updater.launchInstaller(path.join(os.tmpdir(), "it's", 'Gambit-Setup-0.19.0-x64.exe'), 1, spawn, exe), /Invalid update file/);
+  assert.throws(() => updater.launchInstaller(path.join(os.tmpdir(), 'other.exe'), 1, spawn, exe), /Invalid update file/);
+  assert.throws(() => updater.launchInstaller(file, 1, spawn, path.join(os.tmpdir(), '$x', 'Gambit.exe')), /Invalid update file/);
+});
+
+test('the real waiter runs, waits for Gambit and logs each step', { skip: process.platform !== 'win32' }, async t => {
+  const dir = temp(t);
+  const file = path.join(dir, 'Gambit-Setup-0.19.0-x64.exe');
+  fs.writeFileSync(file, 'not a real installer');
+  const gone = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1500)']);
+  const exited = new Promise(r => gone.on('exit', r));
+  let waiter;
+  updater.launchInstaller(file, gone.pid, (exe, args, opts) => (waiter = require('node:child_process').spawn(exe, args, { ...opts, detached: false })), path.join(dir, 'Gambit.exe'));
+  await Promise.all([exited, new Promise(r => waiter.on('exit', r))]);
+  const log = fs.readFileSync(path.join(dir, 'launch.log'), 'utf8');
+  assert.match(log, new RegExp('waiting for Gambit ' + gone.pid));
+  assert.match(log, /Gambit closed/);
+  assert.match(log, /Setup (started|did not start)/);
 });
 
 test('the host keeps the token out of the view and refuses to download before a check', async t => {
