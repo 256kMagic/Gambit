@@ -192,3 +192,43 @@ test('an editing reply saves a checkpoint that the chat can review and undo', as
   view = await send('Once more');
   assert.equal(view.chat.turns.at(-1).checkpoint, undefined);
 });
+
+test('commit records only the reply files still in place, runs hooks and keeps other staged work staged', async t => {
+  const { dir, run } = await repo(t);
+  await run(['config', 'user.name', 'Owner']);
+  await run(['config', 'user.email', 'owner@example.com']);
+  // A project hook that leaves a marker proves user hooks run for real commits.
+  fs.mkdirSync(path.join(dir, '.git', 'hooks'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\necho ran > "$(git rev-parse --git-dir)/hook-ran"\n');
+  fs.chmodSync(path.join(dir, '.git', 'hooks', 'pre-commit'), 0o755);
+  const cp = await checkpoints.before(dir, temp(t, 'profile'), CHAT, REQUEST);
+  assert.ok(!fs.existsSync(path.join(dir, '.git', 'hook-ran')), 'snapshots never run hooks');
+  write(dir, 'src/a.txt', 'rewritten\n');
+  write(dir, 'src/new.txt', 'new\n');
+  write(dir, 'src/drop.txt', 'reverted before commit\n');
+  const saved = await checkpoints.after(cp);
+  assert.ok(!fs.existsSync(path.join(dir, '.git', 'hook-ran')));
+  await checkpoints.revert(saved, { file: 'src/drop.txt' });
+  await assert.rejects(checkpoints.commit(saved, { message: '  ' }), /commit message/);
+  await assert.rejects(checkpoints.commit(saved, { message: 'x', branch: 'bad..name' }), /valid branch/);
+
+  const done = await checkpoints.commit(saved, { message: 'Rewrite a and add new', branch: 'gambit/rewrite' });
+  assert.equal(done.branch, 'gambit/rewrite');
+  assert.equal(done.files, 2);
+  assert.ok(fs.existsSync(path.join(dir, '.git', 'hook-ran')), 'the project hook ran');
+  assert.equal((await run(['log', '-1', '--format=%an|%s'])).trim(), 'Owner|Rewrite a and add new');
+  assert.deepEqual((await run(['show', '--name-only', '--format=', 'HEAD'])).trim().split('\n').sort(), ['src/a.txt', 'src/new.txt']);
+  // The user's own staged file is still staged and was not committed.
+  assert.equal((await run(['diff', '--cached', '--name-only'])).trim(), 'staged.txt');
+  assert.ok(!fs.existsSync(path.join(dir, 'src/drop.txt')));
+  assert.equal((await checkpoints.diff({ ...saved, committed: done })).committed.hash, done.hash);
+});
+
+test('a folder without git cannot be committed', async t => {
+  const dir = temp(t, 'plain');
+  const cp = await checkpoints.before(dir, temp(t, 'profile'), CHAT, REQUEST);
+  write(dir, 'a.txt', 'x\n');
+  const saved = await checkpoints.after(cp);
+  assert.equal((await checkpoints.diff(saved)).git, false);
+  await assert.rejects(checkpoints.commit(saved, { message: 'x' }), /not a git repository/);
+});

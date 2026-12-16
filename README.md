@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.18.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.19.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.19.0** — In **Review and undo**, click any line to comment on it and send the comments to the assistant to fix. Ask another assistant to review the diff, for example Claude reviewing Codex. In git projects, commit the reply's changes, optionally to a new branch, with your own git name and hooks.
 
 **New in 0.18.1** — Gambit can update itself. Open **Settings → Updates** to check the latest GitHub Release, or a folder such as a network share or OneDrive. Gambit downloads the Setup file, checks it against its checksum, then closes and runs it. See [Updates](#updates).
 
@@ -160,6 +162,8 @@ In a Codex, Claude Code or Antigravity CLI chat, each progress update restarts a
 Before Codex, Claude Code or Antigravity edits a project, Gambit saves a snapshot of the folder. After the reply, a button such as **+12 −3 · 2 files · Review and undo** opens a diff for each file. Revert one part of a file, a whole file or every change from that reply. Gambit leaves alone any file that a later reply or you changed since, and says which files it kept. Replies that fail or are stopped after editing get the same option in the error notice.
 
 In a git project, snapshots are hidden commits under `refs/gambit/` in that repository. Your branches, staging area, HEAD and files are never changed, and nothing is pushed. In other folders, Gambit keeps a separate repository in its profile folder and skips `node_modules` and similar folders. New files over 20 MB are not saved. Snapshots expire after 30 days. Commands such as database changes or deployments cannot be undone this way. Turn snapshots off in **Settings → Save an undo snapshot before agents edit a project**.
+
+In the same window, click any line to comment on it. **Send comments** puts them in the message box for the same assistant, so you can check them before sending. **Ask another assistant to review** switches the chat to the assistant you pick and drafts a review request with the diff. In a git project, **Commit these changes** commits only this reply's files that are still in place, optionally on a new branch. It uses your git name and runs your hooks. Other staged work stays staged, and nothing is pushed.
 
 Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
 

@@ -563,7 +563,7 @@ class Host {
       if (next.length) this.images.set(chat.uuid, next); else this.images.delete(chat.uuid);
       return this.view();
     }
-    if (op === 'checkpointDiff' || op === 'checkpointRevert') {
+    if (op === 'checkpointDiff' || op === 'checkpointRevert' || op === 'checkpointCommit') {
       check(data.uuid === chat.uuid, 'Chat changed.');
       const cp = data.turn === 'failed' ? chat.failedCheckpoint
         : Number.isInteger(data.turn) && data.turn >= 0 && data.turn < chat.turns.length ? chat.turns[data.turn].checkpoint : null;
@@ -574,6 +574,13 @@ class Host {
       // Never write while an agent or a team could still be editing this folder.
       const busy = this.exclusive || [...this.jobs.values()].some(j => j.folder && path.resolve(j.folder).toLowerCase() === path.resolve(cp.folder).toLowerCase());
       check(!busy, 'Wait for the running reply in this folder to finish before undoing changes.');
+      if (op === 'checkpointCommit') {
+        check(!cp.committed, 'These changes are already committed.');
+        const committed = await checkpoints.commit(cp, { message: data.message, branch: data.branch || undefined });
+        cp.committed = committed;
+        try { this.save(); } catch (error) { delete cp.committed; throw error; }
+        return { committed, diff: await checkpoints.diff(cp) };
+      }
       const result = await checkpoints.revert(cp, { file: data.file, hunk: data.hunk });
       return { ...result, diff: await checkpoints.diff(cp) };
     }

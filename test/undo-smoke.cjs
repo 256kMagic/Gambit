@@ -62,6 +62,30 @@ async function smoke() {
   web.invalidate();await wait(400);
   fs.writeFileSync(path.join(out,'undo-review.png'),(await web.capturePage()).toPNG());
   console.log('PASS · an editing reply shows +3 −3 in 3 files and opens a diff for each file');
+  // Comment on a changed line; the text goes to the message box, not straight to the assistant.
+  await run('document.querySelector("pre.diffcode .diffline.add").click()');
+  await until('document.querySelector(".diffcomments textarea")');
+  await run('(()=>{const t=document.querySelector(".diffcomments textarea");t.value="Use a constant here";})()');
+  assert.match(await run('document.querySelector(".diffcomments").innerText'),/app\.js line 2/);
+  await run('document.querySelector(".diffcomments").scrollIntoView()');
+  web.invalidate();await wait(400);
+  fs.writeFileSync(path.join(out,'undo-comments.png'),(await web.capturePage()).toPNG());
+  await click('diffSendComments');
+  await until('!document.querySelector("#popup").open');
+  assert.match(await run('document.querySelector("#message").value'),/^Please address these review comments[\s\S]*1\. app\.js line 2 \(`line two`\): Use a constant here$/);
+  // Review by another assistant switches the chat and drafts the diff for it.
+  await click('diffOpen','0');
+  await until('document.querySelector("[data-do=diffReview]")');
+  const reviewer=await run('document.querySelector("[data-do=diffReview]").dataset.arg');
+  await click('diffReview',reviewer);
+  await until('document.querySelector("#message").value.startsWith("Review the changes Codex made")');
+  assert.equal(host.db.threads.find(t=>t.uuid===host.db.active).id,reviewer);
+  assert.match(await run('document.querySelector("#message").value'),/\+\+\+ b\/app\.js[\s\S]*\+line two/);
+  await host.command('switch',{id:'codex'});await run('location.reload()');await until('document.querySelector("[data-do=diffOpen]")');
+  await run('(()=>{const el=document.querySelector("#message");el.value="";el.dispatchEvent(new Event("input"))})()');
+  console.log('PASS · comment on a line and draft it for the assistant, and draft a review of the diff for '+reviewer);
+  await click('diffOpen','0');
+  await until('document.querySelectorAll("details.difffile").length===3');
 
   const appIndex=await run('[...document.querySelectorAll("details.difffile code")].findIndex(c=>c.textContent==="app.js")');
   await click('diffRevert',appIndex+':1');
@@ -84,6 +108,21 @@ async function smoke() {
   assert.equal(git(['status','--porcelain']).toString(),'');
   assert.equal(git(['log','--oneline']).toString().trim().split('\n').length,1);
   console.log('PASS · revert the rest, leave changed files alone, and finish with a clean git status and untouched history');
+  // A second reply, committed to a new branch from the review window.
+  await click('dismiss');
+  await run('(()=>{const el=document.querySelector("#message");el.value="Edit again";el.dispatchEvent(new Event("input"))})()');
+  await click('send');
+  await until('document.querySelectorAll("[data-do=diffOpen]").length===2');
+  await click('diffOpen','1');
+  await until('document.querySelector("#commitMsg")');
+  assert.equal(await run('document.querySelector("#commitMsg").value'),'Edit again');
+  await run('document.querySelector("#commitBranch").value="gambit/edit-again"');
+  await click('diffCommit');
+  await until('document.querySelector("#popup").innerText.includes("Committed as")');
+  assert.equal(git(['branch','--show-current']).toString().trim(),'gambit/edit-again');
+  assert.equal(git(['log','-1','--format=%s']).toString().trim(),'Edit again');
+  assert.equal(git(['status','--porcelain']).toString(),'');
+  console.log('PASS · commit the changes from a reply to a new branch from the review window');
   win.close();
   // The window can still hold the folder open. Leave it for the temp cleaner if so.
   try{fs.rmSync(project,{recursive:true,force:true});}catch{}

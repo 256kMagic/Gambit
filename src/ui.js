@@ -432,9 +432,52 @@ function changesButton(cp,n){
 }
 let diffView=null;
 const stateLabel={applied:'',reverted:'Reverted',changed:'Changed since'};
-function diffLine(line){
-  const kind=line.startsWith('@@')?'hunkhead':line[0]==='+'?'add':line[0]==='-'?'del':'';
-  return '<span'+(kind?' class="'+kind+'"':'')+'>'+esc(line)+'</span>';
+// Each line knows its number in the old or new file, so comments can name it.
+function hunkLines(h){
+  const rows=h.replace(/\n$/,'').split('\n');
+  const m=/^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(rows[0]||'');
+  let old=m?Number(m[1]):0,now=m?Number(m[2]):0;
+  return rows.map((text,k)=>{
+    if(!k)return {text,kind:'hunkhead'};
+    if(text[0]==='+')return {text,kind:'add',line:now++};
+    if(text[0]==='-')return {text,kind:'del',line:old++,old:true};
+    if(text[0]==='\\')return {text,kind:'hunkhead'};
+    old++;return {text,kind:'',line:now++};
+  });
+}
+function diffLine(row,key){
+  if(row.kind==='hunkhead')return '<span class="hunkhead">'+esc(row.text)+'</span>';
+  const noted=diffView.comments.some(c=>c.key===key);
+  return '<button type="button" data-do="diffComment" data-arg="'+key+'" class="diffline '+row.kind+(noted?' noted':'')+
+    '" title="Comment on this line">'+esc(row.text)+'</button>';
+}
+function keepComments(){
+  for(const c of diffView.comments){const el=document.getElementById('cmt-'+c.key.replaceAll(':','-'));if(el)c.text=el.value;}
+}
+function diffComment(key){
+  keepComments();
+  const [i,j,k]=key.split(':').map(Number),f=diffView.diff.files[i],row=hunkLines(f.hunks[j])[k];
+  if(!row||row.kind==='hunkhead')return;
+  if(!diffView.comments.some(c=>c.key===key))diffView.comments.push({key,file:f.path,line:row.line,old:!!row.old,code:row.text.slice(1).trim().slice(0,160),text:''});
+  drawDiff();
+  document.getElementById('cmt-'+key.replaceAll(':','-'))?.focus();
+}
+function commentsPanel(){
+  if(!diffView.comments.length)return '<p class="hint">Click any changed or context line to add a comment for the assistant.</p>';
+  return '<div class="diffcomments"><h3>Comments</h3>'+diffView.comments.map(c=>'<label><span><code>'+esc(c.file)+'</code> '+(c.old?'old line ':'line ')+c.line+
+    ' · <code>'+esc(c.code)+'</code></span><textarea id="cmt-'+c.key.replaceAll(':','-')+'" rows="2" maxlength="2000">'+esc(c.text)+'</textarea></label>'+
+    btn('diffUncomment','close','Remove','link','',c.key)).join('')+'</div>';
+}
+function reviewPanel(){
+  const t=diffView.turn==='failed'?null:state.chat.turns[diffView.turn];
+  const author=t?.id||state.chat.failedProvider||state.chat.id;
+  const others=agents.concat(['openai','anthropic','nyquest','local']).filter(id=>id!==author&&possible(id));
+  const commit=diffView.diff.git?(diffView.diff.committed
+    ?'<p>Committed as <code>'+esc(diffView.diff.committed.hash)+'</code> on <code>'+esc(diffView.diff.committed.branch||'detached HEAD')+'</code>.</p>'
+    :'<div class="diffcommit"><label>Commit message<input id="commitMsg" maxlength="4000" value="'+esc(diffView.message)+'"></label>'+
+      '<label>New branch (optional)<input id="commitBranch" maxlength="200" placeholder="Commit to the current branch"></label>'+
+      btn('diffCommit','check','Commit these changes','outline')+'<small>Commits only this reply’s files that are still in place, with your git name and hooks. Nothing is pushed.</small></div>'):'';
+  return '<div class="diffreview">'+(others.length?'<div><b>Ask another assistant to review</b> '+others.map(id=>btn('diffReview','eye',metalabel(id),'outline','',id)).join('')+'</div>':'')+commit+'</div>';
 }
 function drawDiff(){
   const {diff}=diffView;
@@ -442,7 +485,7 @@ function drawDiff(){
     const status=f.status==='added'?'New':f.status==='deleted'?'Deleted':'';
     const parts=f.hunks.map((h,j)=>'<div class="hunk"><div class="hunkbar">'+
       (f.state==='reverted'||f.hunks.length<2?'':btn('diffRevert','sync','Revert this part','link','',i+':'+j))+'</div><pre class="diffcode">'+
-      h.replace(/\n$/,'').split('\n').map(diffLine).join('')+'</pre></div>').join('');
+      hunkLines(h).map((row,k)=>diffLine(row,i+':'+j+':'+k)).join('')+'</pre></div>').join('');
     const note=f.binary?'<p>Binary file. Revert the whole file.</p>':f.truncated?'<p>Too large to show. Revert the whole file.</p>':'';
     return '<details class="difffile"'+(diff.files.length<=3?' open':'')+'><summary><code>'+esc(f.path)+'</code>'+
       (status?'<small>'+status+'</small>':'')+'<span class="add">+'+f.added+'</span><span class="del">−'+f.removed+'</span>'+
@@ -451,14 +494,55 @@ function drawDiff(){
   }).join('');
   const open=diff.files.filter(f=>f.state!=='reverted').length;
   modal('Changes from this reply','<p>'+esc(changeCount(diff))+'. Reverting restores the project as it was before this reply. '+
-    'A file changed by a later reply or by you is left alone.'+(diff.skipped?' '+diff.skipped+' file(s) over 20 MB were not saved and cannot be reverted.':'')+'</p>'+files,
-    (open?btn('diffRevert','sync','Revert all changes','outline','','all'):'')+btn('dismiss','','Done','primary'),true);
+    'A file changed by a later reply or by you is left alone.'+(diff.skipped?' '+diff.skipped+' file(s) over 20 MB were not saved and cannot be reverted.':'')+'</p>'+files+
+    commentsPanel()+reviewPanel(),
+    (open?btn('diffRevert','sync','Revert all changes','outline','','all'):'')+
+    (diffView.comments.length?btn('diffSendComments','chat','Send '+diffView.comments.length+' comment'+(diffView.comments.length===1?'':'s')+' to '+metalabel(state.chat.id),'primary'):btn('dismiss','','Done','primary')),true);
+  $('#commitMsg')?.addEventListener('input',e=>{diffView.message=e.target.value;});
 }
 async function openDiff(arg){
   const turn=arg==='failed'?'failed':Number(arg);
   const diff=await call('checkpointDiff',{uuid:state.chat.uuid,turn});
-  diffView={uuid:state.chat.uuid,turn,diff};
+  const asked=(turn==='failed'?state.chat.draft:state.chat.turns[turn]?.question)||'';
+  diffView={uuid:state.chat.uuid,turn,diff,comments:[],message:asked.trim().split('\n')[0].slice(0,72)||'Changes from Gambit'};
   drawDiff();
+}
+// Put text in the message box for review before sending. Nothing is sent from here.
+async function draftMessage(text){
+  closeDialog();
+  box.value=text;resize();await saveDraft();box.focus();
+}
+async function diffAction(op,arg){
+  if(!diffView||diffView.uuid!==state.chat.uuid)return;
+  if(op==='diffComment')return diffComment(arg);
+  keepComments();
+  if(op==='diffUncomment'){diffView.comments=diffView.comments.filter(c=>c.key!==arg);return drawDiff();}
+  if(op==='diffSendComments'){
+    const notes=diffView.comments.filter(c=>c.text.trim());
+    if(!notes.length)throw Error('Write at least one comment.');
+    return draftMessage('Please address these review comments on your last changes:\n\n'+notes.map((c,n)=>(n+1)+'. '+c.file+' '+(c.old?'old line ':'line ')+c.line+
+      ' (`'+c.code+'`): '+c.text.trim()).join('\n'));
+  }
+  if(op==='diffReview'){
+    const t=diffView.turn==='failed'?null:state.chat.turns[diffView.turn];
+    const author=metalabel(t?.id||state.chat.failedProvider||state.chat.id);
+    let patch='',left=[];
+    for(const f of diffView.diff.files){
+      const part='--- a/'+f.path+'\n+++ b/'+f.path+'\n'+(f.hunks.join('')||'(binary or too large to show)\n');
+      if(patch.length+part.length>26000)left.push(f.path);else patch+=part;
+    }
+    const intro='Review the changes '+author+' made in the previous reply. Look for bugs, missed requirements and risky edits. '+
+      'Do not edit files. List each problem with its file and line, and say which ones matter most.';
+    const text=intro+'\n\n```diff\n'+patch+'```'+(left.length?'\n\nNot shown to fit the message: '+left.join(', ')+'. Read them in the project if you can.':'');
+    await change('switch',{id:arg});
+    return draftMessage(text);
+  }
+  if(op==='diffCommit'){
+    const result=await call('checkpointCommit',{uuid:diffView.uuid,turn:diffView.turn,message:$('#commitMsg').value,branch:$('#commitBranch').value.trim()});
+    diffView.diff=result.diff;
+    drawDiff();
+    return say('Committed '+result.committed.files+' file(s) as '+result.committed.hash);
+  }
 }
 async function revertDiff(arg){
   if(!diffView||diffView.uuid!==state.chat.uuid)return;
@@ -874,7 +958,7 @@ async function act(op,arg='') {
   if(planningBusy())return;
   if(swarmActive()&&op.startsWith('swarm'))return swarmAction(op,arg);
   const parallel=state.running&&!state.exclusive&&!swarmActive();
-  const whileBusy=['diffOpen','diffRevert','new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
+  const whileBusy=['diffOpen','diffRevert','diffComment','diffUncomment','new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
     'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage',
     'diagnostics','clearDiagnostics','copyDiagnostics','extensions',
     'projectImport','projectPin','projectVisited','projectLabel','projectResetLabel','projectEditLabel','projectDone',
@@ -1049,7 +1133,8 @@ async function act(op,arg='') {
     case 'diffOpen':return openDiff(arg);
     case 'updates':return updates();
     case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':return updateAction(op);
-    case 'diffRevert':return revertDiff(arg);
+    case 'diffRevert':keepComments();return revertDiff(arg);
+    case 'diffComment':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
     case 'imagePick':return change('imagePick',{uuid:c.uuid});
     case 'imageRemove':return change('imageRemove',{uuid:c.uuid,image:arg});
     case 'refreshSnapshot':return change('refreshSnapshot',{uuid:arg}).then(()=>say('Snapshot refreshed from disk'));

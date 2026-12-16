@@ -21,9 +21,10 @@ const SHADOW_EXCLUDE = ['node_modules/', '.venv/', 'venv/', '__pycache__/', '.ne
 const IDENTITY = { GIT_AUTHOR_NAME: 'Gambit', GIT_AUTHOR_EMAIL: 'gambit@localhost', GIT_COMMITTER_NAME: 'Gambit', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
 const HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
-function git(args, { cwd, gitDir, workTree, env = {}, input, encoding = 'utf8', maxBuffer = 64 * 1024 * 1024 } = {}) {
+function git(args, { cwd, gitDir, workTree, env = {}, input, encoding = 'utf8', maxBuffer = 64 * 1024 * 1024, hooks = false } = {}) {
+  // Snapshots never run hooks. A commit the user asks for runs the project's hooks as usual.
   const pre = [...(gitDir ? ['--git-dir=' + gitDir] : []), ...(workTree ? ['--work-tree=' + workTree] : []),
-    '-c', 'core.quotepath=false', '-c', 'core.hooksPath=' + os.devNull];
+    '-c', 'core.quotepath=false', ...(hooks ? [] : ['-c', 'core.hooksPath=' + os.devNull])];
   return new Promise((resolve, reject) => {
     const child = childProcess.execFile('git', [...pre, ...args], {
       cwd, encoding, maxBuffer, windowsHide: true, timeout: 120_000,
@@ -249,7 +250,32 @@ async function diff(cp) {
     }
     files.push({ ...f, state: now[f.path], hunks, truncated: !f.binary && !hunks.length && (f.added || f.removed) > 0 });
   }
-  return { files, added: cp.added, removed: cp.removed, skipped: cp.skipped || 0 };
+  return { files, added: cp.added, removed: cp.removed, skipped: cp.skipped || 0, git: cp.kind === 'git',
+    ...(cp.committed && { committed: cp.committed }) };
+}
+
+// Commit the reply's files that are still in place, with the user's own
+// identity and hooks. Other staged work stays staged and is not committed.
+async function commit(cp, { message, branch } = {}) {
+  checkStored(cp);
+  if (cp.kind !== 'git') throw Error('This project is not a git repository.');
+  const text = typeof message === 'string' ? message.trim() : '';
+  if (!text || text.length > 4000 || text.includes('\0')) throw Error('Enter a commit message.');
+  const now = await states(cp);
+  const paths = cp.files.filter(f => now[f.path] !== 'reverted').map(f => full(cp, f.path));
+  if (!paths.length) throw Error('Every change from this reply was reverted. Nothing to commit.');
+  const opts = { cwd: cp.root, hooks: true };
+  if (branch) {
+    if (typeof branch !== 'string' || branch.length > 200 || branch.startsWith('-')) throw Error('Enter a valid branch name.');
+    await git(['check-ref-format', '--branch', branch], opts).catch(() => { throw Error('Enter a valid branch name.'); });
+    await git(['switch', '--create', branch], opts);
+  }
+  const list = { ...opts, input: paths.join('\0') + '\0' };
+  await git(['add', '--pathspec-from-file=-', '--pathspec-file-nul'], list);
+  await git(['commit', '--quiet', '-m', text, '--pathspec-from-file=-', '--pathspec-file-nul'], list)
+    .catch(error => { throw Error('git commit failed: ' + error.message); });
+  const [hash, current] = await Promise.all([git(['rev-parse', '--short', 'HEAD'], opts), git(['branch', '--show-current'], opts)]);
+  return { hash: hash.trim(), branch: current.trim(), files: paths.length, at: Date.now() };
 }
 
 async function restoreFile(cp, rel) {
@@ -298,4 +324,4 @@ function summary(cp) {
   return cp && { files: cp.files.length, added: cp.added, removed: cp.removed };
 }
 
-module.exports = { before, after, diff, revert, summary, locate, git, KEEP_DAYS, BIG_FILE };
+module.exports = { before, after, diff, revert, commit, summary, locate, git, KEEP_DAYS, BIG_FILE };

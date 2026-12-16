@@ -188,3 +188,16 @@ pre.diffcode span{display:block}
 pre.diffcode .add{background:color-mix(in srgb,#3fa66b 14%,transparent);color:inherit}
 pre.diffcode .del{background:color-mix(in srgb,#d0545b 14%,transparent);color:inherit}
 pre.diffcode .hunkhead{color:var(--sub)}
+pre.diffcode .diffline{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:transparent;border:0;border-radius:0;padding:0;margin:0;min-height:0;white-space:pre;cursor:text}
+pre.diffcode .diffline:hover{outline:1px solid var(--edge)}
+pre.diffcode .diffline.add{background:color-mix(in srgb,#3fa66b 14%,transparent)}
+pre.diffcode .diffline.del{background:color-mix(in srgb,#d0545b 14%,transparent)}
+pre.diffcode .diffline.noted{box-shadow:inset 3px 0 var(--accent)}
+.diffcomments,.diffreview{border-top:1px solid var(--edge);margin-top:12px;padding-top:10px;display:grid;gap:8px}
+.diffcomments h3{margin:0;font-size:14px}
+.diffcomments label span{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.diffreview>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.diffcommit{display:grid!important;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end}
+.diffcommit small{grid-column:1/-1;color:var(--sub)}
+p.hint{color:var(--sub);font-size:12px}
+.diffcomments>button{justify-self:start;margin-top:-4px}
