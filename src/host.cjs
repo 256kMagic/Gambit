@@ -12,7 +12,7 @@ const colabUsage = require('./colab-usage.cjs');
 const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
 const worktrees = require('./worktrees.cjs');
-const remoteApprovals = require('./remote-approvals.cjs');
+const telegram = require('./telegram.cjs');
 const schedules = require('./schedules.cjs');
 const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
@@ -97,8 +97,9 @@ class Host {
     this.diagnostics = new Diagnostics();
     this.extensions = new Extensions(this);
     this.scheduler = new schedules.Scheduler(this);
-    this.remote = new remoteApprovals.RemoteApprovals({ getPrefs: () => this.db.prefs,
-      log: () => this.diagnostics.record({ provider: 'system', kind: 'check', outcome: 'error', code: 'REMOTE_APPROVAL' }) });
+    // Telegram approvals. The bot token stays in this process.
+    this.remote = new telegram.Telegram({ getPrefs: () => this.db.prefs, getToken: () => this.db.secrets.telegram,
+      log: code => this.diagnostics.record({ provider: 'system', kind: 'check', outcome: 'error', code }) });
     // Say once that Gambit was updated, however it was installed. A new profile is not an update.
     const previous = this.db.prefs.lastVersion;
     if (previous !== version) {
@@ -117,6 +118,7 @@ class Host {
     this.exclusive?.abort();
     for(const job of this.jobs.values())job.controller.abort();
     this.scheduler?.stopAll();
+    this.remote?.stopAll();
   }
   // A short profile transaction can roll back its snapshot, e.g. if an
   // attachment fails validation. Finish background replies only after it
@@ -277,7 +279,8 @@ class Host {
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
-      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list() };
+      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(),
+      telegram: { token: !!secrets.telegram } };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
   updateView() {
@@ -602,7 +605,10 @@ class Host {
       await this.scheduler.run(data.task, Date.now(), true);
       return this.view();
     }
-    if (op === 'remoteTest') return this.runForeground(() => this.remote.test(data));
+    if (op === 'telegramTest' || op === 'telegramFind') {
+      const token = typeof data.token === 'string' && data.token.trim() ? data.token.trim() : this.db.secrets.telegram || '';
+      return this.runForeground(() => op === 'telegramTest' ? this.remote.test({ ...data, token }) : this.remote.findChats({ token }));
+    }
     if (op === 'spendDetail') return { summary: costs.summary(this.db), projects: costs.projects(this.db),
       chat: costs.chatCost(chat, this.db.prefs), prices: costs.settings(this.db.prefs).prices };
     if (op === 'swarmStop') return swarm.stop(this,data.worker);
@@ -806,9 +812,14 @@ class Host {
           case 'colabSettings': colabUsage.settings(db,data); break;
           case 'scheduleSave': this.scheduler.save(data); break;
           case 'scheduleDelete': this.scheduler.remove(data.task); break;
-          case 'remoteSettings':
-            db.prefs.remote = remoteApprovals.checkSettings(data);
+          case 'telegramSettings': {
+            const token = typeof data.token === 'string' && data.token.trim() ? telegram.checkToken(data.token) : '';
+            db.prefs.telegram = telegram.checkSettings(data, !data.removeToken && !!(token || db.secrets.telegram));
+            if (data.removeToken) delete db.secrets.telegram;
+            else if (token) db.secrets.telegram = token;
+            delete db.prefs.remote;
             break;
+          }
           case 'spendSettings':
             db.prefs.spend = costs.checkLimits(data.limits);
             if (data.prices !== undefined) db.prefs.prices = costs.checkOverrides(data.prices);

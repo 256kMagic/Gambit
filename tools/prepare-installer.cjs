@@ -45,6 +45,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.25.1': 'Scheduled tasks and Telegram approvals. ',
   '0.25.0': 'Scheduled tasks. ',
   '0.24.0': 'Approve tool calls from another device. ',
   '0.23.0': 'Swarms that work on git branches. ',

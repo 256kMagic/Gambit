@@ -1,10 +1,12 @@
 # Gambit for Windows
 
-Gambit 0.25.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.25.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.25.1** — **Approve from Telegram.** **Settings → Telegram** sends tool-call and project-command approvals to your own Telegram bot, with Approve and Deny buttons. Create a bot with @BotFather, paste its token, press Start and choose **Find my chat**. The first answer, in Telegram or in Gambit, wins. Cards carry only the assistant, the action type and the tool name. Off by default. This replaces the SSH relay from 0.24.0.
 
 **New in 0.25.0** — **Scheduled tasks.** Choose **Scheduled** in the sidebar to have an assistant answer a saved prompt on chosen days and times, or every few hours, for example a weekday-morning summary of a project. Runs are read-only, use no MCP tools or history, respect send budgets, spending limits and a per-task daily cost cap, and post to the task's own chat with a notification.
 
-**New in 0.24.0** — **Approve from another device.** **Settings → Remote approvals** can send each tool-call and command approval to a relay you run, such as a Telegram bridge, over SSH with your existing keys. Approve or Deny there or in Gambit; the first answer wins. Cards carry only the assistant, the action type and the tool name. Off by default.
+**New in 0.24.0** — **Approve from another device.** Tool-call and command approvals could also be answered elsewhere. 0.25.1 replaces the 0.24.0 SSH relay with built-in Telegram support.
 
 **New in 0.23.0** — **Swarms on branches.** With **Create files** and **Work on branches** on, each coding assistant in a swarm edits its own new git branch of the project's linked source, instead of an empty task folder. Afterwards, **Branches** in the Swarm window shows each branch's files, flags files that two workers both changed, checks each branch for conflicts with your checked-out branch, and suggests a merge order. Merge, keep or discard each branch.
 
@@ -221,20 +223,20 @@ Totals cover the last 31 days of send attempts, including failed attempts that r
 
 Signed-in Codex and Antigravity account limits refresh at startup and every 10 minutes while Gambit is running. Use **Fetch limits** for an immediate check. **Settings** can turn off automatic requests and recent local-log readings independently. Local samples cover bounded portions of recent files, may include more than one account and can miss other devices and older sessions. Claude can report percentages during a conversation. Its sampled output tokens alone do not establish a plan limit. An API rate window describes short-term capacity. Check provider billing separately.
 
-### Approve from another device
+### Approve from Telegram
 
-**Settings → Remote approvals** sends each tool-call and project-command approval to a relay you run on another computer, for example a Telegram bridge that shows Approve and Deny buttons on your phone. Answer there or in Gambit. The first answer wins and the other card closes. An expired or unanswered remote card never approves anything; Gambit's own three-minute expiry still applies.
+**Settings → Telegram** sends each tool-call and project-command approval to your Telegram as a card with **Approve** and **Deny** buttons. Answer there or in Gambit. The first answer wins, and the other card closes. An expired card never approves anything. Gambit's own three-minute expiry still applies.
 
-Gambit opens no network port. It runs the relay command over SSH, using your SSH configuration and keys without prompting:
+To set it up:
 
-| Call | Input | Expected output |
-|---|---|---|
-| `<command> request` | JSON on stdin: `id`, `kind` (`tool` or `command`), `assistant`, `server`, `tool`, `expires`, and `chat` only if you include titles | One line: `{"decision":"approve"}`, `{"decision":"deny"}` or `{"decision":"expired"}`, after the person answers |
-| `<command> cancel <id>` | none | Close the card. The request was answered in Gambit or stopped. |
-| `<command> notify` | JSON: `assistant`, `status` (`finished` or `failed`) | Optional. Sent only if you turn on finished notices. |
-| `<command> ping` | none | `{"ok":true}`, optionally with a `name` |
+1. In Telegram, message **@BotFather**, send `/newbot` and copy the bot token.
+2. Paste the token in **Settings → Telegram**.
+3. Open your new bot in Telegram and press **Start**.
+4. Choose **Find my chat**, then **Send test**. Turn on **Send approval requests to Telegram** and save.
 
-Command lines, tool arguments, file paths and message text never leave this PC. Chat titles are sent only if you choose, because Gambit takes them from your first message. A relay that forwards cards to a chat service also shares this text with that service.
+Use a bot only for Gambit. Telegram lets one program at a time read a bot's messages, so a bot that another program or webhook already uses won't work. Gambit reports this when it happens. You can also turn on a short message when a reply finishes or fails.
+
+The token is stored in Gambit's encrypted profile and never shown in the window again. Gambit connects only to `api.telegram.org` and opens no network port. While a card is open, it checks Telegram for button presses. It accepts a press only from your own private chat with the bot, for that card, before it expires. Cards include the assistant, whether it is a tool call or a project command, the MCP server and tool name, and the expiry. Command lines, tool arguments, file paths and message text never leave this PC. Chat titles are sent only if you choose, because Gambit takes them from your first message. Telegram stores the cards like any other message.
 
 ## Scheduled tasks
 

@@ -302,7 +302,7 @@ class Extensions {
       const finish=ok=>{
         if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;
         this.pendingByChat.delete(uuid);
-        this.host.remote?.settle(ticket);
+        this.host.remote?.settle(ticket,ok===true);
         signal.removeEventListener('abort',abort);
         clearTimeout(timer);
         this.host.push('extensionClosed',{uuid,request,ticket});
@@ -328,7 +328,7 @@ class Extensions {
       const finish=ok=>{
         if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;
         this.pendingByChat.delete(uuid);
-        this.host.remote?.settle(ticket);
+        this.host.remote?.settle(ticket,ok===true);
         signal.removeEventListener('abort',abort);
         clearTimeout(timer);
         this.host.push('extensionClosed',{uuid,request,ticket});
