@@ -72,6 +72,31 @@ Project brief + goal + selected context
 
 Reserve the first set of usage events before dispatch and persist each terminal state. Keep separate cancellation controls per worker. Use a single active run to prevent overlapping changes to the shared timeline. After interruption, retain completed output and mark pending work for review. Never retry a billable request automatically. See the [project and swarm guide](PROJECTS-AND-SWARMS.md) for context, credential, billing and file boundaries.
 
+## Decision 6 · Google Colab MCP, Ultra compute usage gauges and multi-assistant governance
+
+Connect Gambit to hosted Google Colab notebooks (backed by Google AI Ultra compute unit benefits) through the pinned [Google Colab MCP server](https://github.com/googlecolab/colab-mcp) (`colab-mcp 1.0.1`, commit `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`, isolated Python 3.13 environment under `dist/tools/colab` installed by `tools/install-colab.ps1`). Keep **Colab hosted runtimes** strictly separate from **Google Cloud (GCP) runtimes**, which are billed separately through GCP; Gambit guides users to select **Connect to a hosted runtime** and leave the Google Cloud runtime option unselected for Ultra compute tasks.
+
+### Current state in Gambit 0.17.4
+
+- **MCP integration & notebook scoping** (`src/extensions.cjs`, `src/colab-usage.cjs`, `src/colab.js`, `src/main.cjs`, `src/host.cjs`, `src/ui.js`): Built-in `gambit-colab` server with `/colab`, `/colab project` and `/colab usage`. Supports per-project Drive notebook links (experimental) and scratchpad fallback, single-project bridge ownership (`otherProject` guard), per-call approval, shared tool selections across Codex, Claude and Antigravity in the same chat, and a 15-minute cell wait with no automatic retry.
+- **Usage gauges & caps**: Sidebar inspector card (`colabCard`), Usage modal row (`usageRow`), and `/colab usage` modal showing:
+  - Global daily notebook tool-call count, progress gauge and hard daily cap (`limit`, synchronously reserved across all chats before dispatch, resetting at local midnight).
+  - Per-project daily counters (`calls`, `run_code_cell` attempts, and browser connection attempts).
+  - Dated manual Colab Compute Unit (CCU) allowance and remaining balance from Google's Resources panel with `% used` gauge, threshold warning (`prefs.threshold`, default 80%), zero-balance warning and 24-hour staleness indicator. Because `colab-mcp` does not expose live CCU balances or GPU burn rates, manual readings stay authoritative and tool counts never fabricate a CCU balance.
+
+### Phased plan for remaining Colab governance & gauge work
+
+| Phase | Scope | Target files (conflict-safe boundary) |
+|---|---|---|
+| A. Live verification | Run `node test/colab-runtime-smoke.cjs` outside sandboxed loopback limits; run a live Google AI Ultra Drive-notebook acceptance check (CPU first, then GPU), verifying cell execution, reconnect tool restoration, and manual **Runtime → Disconnect and delete runtime** teardown. | No code changes required (`test/colab-runtime-smoke.cjs`, `EXTENSIONS.md` notes if live Drive behavior needs adjustments). |
+| B. Burn-rate & idle guardrails | Add session uptime and idle-runtime reminder after a configurable window (e.g., 10–15 min since last `run_code_cell`) so hosted GPU/TPU runtimes are not left running; add an optional **local estimate** runtime-tier selector (`CPU / T4 / L4 / A100 / TPU` with editable `CU/hr`) shown strictly beside—never overwriting—the manual Colab balance; add optional daily `run_code_cell` cap and low-CCU confirmation gate before paid-tier runs; show active bridge owner (project/assistant) in `/colab usage` and the inspector card. | `src/colab-usage.cjs`, `src/colab.js`, `test/colab-usage.test.cjs`, `test/cloud-usage.test.cjs`, `EXTENSIONS.md`. |
+| C. Optional GCP extension | Keep Google Cloud (Compute Engine, Vertex AI, GCS, Cloud Billing budgets) on a separate opt-in track so GCP billing is never conflated with Ultra Colab CCUs. | Dedicated future adapter and budget meter; out of scope for `gambit-colab`. |
+
+### Multi-assistant coordination rules
+
+- Keep future Colab work scoped to `src/colab-usage.cjs`, `src/colab.js`, Colab tests and docs (`PLAN.md`, `EXTENSIONS.md`). Avoid touching unrelated core files (`src/updater.cjs`, `src/storage.cjs`, `package.json`, `build.cjs`) while other assistants are shipping release/updater/UI work.
+- Validate any Colab code change with `npm run check`, `node --test test/colab-usage.test.cjs test/cloud-usage.test.cjs test/colab-extension.test.cjs`, and `npm test`, and stage Windows builds with `node build.cjs --stage` before updating `dist/Gambit`.
+
 ## Delivery sequence
 
 | Stage | Acceptance check | Status |
@@ -82,6 +107,7 @@ Reserve the first set of usage events before dispatch and persist each terminal 
 | 4. Native features | Offer interactive CLI sessions and isolated web panels without silently moving conversations. | Implemented. Windows terminal echo and isolated panel exchange passed with offline fixtures. Live site sign-in and full feature coverage remain unverified. |
 | 5. Account acceptance | Complete a multi-turn live test in each account and check project edits on a disposable working copy. | Partially complete. All three CLIs answered individual tests. Nyquest, direct API accounts and local inference were tested with fixtures. No real project writes were tested. |
 | 6. Release hardening | Sign the app, add migration and backup drills, validate on a second Windows computer and perform longer account tests. | Proposed. This is a private prototype, with no public release. |
+| 7. Google Colab MCP & usage gauges | Install pinned `colab-mcp 1.0.1`, wire reviewed tools + project notebooks + daily cap & manual CCU gauges, and govern multi-assistant compute usage. | Core installed and implemented in 0.15.0–0.17.4 (`dist/tools/colab`, `src/colab-usage.cjs`, `src/colab.js`, `src/extensions.cjs`). Live Drive acceptance and Phase B idle/burn-rate guardrails remain planned. |
 
 ## Verification on the development PC
 
@@ -95,9 +121,12 @@ Reserve the first set of usage events before dispatch and persist each terminal 
 
 - **Projects and swarms.** The Windows test used four concurrent simulated providers, a final synthesis, optional planning, scoped text attachments, publication, cancellation, recovery and minimal window dimensions. Separate tests cover all seven connections, malformed assignments, changed briefs, usage and file conflicts. No live paid swarm was started. The project's local folder separation relies on the installed clients for permission enforcement.
 
+- **Google Colab MCP.** Verified pinned `colab-mcp 1.0.1` (Python `3.13.18`, source commit `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`) under `dist/tools/colab/runtime/Scripts/colab-mcp.exe`. All 18 unit/integration checks in `test/colab-usage.test.cjs`, `test/cloud-usage.test.cjs` and `test/colab-extension.test.cjs` plus `tools/check.cjs` pass. Live Google AI Ultra Drive-notebook execution and unsandboxed `test/colab-runtime-smoke.cjs` loopback proxy verification remain to be run interactively.
+
 ## Next engineering work
 
 1. After Nyquest setup, run a four-provider acceptance conversation with a unique decision, a revised requirement and a file snapshot. Reopen the chat on the first assistant. Require correct recall of the revision and a clear indication of any omitted text.
 2. Add reviewed summaries for very long projects and change detection for file snapshots. Verify recall on projects that exceed the current character cap. Offer project-specific context exclusions.
 3. Add richer attachment types and provider-specific structured tool events where supported. Test file edits and interruption on disposable projects. Offer a per-model usage history where the service supplies enough information.
 4. Before distribution, review bundling rights, update paths, dependency versions, Windows accessibility and code signing. Keep external history synchronization limited to supported vendor interfaces.
+5. Complete Google Colab MCP Phase A (unsandboxed `test/colab-runtime-smoke.cjs` and live Ultra Drive-notebook smoke test) and Phase B (idle-runtime teardown reminder, optional local tier burn-rate estimate beside manual CCU readings, daily `run_code_cell` guard and active bridge owner display) within the isolated Colab files.
