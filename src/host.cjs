@@ -12,6 +12,7 @@ const colabUsage = require('./colab-usage.cjs');
 const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
 const worktrees = require('./worktrees.cjs');
+const remoteApprovals = require('./remote-approvals.cjs');
 const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
 const { assistedCli } = require('./extension-turn.cjs');
@@ -93,6 +94,8 @@ class Host {
     this.listing = {};
     this.diagnostics = new Diagnostics();
     this.extensions = new Extensions(this);
+    this.remote = new remoteApprovals.RemoteApprovals({ getPrefs: () => this.db.prefs,
+      log: () => this.diagnostics.record({ provider: 'system', kind: 'check', outcome: 'error', code: 'REMOTE_APPROVAL' }) });
     // Say once that Gambit was updated, however it was installed. A new profile is not an update.
     const previous = this.db.prefs.lastVersion;
     if (previous !== version) {
@@ -492,6 +495,7 @@ class Host {
     } finally {
       this.jobs.delete(uuid);
       this.push('chatFinished',token);
+      if(!controller.signal.aborted)this.remote.finished(labels[id],failure?'failed':'finished');
     }
     return this.view();
   }
@@ -588,6 +592,7 @@ class Host {
     if (op === 'diagnostics') return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir) };
     if (op === 'clearDiagnostics') { this.diagnostics.clear(); crashLog.clear(this.dir); return { version, entries: [], crashes: [] }; }
     if (op === 'chatOverview') return this.chatOverview(data.uuids);
+    if (op === 'remoteTest') return this.runForeground(() => this.remote.test(data));
     if (op === 'spendDetail') return { summary: costs.summary(this.db), projects: costs.projects(this.db),
       chat: costs.chatCost(chat, this.db.prefs), prices: costs.settings(this.db.prefs).prices };
     if (op === 'swarmStop') return swarm.stop(this,data.worker);
@@ -789,6 +794,9 @@ class Host {
           case 'projectDetach':case 'projectFiles':case 'swarmPublish':await workspace.command(this,op,data,staged);break;
           case 'mediaSettings': studio.settings(this,data); break;
           case 'colabSettings': colabUsage.settings(db,data); break;
+          case 'remoteSettings':
+            db.prefs.remote = remoteApprovals.checkSettings(data);
+            break;
           case 'spendSettings':
             db.prefs.spend = costs.checkLimits(data.limits);
             if (data.prices !== undefined) db.prefs.prices = costs.checkOverrides(data.prices);

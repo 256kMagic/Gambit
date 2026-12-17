@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.23.0 installer adds swarms that work on git branches. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.23.0-x64.exe` to install it or update 0.17.2 to 0.20.1.
+The local v0.24.0 installer adds remote approvals over SSH. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.24.0-x64.exe` to install it or update 0.17.2 to 0.20.1.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

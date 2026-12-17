@@ -302,6 +302,7 @@ class Extensions {
       const finish=ok=>{
         if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;
         this.pendingByChat.delete(uuid);
+        this.host.remote?.settle(ticket);
         signal.removeEventListener('abort',abort);
         clearTimeout(timer);
         this.host.push('extensionClosed',{uuid,request,ticket});
@@ -312,6 +313,7 @@ class Extensions {
       const timer=setTimeout(abort,180000);
       this.pendingByChat.set(uuid,{review,finish});
       signal.addEventListener('abort',abort,{once:true});
+      this.host.remote?.offer(review,finish,this.host.db?.threads?.find(t=>t.uuid===uuid)?.title);
       this.host.push('extensionReview',this.chat.uuid===uuid?{...review}:{uuid,request});
     });
   }
@@ -326,6 +328,7 @@ class Extensions {
       const finish=ok=>{
         if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;
         this.pendingByChat.delete(uuid);
+        this.host.remote?.settle(ticket);
         signal.removeEventListener('abort',abort);
         clearTimeout(timer);
         this.host.push('extensionClosed',{uuid,request,ticket});
@@ -336,6 +339,7 @@ class Extensions {
       const timer=setTimeout(abort,180000);
       this.pendingByChat.set(uuid,{review,finish});
       signal.addEventListener('abort',abort,{once:true});
+      this.host.remote?.offer(review,finish,this.host.db?.threads?.find(t=>t.uuid===uuid)?.title);
       this.host.push('extensionReview',this.chat.uuid===uuid?{...review}:{uuid,request});
     });
   }

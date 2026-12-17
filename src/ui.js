@@ -827,7 +827,7 @@ function preferences() {
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Gambit resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Gambit’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Gambit ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
-    btn('updates','sync','Updates','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
+    btn('updates','sync','Updates','outline')+btn('remoteApprovals','hand','Remote approvals','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
 }
 let lastDiagnostics=null;
@@ -1092,6 +1092,9 @@ async function act(op,arg='') {
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
+    case 'remoteApprovals': return remoteUI.panel();
+    case 'remoteTest': return remoteUI.test();
+    case 'remoteSave': return remoteUI.save();
     case 'branchCreate':case 'branchMerge':case 'branchKeep':case 'branchDiscard':case 'branchDiscardConfirm': return branchUI.act(op);
     case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
