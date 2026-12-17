@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.26.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.27.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.27.0** — **Grok.** **Connections → Grok API** takes an [xAI API key](https://docs.x.ai/developers/api-reference) and lists the Grok models it can use. Grok can then take part in shared chats, handoffs, Swarm, reviews and scheduled tasks like the other API connections. Usage is billed per token by xAI. Grok Build, xAI's coding CLI, is planned as a coding assistant next to Codex, Claude Code and Antigravity.
 
 **New in 0.26.1** — **Install and sign in from Gambit.** If Claude Code or Antigravity isn't installed, **Connections** offers **Install and sign in**. Gambit opens a window that installs the publisher's WinGet package (`Anthropic.ClaudeCode` or `Google.AntigravityCLI`), with no administrator rights or downloaded scripts. When you close that window, Gambit finds the new CLI and opens its own sign-in. Codex uses the Codex app from the Microsoft Store, and Gambit picks up the sign-in you made there. Gambit never copies a sign-in between PCs: each PC signs in to each service itself.
 
@@ -147,6 +149,7 @@ Gambit remembers model and effort per assistant in each chat. Your latest select
 | **Codex** | Uses the Codex app from the Microsoft Store (or an npm install) and the sign-in made on this PC, including ChatGPT sign-in. Direct **OpenAI API** requests use a separate API key. For the ChatGPT website choose **Browser → ChatGPT**. |
 | **Claude** | If Claude Code is missing, choose **Connections → Claude → Install and sign in**. Otherwise choose **Sign in** and complete the Claude Code sign-in. Return to **Check sign-in**. A Claude Desktop session can be separate. **Claude API** uses an Anthropic key. |
 | **Antigravity** | Uses Google's `agy` CLI. If it is missing, choose **Connections → Antigravity → Install and sign in**. The CLI uses its Google sign-in. The web panel and native CLI offer different features. |
+| **Grok** | Under **Connections → Grok API**, paste an xAI API key from the [xAI console](https://docs.x.ai/developers/api-reference) and choose **Save & check** to list the models your key can use. Requests go only to `https://api.x.ai/v1` and are billed per token by xAI. Hosted web search and code tools are not offered for Grok yet. |
 | **Nyquest** | Under **Connections → Nyquest**, enter a [personal API token](https://docs.nyquest.ai/developer-api/openai-compatibility) and choose **Save & check**. Leave the model blank for `nyquest/auto`. |
 | **Local model** | Select via the assistant menu next to **Model**. Supply a running OpenAI-compatible loopback server and installed model ID. The default is `http://127.0.0.1:11434/v1` and `llama3.2`. Gambit includes no model weights. Check your server's own routing to ensure local inference. |
 

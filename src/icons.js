@@ -61,6 +61,9 @@ function logo(id,size=27) {
     body='<defs><linearGradient id="g-spark" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#2ab074"/><stop offset=".31" stop-color="#4e92ff"/><stop offset=".55" stop-color="#5589f2"/><stop offset=".78" stop-color="#f1614c"/><stop offset="1" stop-color="#ffcf4d"/></linearGradient></defs><path fill="url(#g-spark)" d="M16 0 Q17 14 32 16 Q17 18 16 32 Q14 18 0 16 Q14 14 16 0Z"/>';
   } else if (id==='antigravity') {
     body='<path d="M3 25Q8 24 12 10C13 5 19 5 20 10Q24 24 29 25" fill="none" stroke="#3782f9" stroke-width="5" stroke-linecap="round"/><path d="M3 25Q8 24 12 10" stroke="#24b77f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M11.6 11.5C13 5 18 5 20 10" stroke="#f5b822" stroke-width="5" fill="none"/><path d="M17.6 7.2Q19 7.7 20 10L22 16" stroke="#f24b46" fill="none" stroke-width="5"/>';
+  } else if (id==='xai'||id==='grok') {
+    // A plain ring and stroke for Grok, drawn in the current text colour.
+    body='<circle cx="15" cy="17" r="9.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M6 28 27 4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
   } else if (id==='nyquest') return '<img class="logo" alt="" src="nyquest.png" width="'+size+'" height="'+size+'">';
   else return icon(id==='local'?'terminal':'import',size);
   return '<svg class="logo '+id+'" aria-hidden="true" viewBox="0 0 32 32" width="'+size+'" height="'+size+'">'+body+'</svg>';

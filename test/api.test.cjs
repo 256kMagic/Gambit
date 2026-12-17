@@ -174,7 +174,7 @@ test('Model checks make a single GET per provider and never send conversation da
     assert.equal(last.body, undefined);
     assert.deepEqual(answer, { models: ['tiny:1'] });
   }
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, Object.keys(defaults).length);
 });
 
 test('Blocked destinations and malformed credentials never receive a request', async t => {
@@ -413,4 +413,28 @@ test('paused, failed or unused server tools never trigger hidden follow-up calls
   assert.match((await runApi(args)).text, /No web search was confirmed/);
   assert.match((await runApi({ ...args, tool: 'codeInterpreter' })).text, /No code execution was confirmed/);
   assert.equal(calls.length, 4);
+});
+
+test('Grok API uses the official xAI endpoint with a bearer key, streams Chat Completions and sends no effort', async t => {
+  assert.deepEqual(defaults.xai, { model: 'grok-4', baseUrl: 'https://api.x.ai/v1', keyEnv: 'XAI_API_KEY' });
+  const requests = intercept(t, () => stream(frame({ model: 'grok-4', ...chunk('Hel') }) + frame(chunk('lo')) +
+    frame({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 3 } }) + done));
+  const deltas = [];
+  await assert.rejects(runApi({ id: 'xai', apiKey: 'xai-fixture', prompt: 'Say hello', effort: 'high' }), /Unsupported effort/);
+  const answer = await runApi({ id: 'xai', apiKey: 'xai-fixture', prompt: 'Say hello', onDelta: d => deltas.push(d) });
+  assert.equal(answer.text, 'Hello');
+  assert.equal(deltas.join(''), 'Hello');
+  assert.deepEqual(answer.usage, { input: 12, output: 3 });
+  const [request] = requests;
+  assert.equal(request.url, 'https://api.x.ai/v1/chat/completions');
+  assert.equal(request.headers.Authorization, 'Bearer xai-fixture');
+  const body = JSON.parse(request.body);
+  assert.equal(body.model, 'grok-4');
+  assert.equal(body.stream, true);
+  assert.deepEqual(body.messages, [{ role: 'user', content: 'Say hello' }]);
+  assert.equal(body.reasoning_effort, undefined, 'no effort Gambit is unsure of');
+  assert.deepEqual(apiEfforts('xai', 'grok-4'), []);
+  assert.throws(() => validateTool('xai', 'webSearch', 'grok-4'), /does not support/);
+  await assert.rejects(runApi({ id: 'xai', apiKey: 'xai-fixture', prompt: 'x', baseUrl: 'https://api.x.ai.evil.test/v1' }), /official endpoint/);
+  assert.equal(requests.length, 1);
 });

@@ -7,7 +7,7 @@ const btn = (act, ico, label='', cls='', info='', arg='') => `<button type="butt
 const mini = (op,i,title,arg) => btn(op,i,'','mini',title,arg);
 const pictureSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 const agents = ['codex','claude','antigravity'];
-const all = [...agents,'nyquest','openai','anthropic','local'];
+const all = [...agents,'nyquest','openai','anthropic','xai','local'];
 const shortTime = t => new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const stamp = t => new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const leaf = p => p.split(/[\\/]/).filter(Boolean).at(-1);
@@ -475,7 +475,7 @@ function commentsPanel(){
 function reviewPanel(){
   const t=diffView.turn==='failed'?null:state.chat.turns[diffView.turn];
   const author=t?.id||state.chat.failedProvider||state.chat.id;
-  const others=agents.concat(['openai','anthropic','nyquest','local']).filter(id=>id!==author&&possible(id));
+  const others=agents.concat(['openai','anthropic','xai','nyquest','local']).filter(id=>id!==author&&possible(id));
   const commit=diffView.diff.git?(diffView.diff.committed
     ?'<p>Committed as <code>'+esc(diffView.diff.committed.hash)+'</code> on <code>'+esc(diffView.diff.committed.branch||'detached HEAD')+'</code>.</p>'
     :'<div class="diffcommit"><label>Commit message<input id="commitMsg" maxlength="4000" value="'+esc(diffView.message)+'"></label>'+

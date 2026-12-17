@@ -6,6 +6,8 @@ const defaults = {
   nyquest: { model: 'nyquest/auto', baseUrl: 'https://api.nyquest.ai/v1', keyEnv: 'NYQUEST_PAT' },
   openai: { model: 'gpt-6.3-astra', baseUrl: 'https://api.openai.com/v1', keyEnv: 'OPENAI_API_KEY' },
   anthropic: { model: 'claude-sonnet-5-5', baseUrl: 'https://api.anthropic.com/v1', keyEnv: 'ANTHROPIC_API_KEY' },
+  // xAI's OpenAI-compatible Chat Completions API. https://docs.x.ai/developers/api-reference
+  xai: { model: 'grok-4', baseUrl: 'https://api.x.ai/v1', keyEnv: 'XAI_API_KEY' },
   local: { model: 'llama3.2', baseUrl: 'http://127.0.0.1:11434/v1', keyEnv: 'LOCAL_API_KEY' }
 };
 Object.values(defaults).forEach(Object.freeze);
@@ -18,7 +20,7 @@ class ApiError extends Error {}
 function validateTool(id, key, model) {
   if (key === '') return;
   if (typeof id !== 'string' || !Object.hasOwn(defaults, id) ||
-      !['webSearch', 'codeInterpreter'].includes(key) || id === 'local' ||
+      !['webSearch', 'codeInterpreter'].includes(key) || id === 'local' || id === 'xai' ||
       (id === 'nyquest' && key !== 'webSearch')) {
     throw new ApiError('This provider does not support the selected tool.');
   }
@@ -42,7 +44,9 @@ const suggested = {
   openai: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.3-codex', 'gpt-5.4-mini'],
   anthropic: require('./claude-models.cjs').map(([id])=>id),
   nyquest: ['nyquest/auto', 'openai/gpt-5.6-terra', 'anthropic/claude-sonnet-5', 'google/gemini-2.5-pro'],
-  local: ['llama3.2', 'gpt-oss:20b', 'gpt-oss:120b']
+  local: ['llama3.2', 'gpt-oss:20b', 'gpt-oss:120b'],
+  // Save & check replaces this with the models the key can use.
+  xai: ['grok-4', 'grok-4.6', 'grok-4.5']
 };
 
 // https://developers.openai.com/api/docs/guides/reasoning
@@ -70,7 +74,9 @@ const rules = {
     [/^claude-(?:opus|sonnet)-4-6$/, [...basic, 'max'], 'high'],
     [/^claude-opus-4-5$/, basic, 'high']
   ],
-  local: [[/^gpt-oss(?::20b|:120b|:latest)?$/, basic]]
+  local: [[/^gpt-oss(?::20b|:120b|:latest)?$/, basic]],
+  // Grok reasons on its own; Gambit sends no effort setting it isn't sure of.
+  xai: []
 };
 
 function capabilities(id, model) {
@@ -414,7 +420,7 @@ async function readAnswer(res, signal, options, turn) {
   const report = tool ? toolReport(options, res.headers) : null;
   const streaming = !/application\/(?:[\w.+-]+\+)?json/i.test(res.headers.get('content-type'));
   const source = streaming ? events(res, signal) : [await json(res, signal)];
-  const chat = id === 'nyquest' || id === 'local';
+  const chat = id === 'nyquest' || id === 'local' || id === 'xai';
   const result = { text: '' };
   let complete = false;
   let input, output, cached, written;

@@ -2,7 +2,7 @@
 const { randomUUID } = require('node:crypto');
 const labels = {
   codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity', nyquest: 'Nyquest',
-  openai: 'OpenAI API', anthropic: 'Claude API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Gambit Swarm'
+  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Gambit Swarm'
 };
 const providers = Object.keys(labels).filter(id => !['imported','chatgpt','google','gambit'].includes(id));
 const agents = providers.slice(0, 3);
@@ -196,6 +196,9 @@ function restore(db) {
         typeof n.key === 'string' && Number.isInteger(n.turns) && Number.isFinite(n.at))) delete c.native;
   }
   for (const event of db.usage) if (event.id==='google' && event.state==='pending') event.state='interrupted';
+  // Profiles saved before a provider existed get its default settings.
+  if (!db.configs || typeof db.configs !== 'object') db.configs = {};
+  for (const id of providers) db.configs[id] ??= { model: '', effort: '', budget: 50 };
   for (const id of providers) db.configs[id].effort ??= '';
   for (const c of db.threads) if (c.pending) finish(db, c, null, 'Gambit closed before the reply finished. Verify any changes and provider usage before resending.');
   return db;

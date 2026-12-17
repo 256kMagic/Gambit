@@ -205,13 +205,13 @@ test('parallel dispatch isolates writes, waits for everyone, then makes exactly 
   assert(!fs.existsSync(path.join(dir,'Deliverables',record.uuid,'claude')));
 });
 
-test('source inspection is opt-in, read-only stays read-only and all seven providers can work together', async t => {
+test('source inspection is opt-in, read-only stays read-only and all eight providers can work together', async t => {
   const { cmd, start, calls, source, host } = await fixture(t);
   await cmd('edits',{allow:true});
-  for (const id of ['openai','anthropic']) await cmd('config',{id,key:'test-key',model:'',budget:30});
+  for (const id of ['openai','anthropic','xai']) await cmd('config',{id,key:'test-key',model:'',budget:30});
   const assignments = providers.map(id => ({id,task:'Review'}));
   const result = await start({inspect:true,assignments});
-  assert.equal(calls.length,7);
+  assert.equal(calls.length,providers.length);
   for (const request of calls) {
     assert.equal(request.cwd,agents.includes(request.id)?source:undefined);
     assert.equal(request.allowEdits,false);
@@ -219,8 +219,8 @@ test('source inspection is opt-in, read-only stays read-only and all seven provi
   assert.match(result.chat.turns[0].answer,/codex answer.*local answer/s);
   assert.equal(host.edits,true);
   await start({lead:'codex'});
-  assert.equal(calls.length,11);
-  for (const job of calls.slice(7)) {
+  assert.equal(calls.length,providers.length+4);
+  for (const job of calls.slice(providers.length)) {
     assert.notEqual(job.cwd,source);
     assert.equal(job.allowEdits,false);
     assert(!job.prompt.includes(source));

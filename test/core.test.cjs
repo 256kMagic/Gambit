@@ -271,3 +271,12 @@ test('Markdown includes completed work, notes and snapshots without private app 
     '## File snapshot · plan.md', '* Sample',
   ].join('\n\n') + '\n');
 });
+
+test('a profile saved before a provider existed gets its default settings', () => {
+  const { initial, restore, providers } = require('../src/core.cjs');
+  const db = initial();
+  delete db.configs.xai;
+  restore(db);
+  assert.deepEqual(db.configs.xai, { model: '', effort: '', budget: 50 });
+  assert.ok(providers.includes('xai'));
+});
