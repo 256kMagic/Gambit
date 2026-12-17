@@ -1,6 +1,6 @@
 # Gambit plan
 
-**Windows x64 · public on GitHub · current release 0.25.2.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.26.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
 The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
 
@@ -20,7 +20,7 @@ The goal is one workspace that does more than any single-provider tool: one conv
 | Updates | Settings → Updates from GitHub Releases or a folder, checksum check, progress, "updated" notice, reliable Setup launch | Done (0.18.1–0.21.0); verified live 0.25.1 → 0.25.2 |
 | 2. Separate work areas | Branch worktrees for chats (0.22) and swarm workers with conflict checks (0.23), notifications (0.20), spending limits and same-folder guard (0.21), scheduled read-only tasks (0.25) | Mostly done. Remaining: **Compare** (one prompt to 2–3 assistants on separate branches, side by side, keep one) and a single **inbox** for approvals and finished background work |
 | Remote approvals | Telegram cards (0.25.1); command risk levels, High risk approved only in Gambit, optional command line (0.25.2) | Done |
-| 3. One agent engine | Local Gambit MCP server for Codex, Claude Code and Antigravity, so reviewed tools need no text protocol or 12-call cap; read/search/edit/reviewed-command tools for API, Nyquest and local models; token-based handoff sizing with a running summary; show AGENTS.md and CLAUDE.md; optional per-project memory | **Next** |
+| 3. One agent engine | **3a done (0.26.0):** per-reply `gambit` MCP server for Codex and Claude Code (`src/bridge-host.cjs`, `src/tool-bridge.cjs`), named pipe with a one-time key, 50 reviewed calls per reply, verified live with both CLIs and the packaged app. Antigravity stays on the text protocol because `agy mcp add` changes the user's saved settings. **Next, 3b:** read, search, edit and reviewed-command tools for API, Nyquest and local models (the API tool loop in `src/api.cjs` already exists). Then 3c: token-based handoff sizing with a running summary, AGENTS.md and CLAUDE.md. Optional per-project memory last | **In progress** |
 | 4. One workspace | Ctrl+K command palette, one activity and review panel, Create/Browser/Colab as panels, code highlighting, maths and diagrams, web preview pane with screenshots, voice input | Planned |
 | 5. Install and sign | electron-builder installer and updates instead of the hand-kept NSIS script and hash list, code signing (certificate or Azure Trusted Signing), CLI compatibility tests in CI | Planned |
 | Colab | Phase A live verification and Phase B idle and burn-rate guardrails (Decision 6) | Planned |

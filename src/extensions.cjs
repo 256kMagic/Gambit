@@ -451,7 +451,8 @@ class Extensions {
     }
     return {...result,text:colabText(result.text)};
   }
-  toolbox(signal,history,onStatus=s=>this.host.push('status',s)) {
+  // `limit` counts reviewed calls in one reply: 8 for the text protocol, more over the tool bridge.
+  toolbox(signal,history,onStatus=s=>this.host.push('status',s),limit=8) {
     const chat=this.chat;
     const owner={uuid:chat.uuid,id:chat.id,request:chat.pending?.request};
     const entries=this.selection(chat).map(e=>({...e,instance:e.session.instance}));
@@ -472,7 +473,7 @@ class Extensions {
       const entry=unique(entries,'alias',name),args=argsFor(values);
       check(!opened||!opener(entry),'Colab connection was already requested. Open /colab to check the connection.');
       check(!singleUse||!history.length,'The model repeated a one-time check. No second call was made.');
-      check(history.length<8,'Tool call limit reached.');
+      check(history.length<limit,'Tool call limit reached.');
       validate(entry);
       await this.approve(entry,args,signal,owner);
       return this.invoke(entry.session,signal,onStatus,async()=>{

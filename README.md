@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.25.2 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.26.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.26.0** — **Reviewed tools reach Codex and Claude Code directly.** Selected MCP tools and reviewed project commands arrive as a `gambit` MCP server for each reply, so an assistant can make up to 50 reviewed calls in one run instead of restarting for each call, with a limit of 12 before. Every call still waits for your approval. See [Plugins & MCP](EXTENSIONS.md). Turn it off in **Settings** to go back to the earlier text method.
 
 **New in 0.25.2** — Project command approvals show a risk level: Low, Medium or High. On Telegram, High-risk commands show only **Deny** and must be approved in Gambit, and **Settings → Telegram** can include the command line on each card. Release tools refuse to prepare or publish from a PC that is behind GitHub or reuses a version.
 

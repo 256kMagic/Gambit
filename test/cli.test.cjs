@@ -704,3 +704,40 @@ test('explicit login uses fixed actions and passes native paths as data only', {
   assert.match(args.at(-1), /'auth','login'/);
   assert.ok(!args.join(' ').includes(scratch));
 });
+
+test('a tool bridge reaches Codex and Claude Code as a per-run MCP server, never Antigravity', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => child.finish(1)));
+  const env = { ELECTRON_RUN_AS_NODE: '1', GAMBIT_BRIDGE_PIPE: '\\.\pipe\gambit-11111111-1111-4111-8111-111111111111', GAMBIT_BRIDGE_KEY: 'k'.repeat(64) };
+  const bridge = { server: { command: 'C:\Program Files\Gambit\Gambit.exe', args: ['C:\Gambit\resources\app.asar\src\tool-bridge.cjs'], env }, timeout: 1200 };
+  for (const id of ['codex', 'claude', 'antigravity']) {
+    await assert.rejects(runCli({ id, prompt, cwd, accessLevel: 'read', bridge, ...(id === 'antigravity' && { chatAccess: 'project' }) }), /did not finish/);
+    const { args, options, input } = calls.at(-1);
+    const text = args.join(' ');
+    if (id === 'codex') {
+      assert.equal(args.at(-1), '-', 'the prompt still arrives on stdin');
+      const value = keyName => args[args.indexOf('-c', args.findIndex(a => a.startsWith('mcp_servers.gambit.' + keyName)) - 1) + 1];
+      assert.equal(value('command'), 'mcp_servers.gambit.command=' + JSON.stringify(bridge.server.command));
+      assert.equal(value('args'), 'mcp_servers.gambit.args=' + JSON.stringify(bridge.server.args));
+      assert.match(value('env'), /^mcp_servers\.gambit\.env=\{ELECTRON_RUN_AS_NODE="1",GAMBIT_BRIDGE_PIPE=".+",GAMBIT_BRIDGE_KEY="k{64}"\}$/);
+      assert.ok(args.includes('mcp_servers.gambit.tool_timeout_sec=1200'));
+      assert.ok(args.includes('mcp_servers.gambit.default_tools_approval_mode="approve"'));
+      assert.ok(args.includes('--ignore-user-config'));
+      assert.match(input, /"gambit" MCP server/);
+    } else if (id === 'claude') {
+      const config = JSON.parse(args[args.indexOf('--mcp-config') + 1]);
+      assert.deepEqual(config, { mcpServers: { gambit: { type: 'stdio', ...bridge.server } } });
+      assert.equal(args[args.indexOf('--allowedTools') + 1], 'mcp__gambit');
+      assert.ok(args.includes('--strict-mcp-config'), 'only the Gambit server, never the user\'s own MCP servers');
+      assert.equal(args[args.indexOf('--tools') + 1], 'Read,Glob,Grep');
+      assert.equal(options.env.MCP_TOOL_TIMEOUT, '1200000');
+      assert.match(input, /"gambit" MCP server/);
+    } else {
+      assert.doesNotMatch(text, /gambit-1111|GAMBIT_BRIDGE|mcp_servers/);
+      assert.doesNotMatch(input, /"gambit" MCP server/);
+    }
+  }
+  // Without a bridge nothing changes.
+  await assert.rejects(runCli({ id: 'claude', prompt, cwd, accessLevel: 'read' }), /did not finish/);
+  assert.ok(!calls.at(-1).args.includes('--mcp-config'));
+  assert.equal(calls.at(-1).options.env.MCP_TOOL_TIMEOUT, process.env.MCP_TOOL_TIMEOUT);
+});

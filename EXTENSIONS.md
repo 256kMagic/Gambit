@@ -56,6 +56,8 @@ Gambit remembers your selections in the Windows-encrypted profile on this PC. **
 
 Gambit restores matching tools for the same conversation, working folder, assistant or shared group, connection settings and server identity. It compares the tool name, description and schema. Select new or changed tools yourself. Replacing or removing a server, replacing an active connection or manually refreshing an ordinary server clears its selections. Colab's changing catalog keeps matching tools as the notebook connects.
 
+**How the assistant reaches your tools.** Codex and Claude Code get the selected tools, and reviewed project commands, as a `gambit` MCP server that Gambit starts for that reply only. It runs from Gambit itself and talks to Gambit over a named pipe with a new one-time key for each reply, with no network port. The assistant can make up to 50 reviewed calls in one reply without restarting. Each call still waits for your approval in Gambit or on Telegram. Your own Codex and Claude Code MCP settings aren't used or changed. Antigravity, API, Nyquest and local models use Gambit's earlier text method, with up to 8 calls per reply. To use the text method for Codex and Claude Code too, turn off **Settings → Give Codex and Claude Code reviewed tools directly**.
+
 To forget tools, clear their checkboxes and apply the selection before disconnecting. Saved choices contain fingerprints, with no tool arguments, credentials or reusable call approvals. Review the proposed server, tool and arguments each time, even with [Full access](README.md#agent-access). MCP servers can use their own permissions even when the agent is read-only.
 
 ## Try a shared tool

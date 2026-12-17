@@ -824,6 +824,7 @@ function preferences() {
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Gambit approval card instead of granting blanket Full access.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
+    <label class="toggle"><input id="toolBridge" type="checkbox" ${p.toolBridge!==false?'checked':''}> Give Codex and Claude Code reviewed tools directly (up to 50 calls per reply, no restarts)</label>
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Gambit resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Gambit’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Gambit ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
@@ -1088,7 +1089,7 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,notifications:$('#notifications').checked});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();

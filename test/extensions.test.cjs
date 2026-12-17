@@ -7,6 +7,7 @@ const path = require('node:path');
 const { Host } = require('../src/host.cjs');
 const { agents, labels } = require('../src/core.cjs');
 const api = require('../src/api.cjs');
+const net = require('node:net');
 
 const config = { transport: 'http', url: 'https://fixture.invalid/mcp', token: 'mcp-private-fixture' };
 const secret = /mcp-private-fixture|fixture-env-secret|provider-private-fixture/;
@@ -29,9 +30,21 @@ const usage = { input: 3, output: 2 };
 
 // Exercise the real Host, encrypted profile interface, extension dispatcher,
 // CLI protocol and API loop. Only external processes, dialogs and HTTP are fake.
-async function fixture(t) {
+// Talk to a reply's tool bridge the way the bundled tool-bridge.cjs does.
+function viaBridge(bridge, message) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(bridge.pipe);
+    let buffer = '';
+    socket.setEncoding('utf8');
+    socket.on('data', chunk => { buffer += chunk; const i = buffer.indexOf('\n'); if (i >= 0) { socket.end(); resolve(JSON.parse(buffer.slice(0, i))); } });
+    socket.on('error', reject);
+    socket.write(JSON.stringify({ key: bridge.server.env.GAMBIT_BRIDGE_KEY, id: 1, ...message }) + '\n');
+  });
+}
+
+async function fixture(t, { bridge: useBridge = true } = {}) {
   const temp = fs.mkdtempDisposableSync(path.join(__dirname, 'gambit-extensions-'));
-  const hosts = [], calls = [], clientConfigs = [], approvals = [], events = [], prompts = [], requests = [], vendor = [];
+  const hosts = [], calls = [], clientConfigs = [], approvals = [], events = [], prompts = [], requests = [], vendor = [], bridged = [];
   const behavior = { confirm: true };
   t.after(async () => {
     for (const h of hosts) {
@@ -73,8 +86,18 @@ async function fixture(t) {
   }
   const cli = {
     discover: async () => Object.fromEntries(agents.map(id => [id, { available: true }])),
-    async runCli({id, prompt, onDelta}) {
-      prompts.push({id, prompt});
+    async runCli({id, prompt, onDelta, bridge}) {
+      prompts.push({id, prompt, ...(bridge && { bridged: true })});
+      if (bridge) {
+        const { tools } = await viaBridge(bridge, { method: 'list' });
+        for (let i = 0; i < (behavior.repeat || 1); i++) {
+          const reply = await viaBridge(bridge, { method: 'call', name: behavior.unknown ? 'other' : tools[0].name, arguments: args });
+          bridged.push(reply);
+          if (reply.error) return { text: 'The tool failed: ' + reply.error, usage };
+        }
+        onDelta?.(answer);
+        return { text: answer, usage };
+      }
       const tag = prompt.match(/gambit_[a-f0-9]{32}/)?.[0];
       const alias = prompt.match(/mcp_[a-f0-9]{10}_[a-zA-Z0-9_-]+/)?.[0];
       if (tag && !prompt.includes(rawResult)) {
@@ -119,6 +142,7 @@ async function fixture(t) {
       async inventory(data) { vendor.push(data); return {plugins:[]}; },
       async manage(data) { vendor.push(data); return {applied:true}; }
     };
+    if (!useBridge) host.db.prefs.toolBridge = false;
     const cmd = host.command.bind(host);
     await cmd('scan');
     const ext = (action, options = {}) => {
@@ -143,7 +167,7 @@ async function fixture(t) {
     }
     return { host, cmd, ext, attach, preview, send, start };
   }
-  return { ...await open(), open, behavior, calls, clientConfigs, approvals, events, prompts, requests, vendor };
+  return { ...await open(), open, behavior, calls, clientConfigs, approvals, events, prompts, requests, vendor, bridged };
 }
 
 test('one-time MCP checks cannot request a second approval or repeat an execution', async t => {
@@ -222,7 +246,7 @@ test('a saved tool grant is confined to its provider, conversation and working f
 });
 
 test('an explicitly shared tool follows the CLI conversation and requires a fresh approval at each handoff', async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { bridge: false });
   const key = await f.attach();
   const {uuid} = f.host.view().chat;
   assert.deepEqual((await f.preview()).mcp.sharedNames,[]);
@@ -406,7 +430,7 @@ test('Nyquest uses only the approved MCP tool, records audited usage, and keeps 
 });
 
 test('two Codex conversations can independently review the same MCP server while one stops',async t=>{
-  const f=await fixture(t);
+  const f=await fixture(t, { bridge: false });
   const key=await f.attach();
   const first=await f.start();
   const {chat}=await f.cmd('new');
@@ -435,7 +459,7 @@ test('two Codex conversations can independently review the same MCP server while
 });
 
 for (const id of agents) test(id + ' handles a reviewed tool round without exposing the CLI protocol to chat', async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { bridge: false });
   await f.cmd('switch',{id});
   await f.attach();
   const pending = await f.start();
@@ -451,6 +475,63 @@ for (const id of agents) test(id + ' handles a reviewed tool round without expos
   assert.deepEqual(state.chat.turns[0].mcp,[{title:display,status:'done'}]);
   assert.equal(state.usage[id].tokens,10);
   assert.doesNotMatch(JSON.stringify([state,f.events]),/gambit_[a-f0-9]{32}|internal-tool-output/);
+});
+
+for (const id of ['codex', 'claude']) test(id + ' gets reviewed tools over the per-reply bridge in one CLI run', async t => {
+  const f = await fixture(t);
+  await f.cmd('switch',{id});
+  await f.attach();
+  const pending = await f.start();
+  assert.equal(f.calls.length,0);
+  assert.deepEqual(JSON.parse(pending.ticket.details),args);
+  await pending.decide(true);
+  const state = await pending.result;
+  // One CLI run, no text protocol, the tool result delivered through the bridge.
+  assert.deepEqual(f.prompts.map(p=>[p.id,p.bridged]),[[id,true]]);
+  assert.doesNotMatch(f.prompts[0].prompt,/gambit_[a-f0-9]{32}/);
+  assert.deepEqual(f.bridged,[{id:1,text:rawResult}]);
+  assert.deepEqual(f.calls,[{id:name,values:args}]);
+  assert.equal(state.chat.turns[0].answer,answer);
+  assert.deepEqual(state.chat.turns[0].mcp,[{title:display,status:'done'}]);
+  assert.doesNotMatch(JSON.stringify([state,f.events]),/internal-tool-output|GAMBIT_BRIDGE_KEY|\\\\\.\\pipe/);
+});
+
+test('over the bridge, a declined review stops further tools for the reply and an unknown tool is refused', async t => {
+  const f = await fixture(t);
+  await f.cmd('switch',{id:'codex'});
+  await f.attach();
+  f.behavior.repeat = 2;
+  const pending = await f.start();
+  await pending.decide(false);
+  const state = await pending.result;
+  assert.equal(f.calls.length,0);
+  assert.match(f.bridged[0].error,/declined or expired/);
+  assert.equal(f.bridged.length,1,'the fake CLI stops at the first error');
+  assert.match(state.chat.turns[0].answer,/declined or expired/);
+  f.behavior.unknown = true;
+  const unknown = await f.send();
+  assert.match(f.bridged.at(-1).error,/Unknown Gambit tool: other/);
+  assert.equal(unknown.chat.turns.length,2);
+  assert.equal(f.calls.length,0);
+});
+
+test('over the bridge, more than eight reviewed calls fit in one reply; antigravity keeps the text protocol', async t => {
+  const f = await fixture(t);
+  f.host.extensions.approve = async () => {};
+  await f.cmd('switch',{id:'claude'});
+  const key = await f.attach();
+  f.behavior.repeat = 10;
+  const state = await f.send();
+  assert.equal(f.calls.length,10);
+  assert.equal(state.chat.turns[0].mcp.length,10);
+  assert.equal(f.prompts.length,1);
+  await f.cmd('switch',{id:'antigravity'});
+  await f.ext('select',{key,tools:[name]});
+  f.prompts.length = 0;
+  f.behavior.repeat = 1;
+  await f.send();
+  assert.ok(f.prompts.every(p => !p.bridged));
+  assert.match(f.prompts[0].prompt,/gambit_[a-f0-9]{32}/);
 });
 
 test('denied, invalid and aborted approvals close exactly once with no tool call or follow-up', async t => {
@@ -475,7 +556,7 @@ test('denied, invalid and aborted approvals close exactly once with no tool call
 });
 
 test('unavailable CLI tool and failed tool leave the draft and record known usage without retry', async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { bridge: false });
   await f.attach();
   f.behavior.unknown = true;
   const invalid = await f.send();
