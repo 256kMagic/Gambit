@@ -156,6 +156,7 @@ async function smoke() {
     ['nyquest','Summarize the test plan','Grouping the checks by priority.'],
     ['openai','Review the project brief','Reading the project goals.'],
     ['anthropic','Outline the user guide','Building a table of contents.'],
+    ['xai','Compare the two layouts','Listing what each layout shows.'],
     ['local','Check the naming rules','Looking for repeated labels.']
   ].map(([id,text,partial],n)=>({id,text,partial,status:'Step '+(n+1),answer:'Result for '+text.toLowerCase()+'.'}));
   assert.deepEqual(new Set(jobs.map(j=>j.id)),new Set(providers));
@@ -246,12 +247,13 @@ async function smoke() {
   assert.equal(await js(q('#streaming')+'.textContent'),jobs[0].partial);
   assert.equal(await js(q('#working')+'.textContent'),jobs[0].status);
   assert.equal(host.view().chat.uuid,jobs[0].uuid);
-  phase='reload the renderer with five replies still pending';
+  phase='reload the renderer with replies still pending';
   const reloaded=new Promise(resolve=>web.once('did-finish-load',resolve));
   web.reload();
   await reloaded;
   await until(q('#streaming')+'?.textContent==='+JSON.stringify(jobs[0].partial));
-  assert.equal(await js('document.querySelectorAll("#chatTabs [data-do=open].running").length'),5);
+  // Every chat except the stopped, finished and failed ones is still running.
+  assert.equal(await js('document.querySelectorAll("#chatTabs [data-do=open].running").length'),jobs.length-3);
   assert.equal(await js(q('#working')+'.textContent'),jobs[0].status);
   assert.equal(requests.length,jobs.length);
   phase='blocked Antigravity file read and reviewed chat-only retry';
@@ -290,7 +292,7 @@ async function smoke() {
   assert.equal(requests[0].signal.aborted,false);
   assert.equal(await js(q('#streaming')+'.textContent'),other.partial);
   phase='finish in reverse and mixed order after reload';
-  for (const n of [7,5,6,0]) requests[n].resolve({text:jobs[n].answer});
+  for (const n of [8,7,5,6,0]) requests[n].resolve({text:jobs[n].answer});
   await until('!state.running && !'+q('#chatTabs .running')+' && '+q('#stream .answer'));
   assert.equal(await js(q('#stream .answer')+'.innerText.trim()'),jobs[0].answer);
   await open(jobs[2].uuid);
@@ -355,7 +357,7 @@ async function smoke() {
   assert.equal(restored.view().chat.draft,draft);
   assert.equal(restored.db.usage.length,jobs.length+1);
   assert.deepEqual(restored.db.usage.filter(x=>x.id===agy.id).map(x=>x.state),['failed','ok']);
-  assert.equal(restored.db.usage.filter(x=>x.state==='ok').length,6);
+  assert.equal(restored.db.usage.filter(x=>x.state==='ok').length,jobs.length-2);
   assert.equal(restored.db.threads.length,jobs.length+1);
   for (const [n,job] of jobs.entries()) {
     const thread=restored.db.threads.find(t=>t.uuid===job.uuid);
