@@ -588,7 +588,14 @@ function tokens(id, usage) {
   // providers already include cached tokens inside input_tokens.
   const extra = id === 'claude' ? [usage.cache_creation_input_tokens, usage.cache_read_input_tokens]
     .filter(count).reduce((a, b) => a + b, 0) : 0;
-  return { input: usage.input_tokens + extra, output: usage.output_tokens };
+  const input = usage.input_tokens + extra;
+  // Cache reads and writes stay inside input. They are kept apart only so
+  // cost estimates can price them at the provider's cache rates.
+  const cached = id === 'claude' ? usage.cache_read_input_tokens : usage.cached_input_tokens ?? usage.cache_read_input_tokens;
+  const written = id === 'claude' ? usage.cache_creation_input_tokens : undefined;
+  return { input, output: usage.output_tokens,
+    ...(count(cached) && cached > 0 && cached <= input && { cached }),
+    ...(count(written) && written > 0 && written + (cached || 0) <= input && { written }) };
 }
 
 function resetTime(value) {

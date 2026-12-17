@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.20.2 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.21.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.21.0** — **Usage → Spending** estimates what each reply cost from the tokens the assistant reported, using built-in list prices for current Claude and OpenAI models that you can override. Direct API connections show a charge; Codex, Claude Code and Antigravity sign-ins show the API-equivalent value, usually covered by your plan. Set daily and monthly dollar limits for the OpenAI API, Claude API and Nyquest, with a warning at your alert threshold and an optional stop. Two chats can no longer edit the same project folder at the same time. Crashes and unhandled errors are now recorded, scrubbed of paths and names, under **Usage → Diagnostics**.
 
 **New in 0.20.2** — "Close and update" waits for every Gambit process to close before starting Setup, and notes each step in `launch.log` next to the download. The repository is now public, so updates need no token or sign-in.
 
@@ -173,6 +175,8 @@ In a git project, snapshots are hidden commits under `refs/gambit/` in that repo
 
 In the same window, click any line to comment on it. **Send comments** puts them in the message box for the same assistant, so you can check them before sending. **Ask another assistant to review** switches the chat to the assistant you pick and drafts a review request with the diff. In a git project, **Commit these changes** commits only this reply's files that are still in place, optionally on a new branch. It uses your git name and runs your hooks. Other staged work stays staged, and nothing is pushed.
 
+Only one chat at a time can edit a project folder. If another chat is already editing it, Gambit asks you to wait. Read-only chats in the same folder can still run.
+
 Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
 
 ## Watching usage
@@ -182,6 +186,16 @@ Enter **/colab usage** to see this project's notebook calls and code run attempt
 Google media has a separate API attempt meter. Website generation draws on the signed-in account’s plan. Check Google directly for available credits and limits.
 
 **Usage** lists local send attempts today, reported token counts, known provider percentages, reset times and sources. Each provider starts with an adjustable local budget of 50 sends per day. Reset is local midnight. Failed and cancelled sends count because the provider may have received them. Imported and pasted turns do not. An 80% warning offers a switch for the active assistant. Change **Settings** for the threshold or **Connections** for a daily budget. These are advisory limits. Confirm the destination before sending.
+
+### Spending
+
+**Usage → Spending** estimates what replies cost from the token counts each assistant reports, including cache reads and writes where the provider reports them. Built-in list prices cover current Claude and OpenAI models as of December 16, 2026. Add or override a model under **Custom prices**, one per line: the model ID, then USD per million input, cached input and output tokens. Replies from a model with no price are counted separately.
+
+- **OpenAI API, Claude API and Nyquest** are billed per token. Set daily and monthly dollar limits. Gambit warns at your alert threshold and, if you choose, stops sending to these connections until the limit resets.
+- **Codex, Claude Code and Antigravity** sign-ins usually draw on a subscription. Their figure is the API-equivalent value, never a charge, and limits do not apply to them.
+- **Local models** are free.
+
+Totals cover the last 31 days of send attempts, including failed attempts that reported tokens. Project totals add up the saved replies of every chat linked to that folder. These are estimates. Check each provider's billing for actual charges.
 
 Signed-in Codex and Antigravity account limits refresh at startup and every 10 minutes while Gambit is running. Use **Fetch limits** for an immediate check. **Settings** can turn off automatic requests and recent local-log readings independently. Local samples cover bounded portions of recent files, may include more than one account and can miss other devices and older sessions. Claude can report percentages during a conversation. Its sampled output tokens alone do not establish a plan limit. An API rate window describes short-term capacity. Check provider billing separately.
 

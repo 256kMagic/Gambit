@@ -345,6 +345,7 @@ function notices() {
         btn('diffOpen','code','Review and undo','','','failed')+'</div>';
     }
     else if(u.warning) html+=`<div class="notice warn">${metalabel(c.id)} · ${esc(u.reason)}${action}</div>`;
+    else if(state.spend?.warning) html+=spendUI.notice();
     else if(!possible(c.id)) html+=`<div class="notice">${metalabel(c.id)} needs setup. Your draft stays here.${btn('connect','plug','Connect','','',c.id)}</div>`;
     else if(last && last.id!==c.id) {
       const n=c.turns.length-1-c.turns.findLastIndex(t=>t.id===c.id);
@@ -728,7 +729,7 @@ function usage() {
   modal('Usage',`<p>Warnings start at ${threshold}% of a daily budget or known provider limit. Gambit counts send attempts since local midnight, including failures. Token counts may be incomplete.</p>
     ${colabUI.row()}
     <div class="usageRow headings"><span>Assistant</span><span>Gambit today</span><span>Provider readings</span></div>${rows}${mediaUsageRow()}
-    <p>Local readings can cover multiple accounts. Fetch limits contacts the selected service. API rate limits measure short periods, separate from subscriptions.</p>`,btn('diagnostics','info','Diagnostics','outline')+btn('prefs','settings','Alert settings','outline')+btn('dismiss','','Done','primary'),true);
+    <p>Local readings can cover multiple accounts. Fetch limits contacts the selected service. API rate limits measure short periods, separate from subscriptions.</p>${spendUI.section()}`,btn('diagnostics','info','Diagnostics','outline')+btn('spending','usage','Spending','outline')+btn('prefs','settings','Alert settings','outline')+btn('dismiss','','Done','primary'),true);
 }
 function mcpPreview({mcp,destination}) {
   if(!mcp?.names.length)return '';
@@ -838,8 +839,12 @@ async function showDiagnostics() {
         esc([r.outcome,r.httpStatus?'HTTP '+r.httpStatus:'',r.code].filter(Boolean).join(' · '))+'</td><td>'+esc(r.durationMs+' ms')+'</td><td class="ell">'+esc(r.model||'—')+'</td></tr>').join('')+
       '</tbody></table>'
     : '<p>No activity recorded yet in this session.</p>';
-  modal('Local diagnostics','<p>Memory-only session telemetry for troubleshooting. Prompts, replies, API keys, file paths and tool arguments are never recorded.</p>'+table,
-    (rows.length?btn('clearDiagnostics','trash','Clear','outline')+btn('copyDiagnostics','copy','Copy summary','outline'):'')+btn('dismiss','','Done','primary'),true);
+  const crashes=lastDiagnostics.crashes||[];
+  const crashTable=crashes.length?'<h3>Errors and crashes</h3><table class="diagTable"><thead><tr><th>When</th><th>Where</th><th>Error</th><th>Version</th></tr></thead><tbody>'+
+    crashes.map(r=>'<tr><td>'+esc(stamp(r.at))+'</td><td>'+esc(({main:'App',promise:'App',renderer:'Window',child:'Helper',unresponsive:'Window'})[r.kind]||r.kind)+'</td><td class="ell" title="'+esc((r.where||[]).join(' ← '))+'">'+esc(r.name+(r.code?' '+r.code:'')+': '+r.message)+'</td><td>'+esc(r.version||'')+'</td></tr>').join('')+'</tbody></table>'+
+    '<p>Saved beside your profile with paths, addresses and user names removed. Clear removes them.</p>':'';
+  modal('Local diagnostics','<p>Memory-only session telemetry for troubleshooting. Prompts, replies, API keys, file paths and tool arguments are never recorded.</p>'+table+crashTable,
+    (rows.length||crashes.length?btn('clearDiagnostics','trash','Clear','outline')+btn('copyDiagnostics','copy','Copy summary','outline'):'')+btn('dismiss','','Done','primary'),true);
 }
 function choose() {
   modal('Switch assistant','<p>Your draft and files stay with this conversation. Selecting an assistant sends nothing.</p><div class="choices">'+
@@ -962,7 +967,7 @@ async function act(op,arg='') {
   if(swarmActive()&&op.startsWith('swarm'))return swarmAction(op,arg);
   const parallel=state.running&&!state.exclusive&&!swarmActive();
   const whileBusy=['diffOpen','diffRevert','diffComment','diffUncomment','new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
-    'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage',
+    'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage','spending',
     'diagnostics','clearDiagnostics','copyDiagnostics','extensions',
     'projectImport','projectPin','projectVisited','projectLabel','projectResetLabel','projectEditLabel','projectDone',
     'menu','rename','star','export','branch','retry'];
@@ -1084,6 +1089,8 @@ async function act(op,arg='') {
     case 'prefs': return preferences();
     case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,notifications:$('#notifications').checked});
     case 'usage': return usage();
+    case 'spending': return spendUI.panel();
+    case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'copyDiagnostics': {

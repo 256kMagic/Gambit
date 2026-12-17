@@ -13,6 +13,7 @@ app.setAppUserModelId('local.gambit.workspace');
 app.setPath('userData', path.join(app.getPath('appData'), 'RelayWorkspace'));
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  require('./crash-log.cjs').install({ app, dir: app.getPath('userData'), version: require('../package.json').version, dialog });
   app.on('second-instance', () => {
     const w = BrowserWindow.getAllWindows()[0];
     if (w?.isMinimized()) w.restore();

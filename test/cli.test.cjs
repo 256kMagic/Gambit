@@ -91,7 +91,7 @@ test('Codex ignores tool payloads, handles split Unicode JSON, and reports final
   const deltas = [], statuses = [];
   const result = await runCli({ id: 'codex', prompt, model: 'gpt-5.4', cwd,
     onDelta: s => deltas.push(s), onStatus: s => statuses.push(s) });
-  assert.deepEqual(result, { text: 'Hi 🔭', usage: { input: 15, output: 7 } });
+  assert.deepEqual(result, { text: 'Hi 🔭', usage: { input: 15, output: 7, cached: 10 } });
   assert.deepEqual(deltas, ['Hi 🔭']);
   assert.deepEqual(statuses, ['Running a command']);
   assert.equal(calls[0].input, prompt);
@@ -118,7 +118,7 @@ test('Claude text streams once, respects tool restrictions and counts both cache
   const deltas = [];
   const result = await runCli({ id: 'claude', prompt, cwd, onDelta: s => deltas.push(s) });
   assert.deepEqual(deltas, ['Hi', '!']);
-  assert.deepEqual(result, { text: 'Hi!', usage: { input: 20, output: 2 },
+  assert.deepEqual(result, { text: 'Hi!', usage: { input: 20, output: 2, cached: 9, written: 6 },
     quota: [{ label: '5h', usedPercent: 92.5, resetsAt: 1900000000000 }] });
   assert.equal(calls[0].input, prompt);
   const args = calls[0].args;

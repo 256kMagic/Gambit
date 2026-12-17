@@ -153,7 +153,7 @@ test('Claude reads only text blocks, cumulative usage and ISO reset times', asyn
   assert.equal(calls[0].headers['anthropic-version'], '2023-06-01');
   assert.equal(calls[0].headers.Authorization, undefined);
   assert.ok(JSON.parse(calls[0].body).max_tokens > 0);
-  assert.deepEqual(answer, { text: 'reply', usage: { input: 13, output: 17 },
+  assert.deepEqual(answer, { text: 'reply', usage: { input: 13, output: 17, cached: 3 },
     quota: { tokens: { limit: 500, remaining: 50, resetAt: Date.parse(time) } } });
 });
 

@@ -9,6 +9,8 @@ const swarm = require('./swarm.cjs');
 const studio = require('./studio.cjs');
 const { parseChats } = require('./import.cjs');
 const colabUsage = require('./colab-usage.cjs');
+const costs = require('./costs.cjs');
+const crashLog = require('./crash-log.cjs');
 const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
 const { assistedCli } = require('./extension-turn.cjs');
@@ -70,6 +72,9 @@ class Host {
     check(vault.isEncryptionAvailable(), 'Windows encryption is unavailable. Gambit needs the local Windows user profile.');
     this.recovered = null;
     this.db = this.load();
+    // Drop spending settings a damaged or hand-edited profile cannot use.
+    try { this.db.prefs.spend = costs.checkLimits(this.db.prefs.spend || {}); } catch { delete this.db.prefs.spend; }
+    try { this.db.prefs.prices = costs.checkOverrides(this.db.prefs.prices); } catch { delete this.db.prefs.prices; }
     swarm.recover(this.db);
     for(const u of this.db.usage)if(u.planning&&u.state==='pending')u.state='interrupted';
     this.clis = {};
@@ -262,7 +267,8 @@ class Host {
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
-      mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels };
+      mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
+      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs) };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
   updateView() {
@@ -306,6 +312,8 @@ class Host {
     }
     return { ...report, tool, signature: keyFor(chat, report, this.config(chat.id), tool) };
   }
+  // Where an agent works for this chat: its own branch folder when it has one.
+  workFolder(chat){return chat.folder||'';}
   agentCwd(chat,contextOnly){
     if(chat.folder&&!contextOnly)return chat.folder;
     check(/^[a-f0-9-]{36}$/.test(chat.uuid),'Invalid chat identifier.');
@@ -327,14 +335,25 @@ class Host {
     const controller = new AbortController();
     const skillScope=this.extensions.scope();
     // Keep scratch work in a separate directory for each unlinked chat.
-    let cwd=chat.folder||this.blank;
+    let cwd=this.workFolder(chat)||this.blank;
     if(agent&&(!chat.folder||contextOnly)){
       cwd=this.agentCwd(chat,contextOnly);
       fs.mkdirSync(cwd,{recursive:true});
     }
+    // Two agents editing one folder at once overwrite each other's work.
+    const editing=agent&&allowEdits&&!!chat.folder&&!contextOnly?path.resolve(cwd).toLowerCase():'';
+    if(editing){
+      const other=[...this.jobs.values()].find(j=>j.editing===editing);
+      if(other){
+        const name=this.db.threads.find(t=>t.uuid===other.uuid)?.title||'another chat';
+        throw Object.assign(Error('“'+String(name).slice(0,60)+'” is already editing this folder. Wait for it to finish, or start this chat on its own branch with Work on a branch.'),{code:'FOLDER_BUSY'});
+      }
+    }
+    costs.guard(this.db,id);
     const before = structuredClone(this.db);
     delete chat.failedCheckpoint;
-    start(this.db, text);
+    const {entry:usageEntry}=start(this.db, text);
+    if(options.model)usageEntry.model=String(options.model).slice(0,200);
     delete chat.failureCode;
     this.rememberModel(chat);
     const token={uuid,request:chat.pending.request};
@@ -343,7 +362,7 @@ class Host {
     if(p.projectVersion)chat.projectSeen=p.projectVersion;
     try { this.save(); } catch (e) { this.db = before; throw e; }
     const undo=agent&&allowEdits&&!!chat.folder&&!contextOnly&&this.db.prefs.checkpoints!==false;
-    const job={...token,id,controller,stream:'',status:'',folder:undo?chat.folder:''};
+    const job={...token,id,controller,stream:'',status:'',folder:undo?cwd:'',editing};
     this.jobs.set(uuid,job);
     const progress=(kind,text)=>{
       if(this.jobs.get(uuid)!==job||controller.signal.aborted||typeof text!=='string')return;
@@ -383,7 +402,7 @@ class Host {
       // snapshot failure never blocks the reply.
       if(undo){
         request.onStatus('Saving an undo snapshot…');
-        snapshot=await checkpoints.before(chat.folder,this.dir,uuid,token.request).catch(e=>{snapshotError=e;return null;});
+        snapshot=await checkpoints.before(cwd,this.dir,uuid,token.request).catch(e=>{snapshotError=e;return null;});
       }
       controller.signal.throwIfAborted();
       const attempt=req=>toolbox && agent ? assistedCli(send,req,toolbox) : send(toolbox ? {...req,toolbox} : req);
@@ -437,6 +456,10 @@ class Host {
         if(event)event.usage=failedUsage;
       }
       finish(this.db,target,response,failure);
+      if(response?.model&&typeof response.model==='string'){
+        const event=this.db.usage.find(item=>item.request===token.request);
+        if(event)event.model=response.model.slice(0,200);
+      }
       // Remember the CLI session only after a complete, saved reply.
       if(!failure&&p.native&&typeof response.session==='string')
         target.native={provider:id,session:response.session,key:p.native.key,turns:target.turns.length,at:target.turns.at(-1).at};
@@ -513,9 +536,11 @@ class Host {
         } });
       return this.updateView();
     }
-    if (op === 'diagnostics') return { version, entries: this.diagnostics.list() };
-    if (op === 'clearDiagnostics') { this.diagnostics.clear(); return { version, entries: [] }; }
+    if (op === 'diagnostics') return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir) };
+    if (op === 'clearDiagnostics') { this.diagnostics.clear(); crashLog.clear(this.dir); return { version, entries: [], crashes: [] }; }
     if (op === 'chatOverview') return this.chatOverview(data.uuids);
+    if (op === 'spendDetail') return { summary: costs.summary(this.db), projects: costs.projects(this.db),
+      chat: costs.chatCost(chat, this.db.prefs), prices: costs.settings(this.db.prefs).prices };
     if (op === 'swarmStop') return swarm.stop(this,data.worker);
     if (op === 'projects') return workspace.projects(this);
     if (op === 'projectWeb') {
@@ -692,6 +717,10 @@ class Host {
           case 'projectDetach':case 'projectFiles':case 'swarmPublish':await workspace.command(this,op,data,staged);break;
           case 'mediaSettings': studio.settings(this,data); break;
           case 'colabSettings': colabUsage.settings(db,data); break;
+          case 'spendSettings':
+            db.prefs.spend = costs.checkLimits(data.limits);
+            if (data.prices !== undefined) db.prefs.prices = costs.checkOverrides(data.prices);
+            break;
           case 'colabProject': colabUsage.setProject(this,data); break;
           case 'selection': {
             check(providers.includes(id));

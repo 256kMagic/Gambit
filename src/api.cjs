@@ -417,7 +417,7 @@ async function readAnswer(res, signal, options, turn) {
   const chat = id === 'nyquest' || id === 'local';
   const result = { text: '' };
   let complete = false;
-  let input, output;
+  let input, output, cached, written;
   for await (const event of source) {
     signal.throwIfAborted();
     if (event === '[DONE]' && chat) { complete = true; break; }
@@ -433,6 +433,9 @@ async function readAnswer(res, signal, options, turn) {
       const count = usage.input_tokens ?? usage.prompt_tokens;
       if (Number.isSafeInteger(count)) {
         input = count + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
+        // OpenAI counts cached tokens inside input. Anthropic reports them apart.
+        cached = usage.cache_read_input_tokens ?? usage.input_tokens_details?.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? cached;
+        written = usage.cache_creation_input_tokens ?? written;
       }
       output = usage.output_tokens ?? usage.completion_tokens ?? output;
     }
@@ -470,7 +473,11 @@ async function readAnswer(res, signal, options, turn) {
   if (streaming && !complete) throw new ApiError('Stream interrupted. Check usage before trying again.');
   if (!turn && !result.text.trim()) throw new ApiError('Provider returned no text. Try a text model.');
   if (report) result.text = report.finish(result.text);
-  if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) result.usage = { input, output };
+  if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) {
+    result.usage = { input, output };
+    if (Number.isSafeInteger(cached) && cached > 0 && cached <= input) result.usage.cached = cached;
+    if (Number.isSafeInteger(written) && written > 0 && written + (result.usage.cached || 0) <= input) result.usage.written = written;
+  }
   return result;
 }
 
@@ -663,8 +670,9 @@ async function runTools(options, route, data) {
       if (reply.quota) result.quota = reply.quota;
       if (reply.usage) {
         result.usage ??= { input: 0, output: 0 };
-        for (const k of ['input', 'output']) {
-          result.usage[k] += reply.usage[k];
+        for (const k of ['input', 'output', 'cached', 'written']) {
+          if (reply.usage[k] === undefined) continue;
+          result.usage[k] = (result.usage[k] || 0) + reply.usage[k];
           requireCall(Number.isSafeInteger(result.usage[k]));
         }
       }

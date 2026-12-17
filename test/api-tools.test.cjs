@@ -151,7 +151,7 @@ test('Claude Messages reconstructs streaming tool inputs and returns a native to
     { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 6 } },
     { type: 'message_stop' }),
     { content: [{ type: 'text', text: 'Eight.' }], stop_reason: 'end_turn', usage: { input_tokens: 9, output_tokens: 2 } });
-  assert.deepEqual(await run({ id: 'anthropic' }), { text: 'Eight.', usage: { input: 25, output: 8 } });
+  assert.deepEqual(await run({ id: 'anthropic' }), { text: 'Eight.', usage: { input: 25, output: 8, cached: 5 } });
   assert.deepEqual(deltas, ['Eight.']);
   assert.deepEqual(invocations, [{ name: entry.name, args }]);
   assert.deepEqual(requests[1].body.tools, [{ name: entry.name, description: entry.description, input_schema: schema }]);

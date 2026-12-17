@@ -45,6 +45,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.21.0': 'Spending estimates and dollar limits. ',
   '0.20.2': 'Close and update waits for Gambit to close fully. ',
 }[version] || '';
 const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
