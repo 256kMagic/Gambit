@@ -237,7 +237,7 @@ function sidebar() {
     btn('files','folder','Open files <kbd>Ctrl O</kbd>')+
     btn('search','search','Search chats <kbd>Ctrl K</kbd>')+
     btn('projects','folders','Projects'+(state.project?'<small class="ell">'+esc(state.project.name)+'</small>':'<kbd>Ctrl P</kbd>'))+
-    btn('swarm','swarm','Swarm'+(swarmActive()?'<small id="swarmBadge">Live</small>':'<kbd>Ctrl G</kbd>'),swarmActive()?'selected':'')+btn('studio','spark','Create')+btn('library','grid','Tool library <kbd>Ctrl J</kbd>')+btn('usage','usage','Usage')+
+    btn('swarm','swarm','Swarm'+(swarmActive()?'<small id="swarmBadge">Live</small>':'<kbd>Ctrl G</kbd>'),swarmActive()?'selected':'')+btn('studio','spark','Create')+btn('library','grid','Tool library <kbd>Ctrl J</kbd>')+btn('schedules','clock','Scheduled')+btn('usage','usage','Usage')+
     btn('extensions','box','Plugins &amp; MCP <kbd>Ctrl Shift M</kbd>')+
     btn('sites','globe','Browser <kbd>Ctrl Shift B</kbd>')+btn('connect','plug','Connections')+btn('import','import','Import chat');
   chatHistory();
@@ -1093,6 +1093,7 @@ async function act(op,arg='') {
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
     case 'remoteApprovals': return remoteUI.panel();
+    case 'schedules':case 'scheduleNew':case 'scheduleEdit':case 'scheduleSave':case 'scheduleOpen':case 'scheduleDelete':case 'scheduleDeleteConfirm':case 'scheduleRun': return scheduleUI.act(op,arg);
     case 'remoteTest': return remoteUI.test();
     case 'remoteSave': return remoteUI.save();
     case 'branchCreate':case 'branchMerge':case 'branchKeep':case 'branchDiscard':case 'branchDiscardConfirm': return branchUI.act(op);
@@ -1343,6 +1344,7 @@ document.addEventListener('drop',e=>{
 });
 window.relay.onEvent((key,value)=>{
   if(key==='update'&&state){state.update=value;notices();return;}
+  if(key==='schedules'){scheduleUI.update(value);return;}
   if(key==='updateProgress'){
     const el=document.getElementById('updProgress');
     if(el)el.textContent='Downloading… '+(value.total?Math.floor(100*value.done/value.total)+'% · ':'')+(value.done/1048576).toFixed(1)+' MB';

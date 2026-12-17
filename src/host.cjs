@@ -13,6 +13,7 @@ const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
 const worktrees = require('./worktrees.cjs');
 const remoteApprovals = require('./remote-approvals.cjs');
+const schedules = require('./schedules.cjs');
 const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
 const { assistedCli } = require('./extension-turn.cjs');
@@ -79,6 +80,7 @@ class Host {
     try { this.db.prefs.prices = costs.checkOverrides(this.db.prefs.prices); } catch { delete this.db.prefs.prices; }
     for (const t of this.db.threads) if (t.worktree !== undefined && !(t.folder && worktrees.valid(t.worktree))) delete t.worktree;
     swarm.recover(this.db);
+    schedules.restore(this.db);
     for(const u of this.db.usage)if(u.planning&&u.state==='pending')u.state='interrupted';
     this.clis = {};
     this.sessions = {};
@@ -94,6 +96,7 @@ class Host {
     this.listing = {};
     this.diagnostics = new Diagnostics();
     this.extensions = new Extensions(this);
+    this.scheduler = new schedules.Scheduler(this);
     this.remote = new remoteApprovals.RemoteApprovals({ getPrefs: () => this.db.prefs,
       log: () => this.diagnostics.record({ provider: 'system', kind: 'check', outcome: 'error', code: 'REMOTE_APPROVAL' }) });
     // Say once that Gambit was updated, however it was installed. A new profile is not an update.
@@ -108,11 +111,12 @@ class Host {
   // their own foreground workflows, independent of other chats' replies.
   get active() { return this.exclusive || this.jobs.get(this.db.active)?.controller || null; }
   set active(controller) { this.exclusive = controller; }
-  get workingCount() { return this.jobs.size + Number(!!this.exclusive); }
+  get workingCount() { return this.jobs.size + Number(!!this.exclusive) + (this.scheduler?.running.size || 0); }
   get edits(){return workspace.access(this).accessLevel!=='read';}
   stopAll() {
     this.exclusive?.abort();
     for(const job of this.jobs.values())job.controller.abort();
+    this.scheduler?.stopAll();
   }
   // A short profile transaction can roll back its snapshot, e.g. if an
   // attachment fails validation. Finish background replies only after it
@@ -273,7 +277,7 @@ class Host {
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
-      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs) };
+      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list() };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
   updateView() {
@@ -592,6 +596,12 @@ class Host {
     if (op === 'diagnostics') return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir) };
     if (op === 'clearDiagnostics') { this.diagnostics.clear(); crashLog.clear(this.dir); return { version, entries: [], crashes: [] }; }
     if (op === 'chatOverview') return this.chatOverview(data.uuids);
+    if (op === 'schedules') return this.scheduler.list();
+    if (op === 'scheduleRun') {
+      check(!this.lock, 'Finish the current action first.');
+      await this.scheduler.run(data.task, Date.now(), true);
+      return this.view();
+    }
     if (op === 'remoteTest') return this.runForeground(() => this.remote.test(data));
     if (op === 'spendDetail') return { summary: costs.summary(this.db), projects: costs.projects(this.db),
       chat: costs.chatCost(chat, this.db.prefs), prices: costs.settings(this.db.prefs).prices };
@@ -794,6 +804,8 @@ class Host {
           case 'projectDetach':case 'projectFiles':case 'swarmPublish':await workspace.command(this,op,data,staged);break;
           case 'mediaSettings': studio.settings(this,data); break;
           case 'colabSettings': colabUsage.settings(db,data); break;
+          case 'scheduleSave': this.scheduler.save(data); break;
+          case 'scheduleDelete': this.scheduler.remove(data.task); break;
           case 'remoteSettings':
             db.prefs.remote = remoteApprovals.checkSettings(data);
             break;

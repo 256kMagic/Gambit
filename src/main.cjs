@@ -55,7 +55,10 @@ else {
         .then(found => { if (found.found?.newer && !win.isDestroyed()) host.push('update', { version: found.found.version }); })
         .catch(() => {}), 15000);
       const timer=setInterval(()=>host.poll(),600000);
-      win.once('closed',()=>clearInterval(timer));
+      // Scheduled tasks check every 30 seconds and catch up once after a start.
+      const scheduled=setInterval(()=>host.scheduler.tick().catch(()=>{}),30000);
+      setTimeout(()=>host.scheduler.tick().catch(()=>{}),20000);
+      win.once('closed',()=>{clearInterval(timer);clearInterval(scheduled);});
     }
   }).catch(e => {
     dialog.showErrorBox('Unable to open Gambit',e.message + '\nYour existing profile has been left in place.');

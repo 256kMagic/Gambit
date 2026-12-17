@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.24.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.25.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.25.0** — **Scheduled tasks.** Choose **Scheduled** in the sidebar to have an assistant answer a saved prompt on chosen days and times, or every few hours, for example a weekday-morning summary of a project. Runs are read-only, use no MCP tools or history, respect send budgets, spending limits and a per-task daily cost cap, and post to the task's own chat with a notification.
 
 **New in 0.24.0** — **Approve from another device.** **Settings → Remote approvals** can send each tool-call and command approval to a relay you run, such as a Telegram bridge, over SSH with your existing keys. Approve or Deny there or in Gambit; the first answer wins. Cards carry only the assistant, the action type and the tool name. Off by default.
 
@@ -233,6 +235,20 @@ Gambit opens no network port. It runs the relay command over SSH, using your SSH
 | `<command> ping` | none | `{"ok":true}`, optionally with a `name` |
 
 Command lines, tool arguments, file paths and message text never leave this PC. Chat titles are sent only if you choose, because Gambit takes them from your first message. A relay that forwards cards to a chat service also shares this text with that service.
+
+## Scheduled tasks
+
+Choose **Scheduled** in the sidebar, then **New task**. Give it a name and a prompt, pick an assistant and optionally a model, and choose days and a time or a number of hours between runs. For Codex, Claude Code and Antigravity, you can let the assistant read the current chat's project folder.
+
+| Rule | Detail |
+|---|---|
+| Read-only | Agents run with read-only access. Gambit offers no MCP tools or reviewed commands, and asks the assistant not to change anything. |
+| Fresh each time | Each run sends the saved prompt alone, without earlier answers, so its cost stays predictable. |
+| Own chat | Answers go to a chat named **Scheduled · *task*** and you get a notification. Gambit never switches your open chat. |
+| Limits | Runs count toward the assistant's daily send budget and spending limits. Each task can have its own daily cost cap, required for the OpenAI API, Claude API and Nyquest. A run that would pass a limit is skipped and noted, never queued. |
+| Missed runs | Gambit must be open. If it was closed at the scheduled time, the task runs once when Gambit opens, within six hours. Older missed runs are skipped. |
+
+**Run now** starts a task immediately. A task that is already running never starts a second time.
 
 ## Native tools and websites
 

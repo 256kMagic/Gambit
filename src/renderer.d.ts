@@ -51,6 +51,7 @@ declare const colabUI: any;
 declare const spendUI: any;
 declare const branchUI: any;
 declare const remoteUI: any;
+declare const scheduleUI: any;
 declare const browserWorkspace: any;
 
 declare function icon(name: string, size?: number): string;
