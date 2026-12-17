@@ -49,6 +49,7 @@ declare const websiteTools: any[];
 declare const extensionUI: { action(op: string, arg?: string): Promise<any>; review(key: string, value: any, force?: boolean): void };
 declare const colabUI: any;
 declare const spendUI: any;
+declare const branchUI: any;
 declare const browserWorkspace: any;
 
 declare function icon(name: string, size?: number): string;

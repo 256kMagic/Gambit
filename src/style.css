@@ -377,3 +377,8 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .spendProjects{display:grid;gap:6px;margin-bottom:10px}
 .spendProjects>div{display:grid;grid-template-columns:1fr auto 70px;gap:12px;align-items:center;padding:7px 10px;background:var(--well);border-radius:9px;font-size:13px}
 .spendProjects small{color:var(--sub);text-align:right}
+/* Work on a branch (0.22) */
+#tools .branchBtn{max-width:150px}
+#tools .branchBtn:not(.selected){max-width:36px}
+.branchFiles{margin:6px 0 10px;padding:8px 12px 8px 26px;background:var(--well);border-radius:9px;font-size:12.5px;max-height:180px;overflow:auto}
+.branchFiles li{margin:2px 0}

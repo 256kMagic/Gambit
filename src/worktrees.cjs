@@ -1,0 +1,146 @@
+'use strict';
+// "Work on a branch": a chat can give its agent a separate git worktree on a
+// new branch, so several chats can change one repository at once without
+// touching each other's files or yours. The worktree lives in Gambit's
+// profile folder. Merging runs in your own checkout only when it has no
+// uncommitted changes to tracked files and git reports no conflicts first.
+// Commits made here use your git identity and run your hooks.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { git } = require('./checkpoints.cjs');
+
+const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+const PREFIX = 'gambit/';
+
+function slug(text) {
+  const s = String(text || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase()
+    .replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '');
+  return s || 'work';
+}
+const lines = out => String(out).split('\n').map(x => x.trim()).filter(Boolean);
+const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+
+// The repository that contains a chat's folder, or a clear reason it cannot branch.
+async function inspect(folder) {
+  if (!folder || !path.isAbsolute(folder) || folder.startsWith('\\\\')) throw Error('Choose a local project folder first.');
+  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw Error('The project folder is unavailable.');
+  let out;
+  try { out = await git(['rev-parse', '--is-inside-work-tree', '--show-toplevel', '--git-common-dir'], { cwd: folder }); }
+  catch { throw Error('This folder is not in a git repository. Branches need git. Initialise one with git init, or keep working in the folder.'); }
+  const [inside, top, common] = lines(out);
+  if (inside !== 'true' || !top) throw Error('This folder is not inside a git work tree.');
+  const root = fs.realpathSync(top);
+  const prefix = path.relative(root, fs.realpathSync(folder));
+  if (prefix.startsWith('..')) throw Error('The project folder is outside its repository.');
+  const head = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], { cwd: root }).catch(() => '')).trim();
+  if (!SHA.test(head)) throw Error('This repository has no commits yet. Make a first commit, then start a branch.');
+  const branch = (await git(['branch', '--show-current'], { cwd: root })).trim();
+  const dirty = lines(await git(['status', '--porcelain', '--untracked-files=no'], { cwd: root })).length;
+  return { root, prefix, head, branch, dirty, common: path.resolve(root, common || '.git') };
+}
+
+async function create({ folder, profileDir, title, uuid }) {
+  const repo = await inspect(folder);
+  const short = crypto.createHash('sha256').update(String(uuid) + Date.now()).digest('hex').slice(0, 6);
+  const branch = PREFIX + slug(title) + '-' + short;
+  await git(['check-ref-format', '--branch', branch], { cwd: repo.root }).catch(() => { throw Error('Could not name the branch.'); });
+  const base = path.join(profileDir, 'worktrees');
+  fs.mkdirSync(base, { recursive: true });
+  const dir = path.join(base, slug(path.basename(repo.root)).slice(0, 24) + '-' + short);
+  if (fs.existsSync(dir)) throw Error('A branch folder with this name already exists. Try again.');
+  await git(['worktree', 'add', '--quiet', '-b', branch, dir, repo.head], { cwd: repo.root });
+  const work = repo.prefix ? path.join(dir, repo.prefix) : dir;
+  fs.mkdirSync(work, { recursive: true });
+  return { root: repo.root, path: dir, folder: work, branch, base: repo.head, baseBranch: repo.branch, at: Date.now(), dirtyAtStart: repo.dirty };
+}
+
+function valid(wt) {
+  return !!wt && typeof wt === 'object' && ['root', 'path', 'folder', 'branch', 'base'].every(k => typeof wt[k] === 'string' && wt[k]) &&
+    SHA.test(wt.base) && wt.branch.startsWith(PREFIX) && path.isAbsolute(wt.path) && path.isAbsolute(wt.root) &&
+    path.isAbsolute(wt.folder) && !path.relative(wt.path, wt.folder).startsWith('..');
+}
+function check(wt) {
+  if (!valid(wt)) throw Error('This chat has no branch.');
+  if (!fs.statSync(wt.path, { throwIfNoEntry: false })?.isDirectory()) throw Error('The branch folder is missing. Discard the branch or start a new one.');
+}
+
+async function status(wt) {
+  check(wt);
+  const opts = { cwd: wt.path };
+  const [ahead, changed, untracked, rootBranch, rootDirty, head] = await Promise.all([
+    git(['rev-list', '--count', wt.base + '..HEAD'], opts),
+    git(['diff', '--name-only', wt.base], opts),
+    git(['ls-files', '--others', '--exclude-standard'], opts),
+    git(['branch', '--show-current'], { cwd: wt.root }),
+    git(['status', '--porcelain', '--untracked-files=no'], { cwd: wt.root }),
+    git(['rev-parse', 'HEAD'], opts)
+  ]);
+  const uncommitted = lines(await git(['status', '--porcelain'], opts)).length;
+  const files = [...new Set([...lines(changed), ...lines(untracked)])];
+  return { branch: wt.branch, baseBranch: wt.baseBranch || '', commits: Number(ahead.trim()) || 0, files: files.slice(0, 200), fileCount: files.length,
+    uncommitted, into: rootBranch.trim(), intoDirty: lines(rootDirty).length, head: head.trim().slice(0, 9) };
+}
+
+// Commit anything the agent left uncommitted in the branch folder.
+async function commitAll(wt, message) {
+  const opts = { cwd: wt.path, hooks: true };
+  if (!lines(await git(['status', '--porcelain'], opts)).length) return false;
+  await git(['add', '--all'], opts);
+  await git(['commit', '--quiet', '-m', message], opts).catch(error => { throw Error('git commit failed: ' + error.message); });
+  return true;
+}
+
+// Files that would conflict, using git's in-memory merge. Nothing is written
+// to either working tree.
+async function conflicts(root, branch) {
+  try {
+    await git(['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', branch], { cwd: root });
+    return [];
+  } catch (error) {
+    // Exit code 1 means conflicts. The first line is the tree, then one file per line.
+    if (error.gitCode !== 1) throw error;
+    const names = lines(error.stdout || '').slice(1);
+    return names.length ? [...new Set(names)].slice(0, 200) : ['(unknown files)'];
+  }
+}
+
+async function merge(wt, { message } = {}) {
+  check(wt);
+  const text = typeof message === 'string' && message.trim() ? message.trim() : 'Gambit: work on ' + wt.branch;
+  if (text.length > 4000 || text.includes('\0')) throw Error('Enter a shorter commit message.');
+  const into = (await git(['branch', '--show-current'], { cwd: wt.root })).trim();
+  if (!into) throw Error('Your project checkout is not on a branch. Switch to a branch, then merge.');
+  if (lines(await git(['status', '--porcelain', '--untracked-files=no'], { cwd: wt.root })).length) {
+    throw Error('Your project folder has uncommitted changes. Commit or stash them, then merge.');
+  }
+  const committed = await commitAll(wt, text);
+  const ahead = Number((await git(['rev-list', '--count', 'HEAD..' + wt.branch], { cwd: wt.root })).trim()) || 0;
+  if (!ahead) return { merged: false, committed, into, reason: 'Nothing new to merge.' };
+  const clash = await conflicts(wt.root, wt.branch);
+  if (clash.length) return { merged: false, committed, into, conflicts: clash };
+  await git(['merge', '--no-ff', '--no-edit', '-m', 'Merge ' + wt.branch + ' into ' + into, wt.branch], { cwd: wt.root, hooks: true })
+    .catch(async error => {
+      await git(['merge', '--abort'], { cwd: wt.root }).catch(() => {});
+      throw Error('git merge failed and was undone: ' + error.message);
+    });
+  const hash = (await git(['rev-parse', '--short', 'HEAD'], { cwd: wt.root })).trim();
+  return { merged: true, committed, into, hash, commits: ahead };
+}
+
+// Remove the branch folder. Keep the branch unless asked to delete it.
+async function remove(wt, { deleteBranch = false, force = false } = {}) {
+  if (!valid(wt)) throw Error('This chat has no branch.');
+  const present = fs.statSync(wt.path, { throwIfNoEntry: false })?.isDirectory();
+  if (present && !force && lines(await git(['status', '--porcelain'], { cwd: wt.path })).length) {
+    throw Error('The branch folder has uncommitted changes. Merge or keep them first, or choose Discard.');
+  }
+  if (present) await git(['worktree', 'remove', ...(force ? ['--force'] : []), wt.path], { cwd: wt.root });
+  else await git(['worktree', 'prune'], { cwd: wt.root }).catch(() => {});
+  if (deleteBranch) await git(['branch', '-D', wt.branch], { cwd: wt.root }).catch(error => {
+    if (!/not found/i.test(error.message)) throw error;
+  });
+  return { removed: true, branch: wt.branch, deleted: deleteBranch };
+}
+
+module.exports = { inspect, create, status, merge, remove, valid, conflicts, commitAll, slug, same, PREFIX };

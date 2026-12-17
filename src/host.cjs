@@ -11,6 +11,7 @@ const { parseChats } = require('./import.cjs');
 const colabUsage = require('./colab-usage.cjs');
 const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
+const worktrees = require('./worktrees.cjs');
 const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
 const { assistedCli } = require('./extension-turn.cjs');
@@ -75,6 +76,7 @@ class Host {
     // Drop spending settings a damaged or hand-edited profile cannot use.
     try { this.db.prefs.spend = costs.checkLimits(this.db.prefs.spend || {}); } catch { delete this.db.prefs.spend; }
     try { this.db.prefs.prices = costs.checkOverrides(this.db.prefs.prices); } catch { delete this.db.prefs.prices; }
+    for (const t of this.db.threads) if (t.worktree !== undefined && !(t.folder && worktrees.valid(t.worktree))) delete t.worktree;
     swarm.recover(this.db);
     for(const u of this.db.usage)if(u.planning&&u.state==='pending')u.state='interrupted';
     this.clis = {};
@@ -310,10 +312,15 @@ class Host {
       // The CLI already holds the conversation. Send only the new request.
       if(resume)Object.assign(report,{prompt:field(input,32000).trim(),compacted:0,skipped:0,bytes:Buffer.byteLength(field(input,32000).trim())});
     }
+    if(chat.worktree&&chat.folder&&agents.includes(chat.id)&&!contextOnly&&!report.native?.resume){
+      report.prompt='This chat works on the git branch '+JSON.stringify(chat.worktree.branch)+' in its own folder, separate from the main project checkout. Read and edit files only in the current working folder.\n\n'+report.prompt;
+      report.bytes=Buffer.byteLength(report.prompt);
+    }
+    if(chat.worktree)report.branch=chat.worktree.branch;
     return { ...report, tool, signature: keyFor(chat, report, this.config(chat.id), tool) };
   }
   // Where an agent works for this chat: its own branch folder when it has one.
-  workFolder(chat){return chat.folder||'';}
+  workFolder(chat){return chat.folder&&chat.worktree?chat.worktree.folder:chat.folder||'';}
   agentCwd(chat,contextOnly){
     if(chat.folder&&!contextOnly)return chat.folder;
     check(/^[a-f0-9-]{36}$/.test(chat.uuid),'Invalid chat identifier.');
@@ -340,6 +347,8 @@ class Host {
       cwd=this.agentCwd(chat,contextOnly);
       fs.mkdirSync(cwd,{recursive:true});
     }
+    if(agent&&chat.folder&&chat.worktree&&!contextOnly)check(fs.statSync(cwd,{throwIfNoEntry:false})?.isDirectory(),
+      'The branch folder for this chat is missing. Open Branch to discard it or start a new one.');
     // Two agents editing one folder at once overwrite each other's work.
     const editing=agent&&allowEdits&&!!chat.folder&&!contextOnly?path.resolve(cwd).toLowerCase():'';
     if(editing){
@@ -486,6 +495,46 @@ class Host {
     }
     return this.view();
   }
+  // Branch folders change git state, so they run one at a time, never while
+  // this chat or anything editing the same repository is replying.
+  async branchCommand(op, data) {
+    const chat = current(this.db);
+    check(data.uuid === chat.uuid, 'Chat changed.');
+    check(!this.exclusive && !this.lock && !this.jobs.has(chat.uuid), 'Finish or stop the current request first.');
+    check(agents.includes(chat.id) && chat.folder, 'Choose a project folder and Codex, Claude or Antigravity first.');
+    const busy = root => [...this.jobs.values()].some(j => j.editing && (j.editing.startsWith(path.resolve(root).toLowerCase())));
+    return this.runForeground(async () => {
+      if (op === 'branchCreate') {
+        check(!chat.worktree, 'This chat already has a branch.');
+        const wt = await worktrees.create({ folder: chat.folder, profileDir: this.dir, title: chat.title, uuid: chat.uuid });
+        // Another command may have changed the profile while git ran.
+        const target = this.db.threads.find(t => t.uuid === data.uuid);
+        if (!target || target.worktree || target.folder !== chat.folder) {
+          await worktrees.remove(wt, { deleteBranch: true, force: true }).catch(() => {});
+          throw Error('Chat changed. Try again.');
+        }
+        target.worktree = wt;
+        delete target.native;
+        try { this.save(); } catch (error) { delete target.worktree; await worktrees.remove(wt, { deleteBranch: true, force: true }).catch(() => {}); throw error; }
+        return { view: this.view(), worktree: wt, status: await worktrees.status(wt).catch(() => null) };
+      }
+      const wt = chat.worktree;
+      check(wt, 'This chat has no branch.');
+      if (op === 'branchMerge') {
+        check(!busy(wt.root) && !busy(wt.path), 'Wait for replies editing this project to finish before merging.');
+        const result = await worktrees.merge(wt, { message: data.message });
+        return { result, view: this.view(), status: await worktrees.status(wt).catch(() => null) };
+      }
+      check(!busy(wt.path), 'Wait for the reply to finish first.');
+      const discard = op === 'branchDiscard';
+      check(!discard || data.confirm === true, 'Confirm that the branch and its unmerged work should be deleted.');
+      const result = await worktrees.remove(wt, { deleteBranch: discard, force: discard });
+      const target = this.db.threads.find(t => t.uuid === data.uuid);
+      if (target?.worktree?.path === wt.path) { delete target.worktree; delete target.native; }
+      this.save();
+      return { result, view: this.view() };
+    });
+  }
   async command(op, data = {}) {
     const db = this.db, chat = current(db);
     const { id, text } = data;
@@ -604,6 +653,17 @@ class Host {
       if (next.length) this.images.set(chat.uuid, next); else this.images.delete(chat.uuid);
       return this.view();
     }
+    if (op === 'branchStatus') {
+      check(data.uuid === chat.uuid, 'Chat changed.');
+      if (!chat.worktree) {
+        if (!chat.folder || !agents.includes(chat.id)) return { worktree: null, error: 'Choose a project folder and Codex, Claude or Antigravity first.' };
+        try { const repo = await worktrees.inspect(chat.folder); return { worktree: null, repo: { branch: repo.branch, dirty: repo.dirty } }; }
+        catch (error) { return { worktree: null, error: error.message }; }
+      }
+      try { return { worktree: chat.worktree, status: await worktrees.status(chat.worktree) }; }
+      catch (error) { return { worktree: chat.worktree, error: error.message }; }
+    }
+    if (op === 'branchCreate' || op === 'branchMerge' || op === 'branchKeep' || op === 'branchDiscard') return this.branchCommand(op, data);
     if (op === 'checkpointDiff' || op === 'checkpointRevert' || op === 'checkpointCommit') {
       check(data.uuid === chat.uuid, 'Chat changed.');
       const cp = data.turn === 'failed' ? chat.failedCheckpoint
@@ -835,12 +895,14 @@ class Host {
           case 'rename': chat.title = field(text,120).trim() || 'New chat'; break;
           case 'star': chat.starred = !chat.starred; break;
           case 'delete':
+            check(!chat.worktree,'This chat has its own branch. Merge, keep or discard the branch before deleting the chat.');
             db.threads = db.threads.filter(t => t.uuid !== chat.uuid);
             if (!db.threads.length) db.threads.push(thread());
             db.active = db.threads[0].uuid;
             break;
           case 'notes': chat.notes = field(text,8000).trim(); break;
           case 'folder': {
+            check(!chat.worktree,'This chat works on a branch of its folder. Merge, keep or discard the branch before changing folders.');
             const fresh=!chat.folder;
             workspace.detach(this);
             chat.folder = staged.item;

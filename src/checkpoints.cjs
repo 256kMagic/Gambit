@@ -30,7 +30,7 @@ function git(args, { cwd, gitDir, workTree, env = {}, input, encoding = 'utf8', 
       cwd, encoding, maxBuffer, windowsHide: true, timeout: 120_000,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C', ...env }
     }, (error, stdout, stderr) => {
-      if (error) reject(Object.assign(new Error(String(stderr || error.message).trim().split('\n')[0] || 'git failed'), { gitCode: error.code }));
+      if (error) reject(Object.assign(new Error(String(stderr || error.message).trim().split('\n')[0] || 'git failed'), { gitCode: error.code, stdout }));
       else resolve(stdout);
     });
     if (input !== undefined) child.stdin.end(input);

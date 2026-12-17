@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.21.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.22.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.22.0** — **Work on a branch.** In a git project, the branch button beside the folder gives a chat its own copy of the repository on a new `gambit/…` branch, so several chats can change one repository at once without touching each other or your checkout. When the work is ready, **Merge** commits anything uncommitted on the branch and merges it into your checked-out branch if git finds no conflicts. Or keep the branch for later, or discard it. Nothing is pushed.
 
 **New in 0.21.0** — **Usage → Spending** estimates what each reply cost from the tokens the assistant reported, using built-in list prices for current Claude and OpenAI models that you can override. Direct API connections show a charge; Codex, Claude Code and Antigravity sign-ins show the API-equivalent value, usually covered by your plan. Set daily and monthly dollar limits for the OpenAI API, Claude API and Nyquest, with a warning at your alert threshold and an optional stop. Two chats can no longer edit the same project folder at the same time. Crashes and unhandled errors are now recorded, scrubbed of paths and names, under **Usage → Diagnostics**.
 
@@ -176,6 +178,20 @@ In a git project, snapshots are hidden commits under `refs/gambit/` in that repo
 In the same window, click any line to comment on it. **Send comments** puts them in the message box for the same assistant, so you can check them before sending. **Ask another assistant to review** switches the chat to the assistant you pick and drafts a review request with the diff. In a git project, **Commit these changes** commits only this reply's files that are still in place, optionally on a new branch. It uses your git name and runs your hooks. Other staged work stays staged, and nothing is pushed.
 
 Only one chat at a time can edit a project folder. If another chat is already editing it, Gambit asks you to wait. Read-only chats in the same folder can still run.
+
+### Work on a branch
+
+To run several editing chats on one git repository, click the branch button beside the folder and choose **Start branch**. Gambit creates a new `gambit/…` branch from your current commit and checks it out in a separate folder inside its profile (a git worktree). That chat's agent reads and edits only there, so other chats and your own checkout are untouched. Uncommitted changes in your folder are not copied, so commit them first if the agent needs them. Undo snapshots and **Review and undo** work in the branch folder too.
+
+Click the branch button again to see the files and commits on the branch:
+
+| Action | What happens |
+|---|---|
+| **Merge into …** | Commits any uncommitted work on the branch with your git name and hooks, then merges it into the branch checked out in your project folder. Gambit first asks git whether the merge would conflict. If it would, nothing changes and Gambit lists the files, so you can ask the agent to merge your branch into its own and resolve them. Your folder must have no uncommitted changes to tracked files. |
+| **Keep branch** | Removes the branch folder and returns the chat to your project folder. The branch stays in your repository. |
+| **Discard** | Deletes the branch folder and the branch, including unmerged work. |
+
+Nothing is pushed. A chat with a branch cannot change folders or be deleted until you merge, keep or discard it.
 
 Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
 
