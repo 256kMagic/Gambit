@@ -104,6 +104,24 @@ async function conflicts(root, branch) {
     return names.length ? [...new Set(names)].slice(0, 200) : ['(unknown files)'];
   }
 }
+// The branch as it would be after committing, as a dangling commit. Uses a
+// temporary index, so the branch, its index and its files are unchanged.
+async function pending(wt) {
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gambit-wt-'));
+  try {
+    const env = { GIT_INDEX_FILE: path.join(tmp, 'index'), GIT_AUTHOR_NAME: 'Gambit', GIT_AUTHOR_EMAIL: 'gambit@localhost',
+      GIT_COMMITTER_NAME: 'Gambit', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
+    const opts = { cwd: wt.path, env };
+    await git(['read-tree', 'HEAD'], opts);
+    await git(['add', '--all'], opts);
+    const tree = (await git(['write-tree'], opts)).trim();
+    return (await git(['commit-tree', tree, '-p', 'HEAD', '-m', 'Gambit conflict check'], opts)).trim();
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+// Conflicts for a branch including any work its agent has not committed yet.
+async function branchConflicts(wt, uncommitted) {
+  return conflicts(wt.root, uncommitted ? await pending(wt) : wt.branch);
+}
 
 async function merge(wt, { message } = {}) {
   check(wt);
@@ -143,4 +161,35 @@ async function remove(wt, { deleteBranch = false, force = false } = {}) {
   return { removed: true, branch: wt.branch, deleted: deleteBranch };
 }
 
-module.exports = { inspect, create, status, merge, remove, valid, conflicts, commitAll, slug, same, PREFIX };
+// A fast yes/no for previews: is this folder in a git repository with a commit?
+function hasCommits(folder) {
+  try {
+    require('node:child_process').execFileSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+      { cwd: folder, stdio: 'ignore', windowsHide: true, timeout: 15_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } });
+    return true;
+  } catch { return false; }
+}
+
+// Merge order for several branches of one repository: clean merges first,
+// smaller first, and a note where two branches changed the same file.
+async function plan(items) {
+  const rows = [];
+  for (const item of items) {
+    try {
+      const s = await status(item.wt);
+      const clash = s.commits || s.uncommitted ? await branchConflicts(item.wt, s.uncommitted) : [];
+      rows.push({ id: item.id, branch: item.wt.branch, files: s.files, fileCount: s.fileCount, commits: s.commits, uncommitted: s.uncommitted,
+        conflicts: clash, into: s.into, intoDirty: s.intoDirty });
+    } catch (error) { rows.push({ id: item.id, branch: item.wt?.branch || '', error: error.message, files: [], fileCount: 0, conflicts: [] }); }
+  }
+  for (const row of rows) {
+    row.overlaps = rows.filter(o => o !== row && !o.error).map(o => ({ id: o.id, files: row.files.filter(f => o.files.includes(f)) }))
+      .filter(o => o.files.length).map(o => ({ id: o.id, files: o.files.slice(0, 20) }));
+  }
+  const ready = rows.filter(r => !r.error && (r.commits || r.uncommitted));
+  ready.sort((a, b) => (a.conflicts.length > 0) - (b.conflicts.length > 0) || a.overlaps.length - b.overlaps.length || a.fileCount - b.fileCount);
+  ready.forEach((r, i) => { r.order = i + 1; });
+  return rows;
+}
+
+module.exports = { hasCommits, plan, branchConflicts, inspect, create, status, merge, remove, valid, conflicts, commitAll, slug, same, PREFIX };

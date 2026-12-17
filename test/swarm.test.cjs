@@ -352,3 +352,58 @@ test('report collisions preserve the existing file and the answer without anothe
   assert.equal(fs.readFileSync(path.join(path.dirname(calls[0].cwd),'codex.md'),'utf8'),'Existing report');
   await assert.rejects(cmd('swarmPublish',{runId:state.swarms[0].uuid,worker:'codex'}));
 });
+
+test('branches: each coding worker edits its own git branch of the source, and merges follow a suggested order', async t => {
+  for (const [k, v] of Object.entries({ GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@t' })) process.env[k] ??= v;
+  const { git } = require('../src/checkpoints.cjs');
+  const { host, cmd, source, calls, controls, start, review } = await fixture(t);
+  await assert.rejects(review({ branches: true }), /Create files/);
+  const run = args => git(args, { cwd: source });
+  await run(['init', '--quiet', '-b', 'main']);
+  await run(['config', 'core.autocrlf', 'false']);
+  fs.writeFileSync(path.join(source, 'shared.txt'), 'base\n');
+  await run(['add', '-A']);
+  await run(['commit', '--quiet', '-m', 'start']);
+  t.after(() => git(['worktree', 'prune'], { cwd: source }).catch(() => {}));
+  controls.reply = async request => {
+    if (request.allowEdits) {
+      // Codex adds a file. Claude edits the shared file.
+      if (request.prompt.includes('Investigate codex') && request.prompt.endsWith('Investigate codex')) fs.writeFileSync(path.join(request.cwd, 'codex.txt'), 'c\n');
+      else fs.writeFileSync(path.join(request.cwd, 'shared.txt'), 'claude\n');
+    }
+    return { text: 'done', usage: { input: 1, output: 1 } };
+  };
+  const preview = await review({ write: true, branches: true });
+  assert.equal(preview.branches, true);
+  for (const w of preview.workers.filter(x => agents.includes(x.id))) assert.match(w.prompt, /your own git branch/);
+  await start({ write: true, branches: true });
+  const record = host.db.swarms[0];
+  assert.equal(record.branches, true);
+  const codex = record.workers.find(w => w.id === 'codex'), claude = record.workers.find(w => w.id === 'claude');
+  assert.match(codex.branch.branch, /^gambit\/swarm-codex-/);
+  assert.equal(calls.find(c => c.id === 'codex').cwd, codex.branch.folder);
+  assert.equal(record.workers.find(w => w.id === 'nyquest').branch, undefined);
+  assert.match(host.db.threads[0].turns.at(-1).answer, /Branches to review and merge/);
+  assert.equal(fs.readFileSync(path.join(source, 'shared.txt'), 'utf8'), 'base\n');
+  // Meanwhile the user changes the same file on main, so Claude's branch conflicts.
+  fs.writeFileSync(path.join(source, 'shared.txt'), 'mine\n');
+  await run(['commit', '--quiet', '-am', 'mine']);
+  const rows = await cmd('swarmBranches', { runId: record.uuid });
+  const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+  assert.equal(byId.codex.order, 1);
+  assert.equal(byId.claude.order, 2);
+  assert.deepEqual(byId.claude.conflicts, ['shared.txt']);
+  const merged = await cmd('swarmBranchMerge', { runId: record.uuid, worker: 'codex' });
+  assert.equal(merged.result.merged, true);
+  assert.equal(fs.readFileSync(path.join(source, 'codex.txt'), 'utf8'), 'c\n');
+  assert.equal(host.db.swarms[0].workers.find(w => w.id === 'codex').branch.merged.into, 'main');
+  const clash = await cmd('swarmBranchMerge', { runId: record.uuid, worker: 'claude' });
+  assert.deepEqual(clash.result.conflicts, ['shared.txt']);
+  assert.equal(fs.readFileSync(path.join(source, 'shared.txt'), 'utf8'), 'mine\n');
+  await assert.rejects(cmd('swarmBranchRemove', { runId: record.uuid, worker: 'claude', discard: true }), /Confirm/);
+  await cmd('swarmBranchRemove', { runId: record.uuid, worker: 'claude', discard: true, confirm: true });
+  await cmd('swarmBranchRemove', { runId: record.uuid, worker: 'codex' });
+  assert(!fs.existsSync(codex.branch.path) && !fs.existsSync(claude.branch.path));
+  assert.equal((await run(['branch', '--list', claude.branch.branch])).trim(), '');
+  assert.match(await run(['branch', '--list', codex.branch.branch]), /gambit/);
+});

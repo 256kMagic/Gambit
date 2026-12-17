@@ -3,6 +3,7 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { agents, current, labels, packet, providers } = require('./core.cjs');
 const projects = require('./projects.cjs');
+const worktrees = require('./worktrees.cjs');
 
 // Only the encrypted profile contains durable Swarm state. Each live run owns
 // a separate cancellation controller for the team and for each provider.
@@ -39,9 +40,9 @@ function excerpt(text, limit) {
 }
 
 function prepare(host, input) {
-  const { goal: raw, assignments, write = false, includeChat = false, includeFiles = false, inspect = false, lead = '' } = input || {};
+  const { goal: raw, assignments, write = false, includeChat = false, includeFiles = false, inspect = false, lead = '', branches = false } = input || {};
   const goal = field(raw, 8000, 'a shared goal');
-  check([includeChat, includeFiles, inspect, write].every(v => typeof v === 'boolean'), 'Review Swarm access settings.');
+  check([includeChat, includeFiles, inspect, write, branches].every(v => typeof v === 'boolean'), 'Review Swarm access settings.');
   check(Array.isArray(assignments) && assignments.length >= 1 && assignments.length <= providers.length,
     'Choose one to seven workers.');
   const ids = [...assignments].map(a => a?.id);
@@ -52,6 +53,12 @@ function prepare(host, input) {
   const context = host.projectContext();
   check(context?.dir, 'Choose a project first.');
   if (inspect && ids.some(id => agents.includes(id))) projects.verifySource(context.source);
+  if (branches) {
+    check(write, 'Turn on Create files to let coding assistants work on branches.');
+    check(context.source, 'Link the project to a source folder in a git repository to use branches.');
+    projects.verifySource(context.source);
+    check(worktrees.hasCommits(context.source), 'The linked source folder is not in a git repository with at least one commit.');
+  }
   const { connections, usage, configs } = host.view();
   const team = assignments.map(({id, task}) => ({id, task:field(task, 2000, 'a task for ' + labels[id])}));
   const roster = team.map(w => '- ' + labels[w.id] + ' — ' + w.task).join('\n');
@@ -65,9 +72,12 @@ function prepare(host, input) {
     let scope = 'Respond with text only.';
     if (cli) {
       scope = write && !synthesis
-        ? 'Create deliverables only in your private current working directory. Never write outside it. In your report, list the relative paths you created.'
+        ? branches
+          ? 'Edit the project directly in your current working folder. It is your own git branch of the project repository, separate from the other workers, and will be reviewed and merged later. Never write outside it. In your report, list the files you changed.'
+          : 'Create deliverables only in your private current working directory. Never write outside it. In your report, list the relative paths you created.'
         : 'Read only. Do not create, edit or delete files.';
-      if (!inspect) scope += ' Do not inspect any other folder.';
+      if (branches && write && !synthesis) scope += ' Do not inspect any other folder.';
+      else if (!inspect) scope += ' Do not inspect any other folder.';
       else if (write) scope += ' If accessible, use "' + context.source + '" as a read-only reference folder.';
       else scope += ' You may inspect the current project folder.';
     }
@@ -101,7 +111,7 @@ function prepare(host, input) {
     check(space >= ids.length * 500, 'Shorten input or remove a snapshot to leave room for the lead report.');
     leadPrompt = compose(lead, body + '.'.repeat(space)).slice(0, -space);
   }
-  const review = { goal, project:context.dir, includeChat, includeFiles, inspect, write, lead, workers, leadPrompt,
+  const review = { goal, project:context.dir, includeChat, includeFiles, inspect, write, branches, lead, workers, leadPrompt,
     leadWarning:!!lead && projected(lead, 2) };
   // Include configuration revisions, never credentials. Changing an account,
   // project, budget or reviewed prompt invalidates the old authorization.
@@ -174,18 +184,31 @@ async function run(host, input) {
   check(!host.active && !host.lock, 'Finish or stop the current request first.');
   const { review, chat, context, space } = prepare(host, input);
   check(input.signature === review.signature, 'The Swarm changed. Preview again before starting.');
-  const { goal, project, lead, write, inspect, includeChat, includeFiles } = review;
+  const { goal, project, lead, write, inspect, includeChat, includeFiles, branches } = review;
   const ids = review.workers.map(w => w.id);
   const db = host.db;
   const uuid = randomUUID();
   const options = new Map(review.workers.map(({id, model, effort}) => [id, {...host.options(id), model, effort}]));
+  // Branch folders first. If any cannot be created, nothing is sent.
+  const trees = new Map();
+  if (branches) {
+    try {
+      for (const id of ids.filter(i => agents.includes(i))) {
+        trees.set(id, await worktrees.create({ folder: context.source, profileDir: host.dir, title: 'swarm ' + id, uuid: uuid + id }));
+      }
+    } catch (error) {
+      for (const wt of trees.values()) await worktrees.remove(wt, { deleteBranch: true, force: true }).catch(() => {});
+      throw error;
+    }
+  }
   const folders = projects.createRun(project, uuid, ids);
   const controller = new AbortController();
   const members = new Map(ids.map(id => [id, new AbortController()]));
   const record = {
-    uuid, chatId:chat.uuid, project, goal, write, inspect, includeChat, includeFiles, lead,
+    uuid, chatId:chat.uuid, project, goal, write, inspect, includeChat, includeFiles, lead, ...(branches && { branches:true }),
     status:'running', started:Date.now(), ended:null, summary:'',
-    workers:review.workers.map(({id, task, model, effort}) => ({id, task, model, effort, status:'queued', answer:'', error:''}))
+    workers:review.workers.map(({id, task, model, effort}) => ({id, task, model, effort, status:'queued', answer:'', error:'',
+      ...(trees.has(id) && { branch:trees.get(id) })}))
   };
   if (lead) {
     const { model, effort } = record.workers.find(w => w.id === lead);
@@ -248,7 +271,7 @@ async function run(host, input) {
       const args = { ...options.get(id), prompt, signal, onStatus, onDelta, allowEdits:cli && write && !synthesis };
       if (cli) {
         args.cwd = inspect && !write ? projects.verifySource(context.source) :
-          synthesis ? projects.location(project, 'worker', uuid, id) : folders.workers[id];
+          synthesis ? projects.location(project, 'worker', uuid, id) : worker.branch ? worker.branch.folder : folders.workers[id];
       }
       signal.addEventListener('abort', abort, { once:true });
       const response = await Promise.race([cli ? host.cli.runCli(args) : host.api.runApi(args), stopped.promise]);
@@ -290,7 +313,11 @@ async function run(host, input) {
   db.swarms = pruneSwarms([record, ...(db.swarms || [])]);
   db.usage = [...db.usage.filter(e => e.at >= record.started - retention), ...entries];
   try { host.save(); }
-  catch (error) { Object.assign(db, previous); throw error; }
+  catch (error) {
+    Object.assign(db, previous);
+    for (const wt of trees.values()) await worktrees.remove(wt, { deleteBranch: true, force: true }).catch(() => {});
+    throw error;
+  }
   active.set(host, { controller, members });
   host.active = controller;
   try {
@@ -313,6 +340,15 @@ async function run(host, input) {
     const notes = [];
     if (successful.length !== ids.length) notes.push('Completed ' + successful.length + ' of ' + ids.length + ' worker tasks.');
     if (lead && record.synthesis.status !== 'done') notes.push('The final synthesis was unavailable. Showing individual reports.');
+    if (trees.size) {
+      const lines = [];
+      for (const w of record.workers.filter(x => x.branch)) {
+        const st = await worktrees.status(w.branch).catch(() => null);
+        if (st) Object.assign(w.branch, { fileCount: st.fileCount, commits: st.commits, uncommitted: st.uncommitted });
+        lines.push('- ' + labels[w.id] + ': ' + w.branch.branch + (st ? ' (' + st.fileCount + ' file' + (st.fileCount === 1 ? '' : 's') + ' changed)' : ''));
+      }
+      notes.push('Branches to review and merge from the Swarm window:\n' + lines.join('\n'));
+    }
     const answer = [...notes, record.summary || reports(record, 100000, true)].join('\n\n');
     report('gambit', '# ' + goal + '\n\n' + answer);
     record.status = controller.signal.aborted || record.workers.every(w => w.status === 'cancelled') ? 'cancelled'
@@ -332,4 +368,43 @@ async function run(host, input) {
   return host.view();
 }
 
-module.exports = { preview, run, stop, recover, usageOf, problem };
+function branchRecord(host, runId, id) {
+  const record = (host.db.swarms || []).find(r => r.uuid === runId);
+  check(record, 'This Swarm run is no longer available.');
+  check(!pending.has(record.status), 'Wait for the Swarm to finish.');
+  if (id === undefined) return { record };
+  const worker = record.workers.find(w => w.id === id);
+  check(worker?.branch && worktrees.valid(worker.branch), 'This worker has no branch.');
+  return { record, worker };
+}
+async function branches(host, { runId }) {
+  const { record } = branchRecord(host, runId);
+  const items = record.workers.filter(w => w.branch && !w.branch.removed && worktrees.valid(w.branch)).map(w => ({ id: w.id, wt: w.branch }));
+  const rows = await worktrees.plan(items);
+  for (const w of record.workers.filter(x => x.branch)) {
+    const row = rows.find(r => r.id === w.id);
+    if (!row) rows.push({ id: w.id, branch: w.branch.branch, removed: !!w.branch.removed, merged: w.branch.merged || null, files: [], fileCount: 0, conflicts: [], overlaps: [] });
+    else row.merged = w.branch.merged || null;
+  }
+  return rows;
+}
+async function branchMerge(host, { runId, worker: id, message }) {
+  const { record, worker } = branchRecord(host, runId, id);
+  check(!worker.branch.removed, 'This branch folder was removed.');
+  check(!host.exclusive && ![...host.jobs.values()].some(j => j.editing && j.editing.startsWith(worker.branch.root.toLowerCase())),
+    'Wait for replies editing this project to finish before merging.');
+  const result = await worktrees.merge(worker.branch, { message: typeof message === 'string' && message.trim() ? message : 'Swarm: ' + labels[id] + ' · ' + record.goal.slice(0, 80) });
+  if (result.merged) { worker.branch.merged = { hash: result.hash, into: result.into, at: Date.now() }; host.save(); }
+  return result;
+}
+async function branchRemove(host, { runId, worker: id, discard = false, confirm = false }) {
+  const { worker } = branchRecord(host, runId, id);
+  check(!discard || confirm === true, 'Confirm that the branch and its unmerged work should be deleted.');
+  if (!worker.branch.removed) await worktrees.remove(worker.branch, { deleteBranch: discard, force: discard });
+  worker.branch.removed = true;
+  if (discard) worker.branch.deleted = true;
+  host.save();
+  return { removed: true, branch: worker.branch.branch, deleted: discard };
+}
+
+module.exports = { preview, run, stop, recover, usageOf, problem, branches, branchMerge, branchRemove };

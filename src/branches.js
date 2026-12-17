@@ -31,9 +31,10 @@ const branchUI=(()=>{
       '<label>Commit message for uncommitted changes<input id="branchMessage" maxlength="4000" value="'+esc('Gambit: '+state.chat.title)+'"></label>'+
       '<p><b>Merge</b> commits any uncommitted work on the branch with your git name and hooks, then merges it into <b>'+esc(s.into||'your branch')+'</b> if git finds no conflicts. Nothing is pushed. '+
       '<b>Keep branch</b> removes the branch folder and returns this chat to your project folder, keeping the branch for later. <b>Discard</b> deletes the folder and the branch.</p>'+
-      (s.intoDirty?'<div class="notice warn">Commit or stash the changes in your project folder before merging.</div>':''),
+      (s.intoDirty?'<div class="notice warn">Commit or stash the changes in your project folder before merging.</div>':'')+
+      (s.conflicts?.length?'<div class="notice warn">Merging now would conflict in '+plural(s.conflicts.length,'file')+': '+esc(s.conflicts.slice(0,5).join(', '))+'. Ask the agent to merge '+esc(s.into)+' into its branch and resolve them.</div>':''),
       btn('branchDiscard','trash','Discard','danger')+btn('branchKeep','folder','Keep branch','outline')+
-      (ready&&s.into&&!s.intoDirty?btn('branchMerge','check','Merge into '+esc(s.into),'primary'):''),true);
+      (ready&&s.into&&!s.intoDirty&&!s.conflicts?.length?btn('branchMerge','check','Merge into '+esc(s.into),'primary'):''),true);
   }
   async function act(op){
     const uuid=state.chat.uuid;

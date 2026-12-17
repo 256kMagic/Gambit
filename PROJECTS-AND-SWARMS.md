@@ -75,6 +75,12 @@ All selected workers receive the goal, saved brief and assignment list. API work
 | **Inspect project files** | Allow coding clients to inspect the working folder. In a write-enabled run they receive its path as a reference, which their own restrictions can block. Use snapshots for specific files every worker needs. |
 | **Create files** | Start each coding client in a separate task directory and enable its edit mode there. API workers still return text. No automatic source merge takes place. |
 
+### Swarms on branches
+
+When the project is linked to a source folder in a git repository, turn on **Create files** and **Work on branches**. Each coding assistant then gets its own new `gambit/swarm-…` branch of that repository, checked out in a separate folder in Gambit's profile, and edits the project there. API workers still return text. Your checkout is not changed during the run.
+
+When the run finishes, choose **Branches** in the Swarm window. For each branch, Gambit lists the changed files, asks git whether merging it into your checked-out branch would conflict, including work the agent did not commit, and notes files that another worker also changed. It suggests an order: clean merges first, then smaller changes. **Merge** commits the branch's uncommitted work with your git name and hooks, then merges it if there are no conflicts. Your project folder must have no uncommitted changes to tracked files. After each merge, the others are checked again. **Keep branch** removes the branch folder and keeps the branch. **Discard** deletes both. Nothing is pushed.
+
 Use only trusted folders. The separate directories help avoid conflicting writes. Actual tool and filesystem access depends on the installed clients and Windows permissions. Check reports and generated files before running code. Briefs, reports and deliverables are ordinary Windows files. Your encrypted Gambit profile stores the local transcript, run history and connection secrets. Website histories, downloads and scheduled jobs remain separate.
 
 ## Follow up

@@ -591,6 +591,14 @@ class Host {
     if (op === 'spendDetail') return { summary: costs.summary(this.db), projects: costs.projects(this.db),
       chat: costs.chatCost(chat, this.db.prefs), prices: costs.settings(this.db.prefs).prices };
     if (op === 'swarmStop') return swarm.stop(this,data.worker);
+    if (op === 'swarmBranches') return swarm.branches(this, data);
+    if (op === 'swarmBranchMerge' || op === 'swarmBranchRemove') {
+      check(!this.lock, 'Finish the current action first.');
+      return this.runForeground(async () => {
+        const result = op === 'swarmBranchMerge' ? await swarm.branchMerge(this, data) : await swarm.branchRemove(this, data);
+        return { result, rows: await swarm.branches(this, data), view: this.view() };
+      });
+    }
     if (op === 'projects') return workspace.projects(this);
     if (op === 'projectWeb') {
       const {id,route}=require('./project-catalog.cjs').page(this,data.key);
@@ -660,7 +668,11 @@ class Host {
         try { const repo = await worktrees.inspect(chat.folder); return { worktree: null, repo: { branch: repo.branch, dirty: repo.dirty } }; }
         catch (error) { return { worktree: null, error: error.message }; }
       }
-      try { return { worktree: chat.worktree, status: await worktrees.status(chat.worktree) }; }
+      try {
+        const status = await worktrees.status(chat.worktree);
+        const conflicts = status.commits || status.uncommitted ? await worktrees.branchConflicts(chat.worktree, status.uncommitted).catch(() => []) : [];
+        return { worktree: chat.worktree, status: { ...status, conflicts } };
+      }
       catch (error) { return { worktree: chat.worktree, error: error.message }; }
     }
     if (op === 'branchCreate' || op === 'branchMerge' || op === 'branchKeep' || op === 'branchDiscard') return this.branchCommand(op, data);

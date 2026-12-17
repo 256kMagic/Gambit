@@ -53,6 +53,10 @@ function teamControls(){
     $(field).disabled=!allAgents;
     $(field).checked=d[key];
   }
+  const canBranch=allAgents&&d.write&&!!state.project?.source;
+  if(!canBranch)d.branches=false;
+  $('#swarmBranches').disabled=!canBranch;
+  $('#swarmBranches').checked=!!d.branches;
   $('#team .team-hint').textContent=n? n+' parallel task'+(n===1?'':'s')+(d.lead?' + 1 synthesis':''):'Pick assistants below';
   for(const id of all){
     const active=ids.includes(id);
@@ -110,6 +114,7 @@ function teamConfig(fresh=false) {
     ${flag('swarmChat','Include this chat','History, notes and attached text',d.includeChat)}
     ${flag('swarmInspect','Inspect project files','Share the source path with coding agents',d.inspect)}
     ${flag('swarmWrite','Create files','Separate working folder per agent',d.write)}
+    ${flag('swarmBranches','Work on branches','Each coding agent edits its own git branch of the linked source',d.branches)}
     </div>
     <div class="finish-line"><label for="swarmLead">Final report</label><select id="swarmLead"></select><span class="team-hint"></span></div>
     <p class="team-note">Each assistant gets the brief. API connections receive text. Websites require a manual handoff.</p>
@@ -124,7 +129,8 @@ function teamConfig(fresh=false) {
     if($('#swarmFiles')){$('#swarmFiles').checked=d.includeChat||d.includeFiles;$('#swarmFiles').disabled=d.includeChat;}
   };
   if($('#swarmFiles'))$('#swarmFiles').onchange=e=>d.includeFiles=e.target.checked;
-  $('#swarmWrite').onchange=e=>d.write=e.target.checked;
+  $('#swarmWrite').onchange=e=>{d.write=e.target.checked;teamControls();};
+  $('#swarmBranches').onchange=e=>d.branches=e.target.checked;
   $('#swarmInspect').onchange=e=>d.inspect=e.target.checked;
   for(const e of document.querySelectorAll('#team input[data-worker]'))e.onchange=()=>{
     d.selected=all.filter(id=>$('#team [data-worker="'+id+'"]').checked);
@@ -152,7 +158,7 @@ function memberSettings(id){
 }
 function teamInput(){
   const d=teamDraft;
-  return {goal:d.goal.trim(),lead:d.lead,write:d.write,includeChat:d.includeChat,includeFiles:d.includeFiles,inspect:d.inspect,
+  return {goal:d.goal.trim(),lead:d.lead,write:d.write,includeChat:d.includeChat,includeFiles:d.includeFiles,inspect:d.inspect,branches:!!d.branches,
     assignments:d.selected.map(id=>({id,task:(d.tasks[id]??roleFor(id)).trim()}))};
 }
 async function reviewTeam(){
@@ -176,7 +182,7 @@ async function reviewTeam(){
     <div class="review-notes">
     <p><b>${lead?'Final pass by '+lead:'Gambit collects the results'}</b> · ${lead?'This sends successful replies, including work from other providers, to '+lead+' in an additional request.':'No extra model request.'}</p>
     <p>${input.inspect?'Coding assistants may read and send files from '+esc(state.project.source)+' to their providers. Only use trusted folders.':'Project source access is off. Coding assistants start in separate empty folders.'}
-    ${input.write?'Each coding assistant can write in its own task folder. Its permissions may block the source path. Use attached snapshots to share specific files. Review agent changes.':'The CLIs use their read-only or planning controls.'}</p>
+    ${input.branches?'Each coding assistant edits its own new git branch of '+esc(state.project.source)+' in a separate folder. Your checkout is not changed. Review and merge each branch from the Swarm window afterwards.':input.write?'Each coding assistant can write in its own task folder. Its permissions may block the source path. Use attached snapshots to share specific files. Review agent changes.':'The CLIs use their read-only or planning controls.'}</p>
     <p>Each request counts toward usage and may incur charges. Reports and generated files are ordinary files in the project’s Swarm folder. The result joins this conversation.</p>
     </div></div>`,btn('swarmBack','','Edit tasks','outline')+btn('swarmStart','swarm','Start swarm','primary'),true);
   dlg.classList.add('team-modal');
@@ -224,7 +230,7 @@ function board(run){
     <div class="job-grid">${run.workers.map(w=>showJob(w,false,run)).join('')}${run.synthesis?showJob(run.synthesis,true,run):''}</div>
     <p>${active?'Closing this panel keeps the swarm running. You can reopen it from the sidebar.':'Publish copies one worker’s report and files into Deliverables. Your project source stays in place.'}</p></div>`;
   modal('Swarm',info,active?btn('dismiss','','Hide','outline')+btn('swarmCancel','stop','Stop all','danger'):
-    btn('swarmFolder','folder','Run folder','outline')+btn('swarmHistory','history','History','outline')+
+    btn('swarmFolder','folder','Run folder','outline')+(run.workers.some(w=>w.branch)?btn('swarmBranches','branch','Branches','outline'):'')+btn('swarmHistory','history','History','outline')+
     (run.workers.some(w=>w.status!=='done')?btn('swarmRetry','sync','Retry unfinished','outline'):'')+
     btn('swarmReuse','swarm','Reuse tasks','outline')+btn('dismiss','check','Done','primary'),true);
   dlg.classList.add('team-modal');
@@ -306,6 +312,8 @@ async function swarmAction(op,arg){
       draw(next);return teamConfig();
     }
     case 'swarmStart':return startTeam();
+    case 'swarmBranches':return swarmBranchView();
+    case 'swarmBranchMerge':case 'swarmBranchKeep':case 'swarmBranchDiscard':case 'swarmBranchDiscardConfirm':return swarmBranchAct(op,arg);
     case 'swarmFolder':return call('projectReveal',{area:arg?'worker':'run',runId:boardRun.uuid,worker:arg||undefined});
     case 'swarmCopy':await call('copy',arg==='synthesis'?boardRun.summary:boardRun.workers.find(w=>w.id===arg).answer);return say('Copied');
     case 'swarmPublish':{
@@ -321,6 +329,50 @@ async function swarmAction(op,arg){
       return teamConfig();
     }
   }
+}
+
+// Branches from a swarm run: suggested merge order, conflicts and overlaps.
+async function swarmBranchView(rows){
+  const run=boardRun;
+  rows??=await call('swarmBranches',{runId:run.uuid});
+  if(boardRun!==run)return;
+  const files=(list,n)=>list.length?'<ul class="branchFiles">'+list.slice(0,8).map(f=>'<li class="ell">'+esc(f)+'</li>').join('')+(n>8?'<li>…and '+(n-8)+' more</li>':'')+'</ul>':'';
+  const card=r=>{
+    const name=metalabel(r.id);
+    const state_=r.merged?'Merged into '+esc(r.merged.into)+' · '+esc(r.merged.hash):r.removed?'Branch folder removed':r.error?esc(r.error):
+      !(r.commits||r.uncommitted)?'No changes':r.conflicts.length?r.conflicts.length+' conflicting file'+(r.conflicts.length===1?'':'s')+' with '+esc(r.into):'Merges cleanly into '+esc(r.into);
+    const actions=r.removed||r.error?'':
+      ((r.commits||r.uncommitted)&&!r.merged&&!r.conflicts.length&&!r.intoDirty?btn('swarmBranchMerge','check','Merge','primary','',r.id):'')+
+      btn('swarmBranchKeep','folder','Keep branch','outline','',r.id)+btn('swarmBranchDiscard','trash','Discard','danger','',r.id);
+    return '<section class="job-card"><div class="job-top">'+logo(r.id,23)+'<b>'+(r.order?r.order+'. ':'')+name+'</b><span class="grow"></span><small class="ell">'+esc(r.branch)+'</small></div>'+
+      '<small>'+state_+(r.fileCount?' · '+r.fileCount+' file'+(r.fileCount===1?'':'s'):'')+'</small>'+
+      (r.conflicts.length?files(r.conflicts,r.conflicts.length):files(r.files||[],r.fileCount||0))+
+      (r.overlaps?.length?'<p class="project-error">Also changed by '+r.overlaps.map(o=>esc(metalabel(o.id))+' ('+o.files.length+')').join(', ')+'. Merge one, then check the other again.</p>':'')+
+      '<div class="job-actions"><span class="grow"></span>'+actions+'</div></section>';
+  };
+  const order=rows.filter(r=>r.order).sort((a,b)=>a.order-b.order);
+  const dirty=rows.find(r=>r.intoDirty);
+  modal('Swarm branches','<div class="workspace"><h3>'+esc(run.goal)+'</h3>'+
+    (order.length?'<p>Suggested order: '+order.map(r=>esc(metalabel(r.id))).join(' → ')+'. Clean merges and smaller changes go first. Gambit checks for conflicts before each merge and changes nothing if it finds any.</p>':'<p>No branch has changes to merge.</p>')+
+    (dirty?'<div class="notice warn">Your project folder has uncommitted changes. Commit or stash them before merging.</div>':'')+
+    '<div class="job-grid">'+[...order,...rows.filter(r=>!r.order)].map(card).join('')+'</div>'+
+    '<p>Merging commits any uncommitted work on the branch with your git name and hooks, then merges it into your checked-out branch. Nothing is pushed. For a conflict, ask a coding assistant to merge your branch into that worker’s branch and resolve it.</p></div>',
+    btn('swarmView','swarm','Back to run','outline','',run.uuid)+btn('dismiss','','Done','primary'),true);
+}
+async function swarmBranchAct(op,id){
+  const runId=boardRun.uuid;
+  if(op==='swarmBranchDiscard')return modal('Discard this branch?','<p>'+esc(metalabel(id))+'’s branch folder and branch are deleted, including unmerged work.</p>',
+    btn('swarmBranches','','Cancel','outline')+btn('swarmBranchDiscardConfirm','trash','Discard branch','danger','',id));
+  say(op==='swarmBranchMerge'?'Merging…':'Updating…');
+  const r=await call(op==='swarmBranchMerge'?'swarmBranchMerge':'swarmBranchRemove',
+    {runId,worker:id,...(op!=='swarmBranchMerge'&&{discard:op==='swarmBranchDiscardConfirm',confirm:op==='swarmBranchDiscardConfirm'})});
+  draw(r.view);
+  boardRun=state.swarms.find(s=>s.uuid===runId)||boardRun;
+  if(r.result.conflicts?.length)say('Merge stopped: '+r.result.conflicts.length+' conflicting file(s). Nothing changed.');
+  else if(r.result.merged)say('Merged into '+r.result.into+' · '+r.result.hash);
+  else if(r.result.reason)say(r.result.reason);
+  else say(r.result.deleted?'Branch discarded':'Branch kept');
+  return swarmBranchView(r.rows);
 }
 
 let plannerInput,planningNow=false,planSequence=0;

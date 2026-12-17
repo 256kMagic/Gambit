@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.22.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.23.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.23.0** — **Swarms on branches.** With **Create files** and **Work on branches** on, each coding assistant in a swarm edits its own new git branch of the project's linked source, instead of an empty task folder. Afterwards, **Branches** in the Swarm window shows each branch's files, flags files that two workers both changed, checks each branch for conflicts with your checked-out branch, and suggests a merge order. Merge, keep or discard each branch.
 
 **New in 0.22.0** — **Work on a branch.** In a git project, the branch button beside the folder gives a chat its own copy of the repository on a new `gambit/…` branch, so several chats can change one repository at once without touching each other or your checkout. When the work is ready, **Merge** commits anything uncommitted on the branch and merges it into your checked-out branch if git finds no conflicts. Or keep the branch for later, or discard it. Nothing is pushed.
 
