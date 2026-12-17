@@ -1,8 +1,31 @@
-# Gambit implementation plan and verification
+# Gambit plan
 
-**Windows x64 prototype** · The original 0.5 implementation plan and verification record follow. For the current build, see [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.25.2.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
-The goal is to move an ongoing project between ChatGPT/Codex, Claude, Antigravity and Nyquest without rebuilding the conversation. One shared timeline is the primary way to work. An integrated terminal and optional provider sites cover specialized workflows.
+The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
+
+## Working on Gambit from more than one PC
+
+- Run `git pull` before starting and push when done. Commit authorship is `Michael Simpson <mike@256kmagic.com>`.
+- Either PC may release. `tools/prepare-installer.cjs` and `tools/publish-release.cjs` run `tools/release-guard.cjs`, which refuses when the PC is behind GitHub, has uncommitted changes, is off `main`, or would reuse a released version.
+- Release steps: bump the version (`package.json`, `package-lock.json`, `src/whats-new.cjs`, README, SETUP, START-HERE), add the installed build's `Gambit.exe` and `app.asar` hashes to `tools/installer.nsi`, `npm run check`, `npm test`, `npm run build`, the packaged UI tests (`electron test/<name>.cjs --archive`), `prepare-installer`, `makensis`, the `.sha256` file, notes in `dist/release/notes-<version>.md`, tag, push, `publish-release`.
+- Installed copies update from **Settings → Updates** using the public GitHub Releases. Since 0.21.0, Setup is started through WMI after Gambit closes, and each step is written to `launch.log` beside the download. The first live end-to-end update was 0.25.1 → 0.25.2.
+
+## Status toward 1.0
+
+| Stage | Scope | Status |
+|---|---|---|
+| 0. Finished work | Picture attachments, no review popup for ordinary sends | Done (0.17.6) |
+| 1. Review and undo | Snapshot before edits, per-reply diff, revert reply/file/hunk, line comments, review by another assistant, commit and branch | Done (0.18.0–0.19.0) |
+| Updates | Settings → Updates from GitHub Releases or a folder, checksum check, progress, "updated" notice, reliable Setup launch | Done (0.18.1–0.21.0); verified live 0.25.1 → 0.25.2 |
+| 2. Separate work areas | Branch worktrees for chats (0.22) and swarm workers with conflict checks (0.23), notifications (0.20), spending limits and same-folder guard (0.21), scheduled read-only tasks (0.25) | Mostly done. Remaining: **Compare** (one prompt to 2–3 assistants on separate branches, side by side, keep one) and a single **inbox** for approvals and finished background work |
+| Remote approvals | Telegram cards (0.25.1); command risk levels, High risk approved only in Gambit, optional command line (0.25.2) | Done |
+| 3. One agent engine | Local Gambit MCP server for Codex, Claude Code and Antigravity, so reviewed tools need no text protocol or 12-call cap; read/search/edit/reviewed-command tools for API, Nyquest and local models; token-based handoff sizing with a running summary; show AGENTS.md and CLAUDE.md; optional per-project memory | **Next** |
+| 4. One workspace | Ctrl+K command palette, one activity and review panel, Create/Browser/Colab as panels, code highlighting, maths and diagrams, web preview pane with screenshots, voice input | Planned |
+| 5. Install and sign | electron-builder installer and updates instead of the hand-kept NSIS script and hash list, code signing (certificate or Azure Trusted Signing), CLI compatibility tests in CI | Planned |
+| Colab | Phase A live verification and Phase B idle and burn-rate guardrails (Decision 6) | Planned |
+
+Out of scope for 1.0: hosted cloud agents and phone access beyond approvals, because they need a hosted service.
 
 ## What informed the design
 
@@ -76,7 +99,7 @@ Reserve the first set of usage events before dispatch and persist each terminal 
 
 Connect Gambit to hosted Google Colab notebooks (backed by Google AI Ultra compute unit benefits) through the pinned [Google Colab MCP server](https://github.com/googlecolab/colab-mcp) (`colab-mcp 1.0.1`, commit `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`, isolated Python 3.13 environment under `dist/tools/colab` installed by `tools/install-colab.ps1`). Keep **Colab hosted runtimes** strictly separate from **Google Cloud (GCP) runtimes**, which are billed separately through GCP; Gambit guides users to select **Connect to a hosted runtime** and leave the Google Cloud runtime option unselected for Ultra compute tasks.
 
-### Current state in Gambit 0.17.4
+### State as of 0.17.4
 
 - **MCP integration & notebook scoping** (`src/extensions.cjs`, `src/colab-usage.cjs`, `src/colab.js`, `src/main.cjs`, `src/host.cjs`, `src/ui.js`): Built-in `gambit-colab` server with `/colab`, `/colab project` and `/colab usage`. Supports per-project Drive notebook links (experimental) and scratchpad fallback, single-project bridge ownership (`otherProject` guard), per-call approval, shared tool selections across Codex, Claude and Antigravity in the same chat, and a 15-minute cell wait with no automatic retry.
 - **Usage gauges & caps**: Sidebar inspector card (`colabCard`), Usage modal row (`usageRow`), and `/colab usage` modal showing:
@@ -97,19 +120,7 @@ Connect Gambit to hosted Google Colab notebooks (backed by Google AI Ultra compu
 - Keep future Colab work scoped to `src/colab-usage.cjs`, `src/colab.js`, Colab tests and docs (`PLAN.md`, `EXTENSIONS.md`). Avoid touching unrelated core files (`src/updater.cjs`, `src/storage.cjs`, `package.json`, `build.cjs`) while other assistants are shipping release/updater/UI work.
 - Validate any Colab code change with `npm run check`, `node --test test/colab-usage.test.cjs test/cloud-usage.test.cjs test/colab-extension.test.cjs`, and `npm test`, and stage Windows builds with `node build.cjs --stage` before updating `dist/Gambit`.
 
-## Delivery sequence
-
-| Stage | Acceptance check | Status |
-|---|---|---|
-| 1. Inventory and contract checks | Detect local executables, inspect available flags and identify credentials needed. | Done. Existing Codex and Claude Code found. Google CLI 1.5.30 added in the application tools folder and verified by manifest SHA-512 and Google signature. |
-| 2. Shared workspace | Create, search, import and export chats. Preserve notes, snapshots, drafts and permission boundaries. | Implemented. Tested with synthetic fixtures and a Windows-encrypted temporary profile. |
-| 3. Usage and switching | Separate local budgets from account limits. Warn and suggest a switch. Carry work in both directions. | Implemented. Live Codex and Antigravity limits were returned. The live round trip passed. |
-| 4. Native features | Offer interactive CLI sessions and isolated web panels without silently moving conversations. | Implemented. Windows terminal echo and isolated panel exchange passed with offline fixtures. Live site sign-in and full feature coverage remain unverified. |
-| 5. Account acceptance | Complete a multi-turn live test in each account and check project edits on a disposable working copy. | Partially complete. All three CLIs answered individual tests. Nyquest, direct API accounts and local inference were tested with fixtures. No real project writes were tested. |
-| 6. Release hardening | Sign the app, add migration and backup drills, validate on a second Windows computer and perform longer account tests. | Proposed. This is a private prototype, with no public release. |
-| 7. Google Colab MCP & usage gauges | Install pinned `colab-mcp 1.0.1`, wire reviewed tools + project notebooks + daily cap & manual CCU gauges, and govern multi-assistant compute usage. | Core installed and implemented in 0.15.0–0.17.4 (`dist/tools/colab`, `src/colab-usage.cjs`, `src/colab.js`, `src/extensions.cjs`). Live Drive acceptance and Phase B idle/burn-rate guardrails remain planned. |
-
-## Verification on the development PC
+## Verification record (0.5–0.17)
 
 - **Model choices.** The packaged app displayed nine Codex models, eight Antigravity groups, 13 exact Claude versions and four Claude Code aliases. The desktop test exercised all seven selectors, preserved the draft and restored Codex High after a switch to Antigravity Low. In an earlier build, synthetic live requests succeeded on GPT-6.3-Astra, Claude Sonnet and Gemini 4 Neon with Low requested. This verifies acceptance of those arguments. It does not measure the provider's internal reasoning.
 - **Real conversation test.** Codex answered with one chosen word. Antigravity retained it and appended a second. Codex then returned both words in reverse order. This used three synthetic requests in an empty folder. No user project was selected.
@@ -122,11 +133,3 @@ Connect Gambit to hosted Google Colab notebooks (backed by Google AI Ultra compu
 - **Projects and swarms.** The Windows test used four concurrent simulated providers, a final synthesis, optional planning, scoped text attachments, publication, cancellation, recovery and minimal window dimensions. Separate tests cover all seven connections, malformed assignments, changed briefs, usage and file conflicts. No live paid swarm was started. The project's local folder separation relies on the installed clients for permission enforcement.
 
 - **Google Colab MCP.** Verified pinned `colab-mcp 1.0.1` (Python `3.13.18`, source commit `b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1`) under `dist/tools/colab/runtime/Scripts/colab-mcp.exe`. All 18 unit/integration checks in `test/colab-usage.test.cjs`, `test/cloud-usage.test.cjs` and `test/colab-extension.test.cjs` plus `tools/check.cjs` pass. Live Google AI Ultra Drive-notebook execution and unsandboxed `test/colab-runtime-smoke.cjs` loopback proxy verification remain to be run interactively.
-
-## Next engineering work
-
-1. After Nyquest setup, run a four-provider acceptance conversation with a unique decision, a revised requirement and a file snapshot. Reopen the chat on the first assistant. Require correct recall of the revision and a clear indication of any omitted text.
-2. Add reviewed summaries for very long projects and change detection for file snapshots. Verify recall on projects that exceed the current character cap. Offer project-specific context exclusions.
-3. Add richer attachment types and provider-specific structured tool events where supported. Test file edits and interruption on disposable projects. Offer a per-model usage history where the service supplies enough information.
-4. Before distribution, review bundling rights, update paths, dependency versions, Windows accessibility and code signing. Keep external history synchronization limited to supported vendor interfaces.
-5. Complete Google Colab MCP Phase A (unsandboxed `test/colab-runtime-smoke.cjs` and live Ultra Drive-notebook smoke test) and Phase B (idle-runtime teardown reminder, optional local tier burn-rate estimate beside manual CCU readings, daily `run_code_cell` guard and active bridge owner display) within the isolated Colab files.
