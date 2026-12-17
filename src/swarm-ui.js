@@ -368,11 +368,11 @@ async function swarmBranchAct(op,id){
     {runId,worker:id,...(op!=='swarmBranchMerge'&&{discard:op==='swarmBranchDiscardConfirm',confirm:op==='swarmBranchDiscardConfirm'})});
   draw(r.view);
   boardRun=state.swarms.find(s=>s.uuid===runId)||boardRun;
+  await swarmBranchView(r.rows);
   if(r.result.conflicts?.length)say('Merge stopped: '+r.result.conflicts.length+' conflicting file(s). Nothing changed.');
   else if(r.result.merged)say('Merged into '+r.result.into+' · '+r.result.hash);
   else if(r.result.reason)say(r.result.reason);
   else say(r.result.deleted?'Branch discarded':'Branch kept');
-  return swarmBranchView(r.rows);
 }
 
 let plannerInput,planningNow=false,planSequence=0;

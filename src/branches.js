@@ -42,8 +42,8 @@ const branchUI=(()=>{
       say('Starting a branch…');
       const r=await call('branchCreate',{uuid});
       draw(r.view);
-      say('Working on '+r.worktree.branch);
-      return open();
+      await open();
+      return say('Working on '+r.worktree.branch);
     }
     if(op==='branchMerge'){
       say('Merging…');
@@ -52,9 +52,8 @@ const branchUI=(()=>{
       const m=r.result;
       if(m.conflicts?.length)return modal('Merge stopped','<p>Git found conflicts with <b>'+esc(m.into)+'</b> in '+plural(m.conflicts.length,'file')+'. Nothing in your project folder changed'+(m.committed?'. The branch’s uncommitted work was committed on the branch':'')+'.</p>'+fileList(m.conflicts,m.conflicts.length)+
         '<p>Ask the agent in this chat to merge <b>'+esc(m.into)+'</b> into its branch and resolve the conflicts, then merge again.</p>',btn('dismiss','','Close','primary'));
-      if(!m.merged){say(m.reason||'Nothing to merge');return open();}
-      say('Merged '+plural(m.commits,'commit')+' into '+m.into+' · '+m.hash);
-      return open();
+      await open();
+      return say(m.merged?'Merged '+plural(m.commits,'commit')+' into '+m.into+' · '+m.hash:m.reason||'Nothing to merge');
     }
     if(op==='branchKeep'){
       const r=await call('branchKeep',{uuid});

@@ -47,8 +47,8 @@ const scheduleUI=(()=>{
       days:[...document.querySelectorAll('#schDays [data-day]')].filter(e=>e.checked).map(e=>Number(e.dataset.day)),
       maxCost:cost.value===''?0:cost.valueAsNumber,enabled:$('#schEnabled').checked};
     state=await call('scheduleSave',data);
-    say('Scheduled task saved');
     list();
+    say('Scheduled task saved');
   }
   async function act(op,arg){
     if(op==='schedules')return list();
@@ -59,12 +59,16 @@ const scheduleUI=(()=>{
     if(op==='scheduleDelete'){
       if(!$('#popup [data-do=scheduleDeleteConfirm]'))return modal('Delete this scheduled task?','<p>Its chat and earlier answers stay in your chat list.</p>',btn('schedules','','Cancel','outline')+btn('scheduleDeleteConfirm','trash','Delete','danger','',arg));
     }
-    if(op==='scheduleDeleteConfirm'){state=await call('scheduleDelete',{task:arg});say('Scheduled task deleted');return list();}
+    if(op==='scheduleDeleteConfirm'){state=await call('scheduleDelete',{task:arg});list();return say('Scheduled task deleted');}
     if(op==='scheduleRun'){
       say('Running now…');
       state.schedules=(state.schedules||[]).map(t=>t.id===arg?{...t,running:true}:t);list();
-      try{draw(await call('scheduleRun',{task:arg}));say('Run finished');}
-      finally{state.schedules=await call('schedules');if($('.scheduleRow')||dlg.open)list();}
+      let message='Run finished';
+      try{draw(await call('scheduleRun',{task:arg}));}
+      catch(error){message=error.message;}
+      state.schedules=await call('schedules');
+      if($('.scheduleRow')||dlg.open)list();
+      say(message);
     }
   }
   function update(tasks){
