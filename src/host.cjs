@@ -737,7 +737,7 @@ class Host {
     }
     // Non-mutating I/O and interactive dialogs run under foreground lock without
     // holding `this.transaction`, so finishing background chats never stall.
-    if (['scan','status','login','quota','check','export','pick'].includes(op)) {
+    if (['scan','status','login','install','quota','check','export','pick'].includes(op)) {
       return this.runForeground(async () => {
         const startedAt = Date.now();
         try {
@@ -746,6 +746,15 @@ class Host {
           else if (op === 'login') {
             check(agents.includes(id));
             await this.cli.launchLogin({ id, cwd: this.blank });
+          } else if (op === 'install') {
+            // Install in a visible WinGet window, look again, then open the CLI's own sign-in.
+            check(id === 'claude' || id === 'antigravity', 'Gambit can install Claude Code and Antigravity.');
+            check(!this.clis[id]?.available, labels[id] + ' is already installed.');
+            await this.cli.launchInstall({ id });
+            await this.scan();
+            check(this.clis[id]?.available, labels[id] + ' was not found after installing. Check the install window, then choose Check again.');
+            await this.status(id).catch(() => {});
+            if (this.sessions[id] !== true) await this.cli.launchLogin({ id, cwd: this.blank });
           } else if (op === 'quota') {
             check(id === 'codex' || id === 'antigravity');
             const windows = await this.cli.readQuota({ id, cwd: this.blank });

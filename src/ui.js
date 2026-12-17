@@ -700,7 +700,9 @@ function setup(id=state.chat.id) {
       <div class="path">${esc(c.path)}</div>
       ${c.available&&c.version?'<small>Version '+esc(c.version)+'</small>':''}
       ${c.available&&c.missing?.length?'<div class="notice warn">This '+esc(metalabel(id))+' CLI version no longer lists options Gambit uses: '+esc(c.missing.join(', '))+'. Replies may fail. Update the CLI or Gambit.</div>':''}
-      <div class="row">${c.available?btn('login','plug','Sign in','outline')+btn('status','sync','Check sign-in','outline'):btn('scan','sync','Check again','outline')}</div>`:
+      ${!c.available&&id!=='codex'?'<p>Gambit can install it for you with the publisher’s WinGet package in a window you can watch, then open sign-in. No administrator rights are needed for a per-user install.</p>':''}
+      ${!c.available&&id==='codex'?'<p>Install the Codex app from the Microsoft Store and sign in there. Gambit uses its Codex sign-in.</p>':''}
+      <div class="row">${c.available?btn('login','plug','Sign in','outline')+btn('status','sync','Check sign-in','outline'):(id!=='codex'?btn('install','import','Install and sign in','primary'):'')+btn('scan','sync','Check again','outline')}</div>`:
       `<p>${id==='local'?'Use a running OpenAI-compatible server on this PC.':esc(c.baseUrl)+' · API usage may incur charges.'}</p>
        ${id==='local'?'<label>Server URL<input id="baseUrl" value="'+esc(cfg.baseUrl||c.baseUrl)+'"></label>':''}
        <label>${id==='nyquest'?'Personal access token':'API key'} ${id==='local'?'(optional)':''}<input type="password" id="key" autocomplete="off" placeholder="${c.saved?'Leave blank to keep saved key':c.keyEnv}"></label>
@@ -1127,10 +1129,10 @@ async function act(op,arg='') {
         setup(browseId);say('Connected · '+state.connections[browseId].models.length+' models listed');
       } else { closeDialog();say('Connection settings saved'); }
       break;
-    case 'scan':case 'status':case 'login':
-      say(op==='login'?'Opening sign-in…':'Checking…');
+    case 'scan':case 'status':case 'login':case 'install':
+      say(op==='login'?'Opening sign-in…':op==='install'?'Installing in the window that opened. Close it when it finishes…':'Checking…');
       state=await call(op,{id:browseId});inspector();notices();setup(browseId);
-      if(op==='login')say('Complete sign-in, then use Check sign-in.');
+      if(op==='login'||op==='install')say(op==='install'&&state.sessions?.[browseId]===true?'Installed and signed in':'Complete sign-in in the window that opened, then use Check sign-in.');
       break;
     case 'folder':
       if(state.project||!c.folder)return projects();

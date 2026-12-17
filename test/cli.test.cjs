@@ -741,3 +741,27 @@ test('a tool bridge reaches Codex and Claude Code as a per-run MCP server, never
   assert.ok(!calls.at(-1).args.includes('--mcp-config'));
   assert.equal(calls.at(-1).options.env.MCP_TOOL_TIMEOUT, process.env.MCP_TOOL_TIMEOUT);
 });
+
+test('Install uses only the publisher WinGet packages in a visible window and waits for it to close', async t => {
+  const { installCommand, launchInstall } = require('../src/cli.cjs');
+  assert.match(installCommand('claude'), /winget install --id Anthropic\.ClaudeCode --exact --source winget/);
+  assert.match(installCommand('antigravity'), /winget install --id Google\.AntigravityCLI --exact --source winget/);
+  for (const id of ['claude', 'antigravity']) {
+    const text = installCommand(id);
+    assert.doesNotMatch(text, /irm |iex|Invoke-Expression|Invoke-WebRequest|curl|-ExecutionPolicy/i, 'no downloaded scripts');
+    assert.match(text, /Read-Host/, 'the window stays open until the user closes it');
+  }
+  assert.throws(() => installCommand('codex'), /Microsoft Store or npm/);
+  assert.throws(() => installCommand('constructor'), /can install Claude Code and Antigravity/);
+  const calls = installMock(t, (child, call) => setImmediate(() => child.finish(0)));
+  await launchInstall({ id: 'claude' });
+  const { exe, args, options } = calls.at(-1);
+  assert.match(exe, /powershell\.exe$/i);
+  assert.equal(options.windowsHide, true);
+  const opener = args.at(-1);
+  assert.match(opener, /^Start-Process -FilePath '.+powershell\.exe' -ArgumentList '-NoLogo','-NoProfile','-EncodedCommand','[A-Za-z0-9+/=]+' -WindowStyle Normal -Wait -ErrorAction Stop$/);
+  const encoded = /'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(opener)[1];
+  assert.equal(Buffer.from(encoded, 'base64').toString('utf16le'), installCommand('claude'));
+  installMock(t, child => setImmediate(() => child.finish(1)));
+  await assert.rejects(launchInstall({ id: 'antigravity' }), /Could not open the Antigravity install window/);
+});

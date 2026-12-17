@@ -1,8 +1,9 @@
 'use strict';
 // Shown once after Gambit starts a new version. Update with each release.
 module.exports = {
-  version: '0.26.0',
+  version: '0.26.1',
   items: [
+    "Connections → Install and sign in: Gambit installs Claude Code or Antigravity with the publisher’s WinGet package, then opens its sign-in.",
     "Codex and Claude Code reach your reviewed tools directly: up to 50 reviewed calls in one reply, without restarting. Every call still asks for your approval.",
     "Project command approvals show a risk level. On Telegram, High-risk commands can be denied but approved only in Gambit, and the command line can be included if you choose.",
     "Approve tool calls and project commands from Telegram: Settings → Telegram connects your own bot. The first answer wins.",

@@ -124,6 +124,12 @@ async function findCli(id) {
       return { available: true, path: candidate, detail: name + ' CLI found. Sign-in is checked on use.' };
     }
   }
+  if (!manual) {
+    for (const dir of await savedPath()) {
+      const candidate = path.join(dir, file);
+      if (await isFile(candidate)) return { available: true, path: candidate, detail: name + ' CLI found. Sign-in is checked on use.' };
+    }
+  }
   let detail = manual ? 'Check the executable path in ' + override + '.' :
     'Install the ' + command + ' CLI and sign in.';
   if (!manual && windows && id === 'antigravity') {
@@ -228,6 +234,51 @@ async function launchLogin({ id, cwd }) {
     const failed = () => reject(new Error('Could not open the ' + CLIS[id].name + ' sign-in window.'));
     helper.on('error', failed).on('close', code => code === 0 ? resolve() : failed());
   });
+}
+
+// Install a missing CLI with its publisher's WinGet package, in a visible
+// window the user watches. Fixed package IDs and a fixed script only; nothing
+// from the window or a prompt is passed in. Resolves when the window closes.
+const WINGET = { claude: 'Anthropic.ClaudeCode', antigravity: 'Google.AntigravityCLI' };
+function installCommand(id) {
+  if (!Object.hasOwn(WINGET, id)) throw new Error('Gambit can install Claude Code and Antigravity. Install Codex from the Microsoft Store or npm.');
+  const name = CLIS[id].name;
+  return [
+    "$Host.UI.RawUI.WindowTitle = 'Gambit · Install " + name + "'",
+    "Write-Host 'Gambit is installing " + name + " with WinGet (package " + WINGET[id] + ", publisher-signed).' -ForegroundColor Cyan",
+    "if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Write-Host 'WinGet is missing. Install App Installer from the Microsoft Store, then try again.' -ForegroundColor Yellow }",
+    "else { winget install --id " + WINGET[id] + " --exact --source winget --accept-package-agreements --accept-source-agreements; if ($LASTEXITCODE -eq 0) { Write-Host 'Done. Gambit will open sign-in when this window closes.' -ForegroundColor Green } else { Write-Host ('WinGet finished with code ' + $LASTEXITCODE + '. Gambit will check whether " + name + " is available.') -ForegroundColor Yellow } }",
+    "Read-Host 'Press Enter to close this window' | Out-Null"
+  ].join('; ');
+}
+async function launchInstall({ id }) {
+  if (process.platform !== 'win32') throw new Error('Installing from Gambit requires Windows.');
+  const command = installCommand(id);
+  const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  // A hidden helper opens the visible window and waits for it, up to 20 minutes.
+  const encoded = Buffer.from(command, 'utf16le').toString('base64');
+  const opener = "Start-Process -FilePath '" + shell + "' -ArgumentList '-NoLogo','-NoProfile','-EncodedCommand','" + encoded + "' -WindowStyle Normal -Wait -ErrorAction Stop";
+  await new Promise((resolve, reject) => {
+    const helper = childProcess.spawn(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', opener],
+      { shell: false, windowsHide: true, stdio: 'ignore', timeout: 20 * 60_000, env: childEnv(id) });
+    const failed = () => reject(new Error('Could not open the ' + CLIS[id].name + ' install window.'));
+    helper.on('error', failed).on('close', code => code === 0 ? resolve() : failed());
+  });
+  freshPath = null;
+}
+
+// A CLI installed while Gambit is open is on the saved PATH, not on the PATH
+// Gambit started with. Read the saved user and machine PATH when needed.
+let freshPath = null;
+async function savedPath() {
+  if (process.platform !== 'win32') return [];
+  if (freshPath) return freshPath;
+  const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const command = "[Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine')";
+  const text = await new Promise(resolve => childProcess.execFile(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+    { shell: false, windowsHide: true, timeout: 5000, maxBuffer: 64 * 1024 }, (err, out) => resolve(err ? '' : String(out))));
+  freshPath = text.trim().split(';').map(p => p.trim().replace(/^"|"$/g, '').replace(/%([^%]+)%/g, (m, k) => process.env[k] ?? m)).filter(localPath);
+  return freshPath;
 }
 
 const MODEL_ID = /^[a-z\d][a-z\d_.:@/+\-]{0,199}$/i;
@@ -952,5 +1003,5 @@ async function listModels({ id, cwd, signal }) {
   return models;
 }
 
-module.exports = { discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, childEnv, execute,
+module.exports = { discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
   listModels, fallbackModels, cliModelArgs, mergeActivity, missingFlags, REQUIRED_FLAGS, invocation };
