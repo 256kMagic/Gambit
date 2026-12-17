@@ -1,8 +1,9 @@
 'use strict';
 // Shown once after Gambit starts a new version. Update with each release.
 module.exports = {
-  version: '0.25.1',
+  version: '0.25.2',
   items: [
+    "Project command approvals show a risk level. On Telegram, High-risk commands can be denied but approved only in Gambit, and the command line can be included if you choose.",
     "Approve tool calls and project commands from Telegram: Settings → Telegram connects your own bot. The first answer wins.",
     "Scheduled tasks: an assistant answers a saved prompt on a schedule, read-only, in the task’s own chat.",
     "Each task can have a daily cost cap. Runs respect send budgets and spending limits and are skipped, never queued, when a limit is reached.",

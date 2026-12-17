@@ -7,7 +7,9 @@ const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const asar = require('@electron/asar');
 const dist = path.resolve(__dirname, '../dist');
+assert(process.argv[2], 'Give the electron-builder x86-unicode plugins directory.');
 const plugins = fs.realpathSync(process.argv[2]);
+for (const dll of ['StdUtils.dll', 'nsProcess.dll']) assert(fs.existsSync(path.join(plugins, dll)), 'No ' + dll + ' in ' + plugins);
 const payload = path.join(dist, 'Gambit');
 const runtime = path.dirname(require('electron'));
 function filesAt(dir, prefix = '') {
@@ -26,6 +28,8 @@ assert.deepEqual(files,expected.sort(), 'Unexpected Windows package contents');
 const archive = path.join(payload,'resources/app.asar');
 const {version} = JSON.parse(asar.extractFile(archive,'package.json'));
 assert(/^\d+\.\d+\.\d+$/.test(version));
+assert.equal(version, require('../package.json').version, 'dist/Gambit is not built from this version. Run npm run build.');
+require('./release-guard.cjs').check(version, { stage: 'prepare' });
 const stage = path.join(dist, 'setup-'+(version === '0.17.3' ? '64fcf4b' : version));
 const output = path.join(dist,'release','Gambit-Setup-'+version+'-x64.exe');
 const digest = name => crypto.createHash('sha256').update(fs.readFileSync(path.join(payload,name))).digest('hex').toUpperCase();
@@ -45,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.25.2': 'Telegram cards show each command’s risk, and High-risk commands are approved only in Gambit. ',
   '0.25.1': 'Scheduled tasks and Telegram approvals. ',
   '0.25.0': 'Scheduled tasks. ',
   '0.24.0': 'Approve tool calls from another device. ',

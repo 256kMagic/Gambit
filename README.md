@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.25.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+Gambit 0.25.2 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity and Nyquest.
+
+**New in 0.25.2** — Project command approvals show a risk level: Low, Medium or High. On Telegram, High-risk commands show only **Deny** and must be approved in Gambit, and **Settings → Telegram** can include the command line on each card. Release tools refuse to prepare or publish from a PC that is behind GitHub or reuses a version.
 
 **New in 0.25.1** — **Approve from Telegram.** **Settings → Telegram** sends tool-call and project-command approvals to your own Telegram bot, with Approve and Deny buttons. Create a bot with @BotFather, paste its token, press Start and choose **Find my chat**. The first answer, in Telegram or in Gambit, wins. Cards carry only the assistant, the action type and the tool name. Off by default. This replaces the SSH relay from 0.24.0.
 
@@ -236,7 +238,9 @@ To set it up:
 
 Use a bot only for Gambit. Telegram lets one program at a time read a bot's messages, so a bot that another program or webhook already uses won't work. Gambit reports this when it happens. You can also turn on a short message when a reply finishes or fails.
 
-The token is stored in Gambit's encrypted profile and never shown in the window again. Gambit connects only to `api.telegram.org` and opens no network port. While a card is open, it checks Telegram for button presses. It accepts a press only from your own private chat with the bot, for that card, before it expires. Cards include the assistant, whether it is a tool call or a project command, the MCP server and tool name, and the expiry. Command lines, tool arguments, file paths and message text never leave this PC. Chat titles are sent only if you choose, because Gambit takes them from your first message. Telegram stores the cards like any other message.
+The token is stored in Gambit's encrypted profile and never shown in the window again. Gambit connects only to `api.telegram.org` and opens no network port. While a card is open, it checks Telegram for button presses. It accepts a press only from your own private chat with the bot, for that card, before it expires. Cards include the assistant, whether it is a tool call or a project command, the MCP server and tool name, a project command's risk level, and the expiry. Tool arguments, file paths and message text never leave this PC. Command lines and chat titles are sent only if you choose; chat titles come from your first message. Telegram stores the cards like any other message, and bot messages are not end-to-end encrypted.
+
+The risk level is a cautious hint, not a sandbox. **Low** is only for plain read-only commands such as `git status` or `rg`. **High** covers deleting files, pushing or publishing, rewriting git history, network access, running downloaded or encoded code, stopping processes and changing system settings. Everything else is **Medium**. A High-risk command shows only **Deny** on Telegram and can be approved only in Gambit.
 
 ## Scheduled tasks
 

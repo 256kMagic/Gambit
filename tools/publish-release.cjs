@@ -27,7 +27,8 @@ for (const file of [setup, sum, notes]) if (!fs.existsSync(file)) throw Error('M
 const expected = /^([0-9a-f]{64})\s+(\S+)/i.exec(fs.readFileSync(sum, 'utf8').trim());
 const actual = crypto.createHash('sha256').update(fs.readFileSync(setup)).digest('hex');
 if (!expected || expected[1].toLowerCase() !== actual || expected[2] !== path.basename(setup)) throw Error('The .sha256 file does not match the installer.');
-execFileSync('git', ['ls-remote', '--exit-code', '--tags', 'origin', 'refs/tags/' + tag], { cwd: root, stdio: 'ignore' });
+// The tag on GitHub must be this commit, and this copy must be up to date.
+require('./release-guard.cjs').check(version, { stage: 'publish' });
 
 function token() {
   if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN) return process.env.GH_TOKEN || process.env.GITHUB_TOKEN;

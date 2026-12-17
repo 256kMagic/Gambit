@@ -5,6 +5,7 @@ const path = require('node:path');
 const { agents, providers, labels, current } = require('./core.cjs');
 const { McpClient, validateConfig } = require('./mcp-client.cjs');
 const colabUsage = require('./colab-usage.cjs');
+const { assess: assessRisk, label: riskLabel } = require('./command-risk.cjs');
 const vendor = require('./vendor-extensions.cjs');
 const builtins = [
   {name:'verification',title:'Verify with tools',text:'Check the requested fact with an appropriate available tool. First give the requested answer, including any exact value the user requested from the tool. Then, only if a tool result supports the answer, add the exact closing line "Gambit verified". Never give the closing line alone. If verification fails, explain what could not be checked.'},
@@ -322,8 +323,9 @@ class Extensions {
     signal.throwIfAborted();
     const ticket=randomUUID();
     const expiresAt=Date.now()+180000;
-    const detailLines=['Folder: '+cwd,'Command: '+command,...(reason?['Reason: '+reason]:[])];
-    const review={uuid,request,ticket,expiresAt,kind:'command',cwd,provider:labels[id],server:'Project command',tool:'Run shell command',details:detailLines.join('\n')};
+    const risk=assessRisk(command);
+    const detailLines=['Folder: '+cwd,'Command: '+command,...(reason?['Reason: '+reason]:[]),'Risk: '+riskLabel(risk.level)+' · '+risk.why];
+    const review={uuid,request,ticket,expiresAt,kind:'command',cwd,command,risk:risk.level,riskWhy:risk.why,provider:labels[id],server:'Project command',tool:'Run shell command',details:detailLines.join('\n')};
     return new Promise((resolve,reject)=>{
       const finish=ok=>{
         if(this.pendingByChat.get(uuid)?.review.ticket!==ticket)return;

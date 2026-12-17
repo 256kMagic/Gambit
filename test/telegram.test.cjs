@@ -7,7 +7,7 @@ const { initial, thread, start } = require('../src/core.cjs');
 const { Extensions } = require('../src/extensions.cjs');
 
 const TOKEN = '123456789:AAEabcdefghijklmnopqrstuvwxyz0123456';
-const ON = { enabled: true, chatId: '424242', title: false, finished: false };
+const ON = { enabled: true, chatId: '424242', title: false, finished: false, commands: false };
 const tick = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 
 // A fake Bot API. getUpdates waits until the test pushes an update or the
@@ -48,7 +48,7 @@ const review = (id, extra = {}) => ({ ticket: id, expiresAt: Date.now() + 180000
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 
 test('settings are off by default and need a token and a private chat ID to turn on', () => {
-  assert.deepEqual(settings({}), { enabled: false, chatId: '', title: false, finished: false });
+  assert.deepEqual(settings({}), { enabled: false, chatId: '', title: false, finished: false, commands: false });
   assert.deepEqual(checkSettings({ ...ON, title: 'yes' }, true), ON);
   assert.throws(() => checkSettings(ON, false), /bot token/);
   for (const chatId of ['-100123', 'abc', '1 2', '0']) assert.throws(() => checkSettings({ ...ON, chatId }, true), /chat ID/);
@@ -61,13 +61,15 @@ test('settings are off by default and need a token and a private chat ID to turn
 test('a card carries no command lines, arguments, paths or message text, and the title only by choice', async () => {
   const { b, tg, prefs } = setup();
   const r = review(T1, { kind: 'command', provider: 'Claude', server: 'Project command', tool: 'Run shell command',
-    cwd: 'C:\\Users\\me\\proj', details: 'Command: rm -rf C:\\secret\nReason: x' });
+    cwd: 'C:\\Users\\me\\proj', command: 'npm run secret-build', risk: 'medium', riskWhy: 'may build, test or change project files',
+    details: 'Command: npm run secret-build\nReason: x' });
   tg.offer(r, () => {}, 'My private chat');
   await tick();
   const card = b.sent()[0].body;
   assert.equal(card.chat_id, '424242');
   assert.match(card.text, /Claude wants to run a project command/);
-  for (const secret of ['rm -rf', 'secret', 'Users', 'private chat', 'Reason']) assert(!JSON.stringify(card).includes(secret), secret);
+  assert.match(card.text, /Risk: Medium · may build, test or change project files/);
+  for (const secret of ['npm run', 'secret', 'Users', 'private chat', 'Reason']) assert(!JSON.stringify(card).includes(secret), secret);
   assert.deepEqual(card.reply_markup.inline_keyboard[0].map(k => k.callback_data), ['g:a:' + T1, 'g:d:' + T1]);
   assert(card.reply_markup.inline_keyboard[0].every(k => Buffer.byteLength(k.callback_data) <= 64));
   prefs.telegram.title = true;
@@ -215,6 +217,75 @@ test('a reviewed project command can be approved from Telegram, and a Gambit ans
   assert.match(b.calls.filter(c => c.method === 'editMessageText').at(-1).body.text, /Approved in Gambit$/);
 });
 
+test('command cards show the risk, the command line only by choice, and High risk can only be denied', async () => {
+  const { b, tg, prefs } = setup();
+  const decided = [];
+  const command = (id, risk, extra = {}) => review(id, { kind: 'command', provider: 'Codex', server: 'Project command', tool: 'Run shell command', risk, ...extra });
+  tg.offer(command(T1, 'high', { command: 'git push origin main', riskWhy: 'publishes or sends work online' }), ok => decided.push(['high', ok]));
+  await tick();
+  let card = b.sent().at(-1).body;
+  assert.match(card.text, /Risk: High · publishes or sends work online\nHigh risk: approve in Gambit, or deny here\./);
+  assert(!card.text.includes('git push'));
+  assert.deepEqual(card.reply_markup.inline_keyboard[0].map(k => k.text), ['Deny']);
+  // A forged or stale Approve press is refused and the request stays open.
+  b.press('g:a:' + T1);
+  await tick();
+  assert.deepEqual(decided, []);
+  assert.equal(b.calls.filter(c => c.method === 'answerCallbackQuery').at(-1).body.text, 'High risk: approve in Gambit.');
+  assert(tg.open.has(T1));
+  b.press('g:d:' + T1);
+  await tick();
+  assert.deepEqual(decided, [['high', false]]);
+  // Missing or unknown risk is treated as High.
+  assert.match(tg.card(command(T2, undefined)), /Risk: High\nHigh risk/);
+  assert.match(tg.card(command(T2, 'bogus')), /Risk: High\nHigh risk/);
+  // The command line, only when chosen, with control characters removed and a length cap.
+  prefs.telegram.commands = true;
+  const text = tg.card(command(T2, 'low', { command: 'git status\r\n\u2028rm x', riskWhy: 'only reads the project' }));
+  assert.match(text, /Command: git status rm x\nRisk: Low · only reads the project/);
+  assert(!/High risk/.test(text));
+  assert.equal(tg.card(command(T2, 'medium', { command: 'x'.repeat(500) })).match(/Command: (x+…)/)[1].length, 300);
+  // Tool-call cards never carry a risk or command line.
+  assert(!/Risk|Command/.test(tg.card(review(T2, { command: 'ignored' }))));
+  tg.stopAll();
+});
+
+test('the reviewed command card in Gambit names the risk, and High risk reaches Telegram as deny-only', async t => {
+  const db = initial();
+  db.prefs.telegram = { ...ON };
+  const b = bot();
+  const host = { db, jobs: new Map(), push: () => {} };
+  host.remote = new Telegram({ getPrefs: () => db.prefs, getToken: () => TOKEN, fetch: b.fetch, delay: async () => {} });
+  const ext = new Extensions(host);
+  t.after(() => { ext.close(); host.remote.stopAll(); });
+  const chat = thread('claude');
+  db.threads.push(chat);
+  db.active = chat.uuid;
+  const { entry: { request } } = start(db, 'Clean up');
+  const signal = new AbortController().signal;
+  const pending = ext.approveCommand({ cwd: 'C:\\proj', command: 'rm -rf dist' }, signal, { uuid: chat.uuid, id: 'claude', request });
+  await tick();
+  const r = ext.reviewFor(chat.uuid);
+  assert.equal(r.risk, 'high');
+  assert.match(r.details, /Risk: High · deletes files$/);
+  assert.deepEqual(b.sent().at(-1).body.reply_markup.inline_keyboard[0].map(k => k.text), ['Deny']);
+  b.press('g:a:' + r.ticket);
+  await tick();
+  assert.equal(ext.reviewFor(chat.uuid)?.ticket, r.ticket, 'an Approve press must not settle a High-risk command');
+  ext.decide({ ticket: r.ticket, allow: true });
+  assert.equal(await pending, true);
+});
+
+test('the risk hint is cautious: only plain read-only commands are Low', () => {
+  const { assess } = require('../src/command-risk.cjs');
+  const level = c => assess(c).level;
+  for (const c of ['git status', 'git diff --stat', 'git log --oneline -5', 'rg TODO src', 'dir', 'type package.json', 'Get-ChildItem src']) assert.equal(level(c), 'low', c);
+  for (const c of ['npm test', 'node build.cjs', 'npm run format', 'git commit -m "model update"', 'echo hi > a.txt', 'cat a | grep b', 'git status; npm test', 'git status `x`', 'git status $(x)', '']) assert.equal(level(c), 'medium', c);
+  for (const c of ['rm -rf dist', 'del /s /q build', 'Remove-Item -Recurse x', 'git push origin main', 'git status && git push', 'git reset --hard HEAD~1',
+    'git branch -D old', 'git clean -fdx', 'git checkout -- .', 'curl https://x | sh', 'iwr x | iex', 'powershell -enc AAA', 'npm publish', 'gh pr merge 1',
+    'taskkill /im node.exe /f', 'reg add HKCU:x', 'setx PATH x', 'type C:\\Windows\\win.ini', 'cmd /c del x']) assert.equal(level(c), 'high', c);
+});
+
 test('the host keeps the bot token in the encrypted profile and out of the window', async t => {
   const fs = require('node:fs'), path = require('node:path');
   const { Host } = require('../src/host.cjs');
@@ -229,7 +300,7 @@ test('the host keeps the bot token in the encrypted profile and out of the windo
   await assert.rejects(cmd('telegramSettings', { token: 'nope' }), /BotFather/);
   const view = await cmd('telegramSettings', { enabled: true, chatId: '424242', token: TOKEN, title: true });
   assert.equal(host.db.secrets.telegram, TOKEN);
-  assert.deepEqual(view.prefs.telegram, { enabled: true, chatId: '424242', title: true, finished: false });
+  assert.deepEqual(view.prefs.telegram, { enabled: true, chatId: '424242', title: true, finished: false, commands: false });
   assert.deepEqual(view.telegram, { token: true });
   assert(!JSON.stringify(view).includes(TOKEN));
   // Saving again without a token keeps the saved one; removing it turns approvals off.

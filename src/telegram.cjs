@@ -8,8 +8,10 @@
 // by Gambit alone.
 //
 // A card carries only the assistant, the kind of action, the MCP server and
-// tool name, and the expiry. Command lines, tool arguments, file paths and
-// message text never leave the PC. The chat title is included only if chosen.
+// tool name, the expiry and, for a project command, its risk level. Command
+// lines are sent only if chosen; tool arguments, file paths and message text
+// never leave the PC. The chat title is included only if chosen. A High-risk
+// command can be denied from Telegram but approved only in Gambit.
 // The first answer wins: a decision in Gambit closes the Telegram card, and a
 // button press is accepted only from the configured private chat.
 const API = 'https://api.telegram.org/bot';
@@ -19,8 +21,18 @@ const TICKET = /^[0-9a-f-]{36}$/;
 const BUTTON = /^g:([ad]):([0-9a-f-]{36})$/;
 const SAFE = /[^\p{L}\p{N} ._:/()&+,'-]/gu;
 const UPDATES = ['message', 'callback_query'];
-const OFF = { enabled: false, chatId: '', title: false, finished: false };
+const OFF = { enabled: false, chatId: '', title: false, finished: false, commands: false };
+const RISK = { low: 'Low', medium: 'Medium', high: 'High' };
+const MAX_COMMAND = 300;
 
+// Command lines go out as plain text, so keep their symbols and drop only
+// control characters.
+function commandLine(text) {
+  const line = String(text ?? '').replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+  return line.length > MAX_COMMAND ? line.slice(0, MAX_COMMAND - 1) + '…' : line;
+}
+// Anything not marked Low or Medium is treated as High.
+const high = review => review.kind === 'command' && review.risk !== 'low' && review.risk !== 'medium';
 function clean(text, max) { return String(text ?? '').replace(SAFE, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
 
 function checkToken(token) {
@@ -32,7 +44,7 @@ function checkSettings(data = {}, hasToken = false) {
   const chatId = String(data.chatId ?? '').trim();
   if (chatId && !CHAT.test(chatId)) throw Error('Enter your numeric Telegram chat ID, or use Find my chat.');
   if (enabled && (!hasToken || !chatId)) throw Error('Add the bot token and your chat ID before turning this on.');
-  return { enabled, chatId, title: data.title === true, finished: data.finished === true };
+  return { enabled, chatId, title: data.title === true, finished: data.finished === true, commands: data.commands === true };
 }
 function settings(prefs = {}) {
   try { return checkSettings(prefs.telegram || {}, true); } catch { return { ...OFF }; }
@@ -90,7 +102,11 @@ class Telegram {
     const what = review.kind === 'command' ? who + ' wants to run a project command.'
       : who + ' wants to use ' + (clean(review.server, 60) || 'a server') + ' → ' + (clean(review.tool, 80) || 'a tool') + '.';
     const minutes = Math.max(1, Math.round((review.expiresAt - Date.now()) / 60_000));
-    return ['Gambit needs your approval', what, ...(c.title && chatTitle ? ['Chat: ' + clean(chatTitle, 80)] : []),
+    const command = review.kind !== 'command' ? [] : [
+      ...(c.commands && review.command ? ['Command: ' + commandLine(review.command)] : []),
+      'Risk: ' + (RISK[review.risk] || 'High') + (review.riskWhy ? ' · ' + clean(review.riskWhy, 80) : ''),
+      ...(high(review) ? ['High risk: approve in Gambit, or deny here.'] : [])];
+    return ['Gambit needs your approval', what, ...command, ...(c.title && chatTitle ? ['Chat: ' + clean(chatTitle, 80)] : []),
       'Expires in ' + minutes + ' min. Details are in Gambit.'].join('\n');
   }
 
@@ -99,10 +115,11 @@ class Telegram {
   offer(review, finish, chatTitle) {
     if (!this.on || !TICKET.test(review.ticket || '')) return;
     const { chatId } = this.config;
-    const record = { ticket: review.ticket, finish, chatId, expires: review.expiresAt, text: this.card(review, chatTitle), message: null, note: null };
+    const record = { ticket: review.ticket, finish, chatId, expires: review.expiresAt, text: this.card(review, chatTitle), message: null, note: null,
+      denyOnly: high(review) };
     this.open.set(review.ticket, record);
-    this.call('sendMessage', { chat_id: chatId, text: record.text, reply_markup: { inline_keyboard: [[
-      { text: 'Approve', callback_data: 'g:a:' + review.ticket }, { text: 'Deny', callback_data: 'g:d:' + review.ticket }]] } })
+    const buttons = [...(record.denyOnly ? [] : [{ text: 'Approve', callback_data: 'g:a:' + review.ticket }]), { text: 'Deny', callback_data: 'g:d:' + review.ticket }];
+    this.call('sendMessage', { chat_id: chatId, text: record.text, reply_markup: { inline_keyboard: [buttons] } })
       .then(message => {
         record.message = message?.message_id ?? null;
         if (record.note) this.close(record);
@@ -154,6 +171,11 @@ class Telegram {
       return;
     }
     const ok = match[1] === 'a';
+    if (ok && record.denyOnly) {
+      // An Approve press for a High-risk command, which shows no Approve button. It stays open in Gambit.
+      this.call('answerCallbackQuery', { callback_query_id: q.id, text: 'High risk: approve in Gambit.' }).catch(() => {});
+      return;
+    }
     this.open.delete(record.ticket);
     this.call('answerCallbackQuery', { callback_query_id: q.id, text: ok ? 'Approved' : 'Denied' }).catch(() => {});
     record.note = ok ? '✅ Approved on Telegram' : '❌ Denied on Telegram';
