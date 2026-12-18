@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.28.0 installer explains portable copies and asks before replacing their shortcuts. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.28.0-x64.exe` to install it or update 0.17.2 to 0.27.0.
+The local v0.29.0 installer gives API assistants project tools. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.29.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

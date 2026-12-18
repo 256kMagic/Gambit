@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.28.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.29.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.29.0** — **Every assistant can work on your project.** OpenAI, Anthropic, Grok, Nyquest and local models now get project tools for a chat’s linked folder, like Codex, Claude Code and Antigravity. At **Read only** they can list, read and search files. With **Project edits** they can also create and change files, and Gambit saves an undo snapshot first, so **Review and undo** works for their replies too. With command review on, they can ask to run a project command, approved one at a time. Paths stay inside the folder, and files such as `.env` and keys are never shared. Turn it off in **Settings**. See [API assistants](#api-assistants).
 
 **New in 0.28.0** — **Updates that explain themselves.** Settings → Updates says when Gambit runs from a portable folder or from source, because Setup installs and updates a separate copy in your Programs folder. Setup now asks before replacing Gambit shortcuts that open a portable copy, instead of refusing. Setup also records the files it installed, so later updates recognise any unmodified install without a hand-kept list. Tests run on GitHub for every change.
 
@@ -172,7 +174,7 @@ When history grows, Gambit prioritizes notes, attached files, the original goal 
 
 ## Agent access
 
-Choose a trusted local folder in **Projects**, select Codex, Claude Code or Antigravity, then click the access level beside the composer. Gambit remembers your choice for that chat and folder across assistant switches, tab changes and restarts. Returning to a folder restores its choice. A replacement folder at the same path starts read-only.
+Choose a trusted local folder in **Projects**, select an assistant, then click the access level beside the composer. Gambit remembers your choice for that chat and folder across assistant switches, tab changes and restarts. Returning to a folder restores its choice. A replacement folder at the same path starts read-only.
 
 | Level | What the agent can request |
 |---|---|
@@ -183,6 +185,17 @@ Choose a trusted local folder in **Projects**, select Codex, Claude Code or Anti
 To set the same level across a project, wait for active replies to finish and check **Apply to all … chats in this folder** when multiple chats share the folder. To use the level for future chats too, choose **New chats in this folder → Use the selected level**. Click **Save access**. Changing the default alone leaves other existing chats as they were. To reduce access, choose **Read only** and update both settings as needed.
 
 With **Full access**, Codex gets search and network access in its workspace-write sandbox. Claude Code gets shell and web tools in automatic permission mode. Antigravity can run commands without prompting, even when the Windows sandbox is unavailable. These commands can reach files outside your project and the network with your Windows account’s permissions. Only use Full access for trusted projects. Antigravity’s built-in URL reader can read eligible HTTPS hosts you include in the current prompt. Provider rules can still block actions. Websites, API connections, terminals and swarms have separate controls. [MCP tools](EXTENSIONS.md#saved-tool-selections) require review at every level and can act outside the project. [Colab](EXTENSIONS.md#google-colab) also requires browser consent.
+
+### API assistants
+
+OpenAI, Anthropic, Grok, Nyquest and local models use Gambit’s project tools for the chat’s linked folder, or its branch folder when the chat [works on a branch](#work-on-a-branch). They have no shell of their own, so **Full access** works like **Project edits** for them.
+
+| Level | Tools |
+|---|---|
+| **Read only** | `gambit_list_files`, `gambit_read_file` and `gambit_search_files` |
+| **Project edits** | Also `gambit_write_file` and `gambit_edit_file`. Gambit saves an undo snapshot first. With **Settings → Let … API assistants request project commands**, also `gambit_run_command`, approved one at a time. |
+
+Paths must be relative to the folder. Gambit refuses paths outside it, junctions and links that lead outside, `.git` internals, Windows device names, and files that usually hold secrets, such as `.env`, `.npmrc`, `*.pem`, `*.key` and `id_rsa`. Listings and searches skip `node_modules`, build output and those files. A reply can make up to 60 tool calls. The provider receives the file contents the model reads. Turn the tools off with **Settings → Give API assistants project tools**. API chats then send only attached snapshots, as before 0.29.0.
 
 If Antigravity stops at a terminal command, check the folder beside the message box. An **(empty)** label means Gambit found no entries there. To work on existing code, select the folder that contains it. The command permission applies only to Antigravity requests in a project with **Full access**, including saved choices. Gambit leaves the global Antigravity settings alone.
 

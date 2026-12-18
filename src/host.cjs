@@ -22,6 +22,7 @@ const bridgeHost = require('./bridge-host.cjs');
 // Claude Code has no Bash in Project edits and Antigravity cannot show native
 // prompts. Both can request one reviewed command at a time instead.
 const reviewAgents = ['claude', 'antigravity'];
+const projectTools = require('./project-tools.cjs');
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
@@ -53,7 +54,7 @@ function readText(file, maxBytes) {
   return source;
 }
 function keyFor(chat, p, model, tool) {
-  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.native?.resume || '', p.images.map(i => i.id)])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id)])).digest('hex');
 }
 // A CLI's own session only stays in step with the Gambit transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
@@ -307,7 +308,9 @@ class Host {
     report.contextOnly=contextOnly;
     // buildCopy is supplied internally by the isolated reader build only.
     report.accessLevel=contextOnly?'read':buildCopy&&chat.formatBuild&&chat.folder&&chat.id==='codex'?'edit':workspace.access(this).accessLevel;
-    report.commandReview=!contextOnly && reviewAgents.includes(chat.id) && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
+    // API assistants work on a linked project through Gambit's project tools.
+    report.projectTools=!agents.includes(chat.id)&&chat.folder&&!contextOnly&&!tool&&this.db.prefs.apiProjectTools!==false?report.accessLevel:'';
+    report.commandReview=!contextOnly && (reviewAgents.includes(chat.id)||report.projectTools==='edit') && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
     report.images=images.summary(this.images.get(chat.uuid)||[]);
     check(!report.images.length || chat.id!=='antigravity',
@@ -324,7 +327,12 @@ class Host {
       // The CLI already holds the conversation. Send only the new request.
       if(resume)Object.assign(report,{prompt:field(input,32000).trim(),compacted:0,skipped:0,bytes:Buffer.byteLength(field(input,32000).trim())});
     }
-    if(chat.worktree&&chat.folder&&agents.includes(chat.id)&&!contextOnly&&!report.native?.resume){
+    if(report.projectTools){
+      report.prompt=projectTools.NOTE(report.projectTools)+'\n\n'+report.prompt;
+      if(report.messages?.length)report.messages=report.messages.map((m,i)=>i===0?{...m,content:projectTools.NOTE(report.projectTools)+'\n\n'+m.content}:m);
+      report.bytes=Buffer.byteLength(report.prompt);
+    }
+    if(chat.worktree&&chat.folder&&(agents.includes(chat.id)||report.projectTools)&&!contextOnly&&!report.native?.resume){
       report.prompt='This chat works on the git branch '+JSON.stringify(chat.worktree.branch)+' in its own folder, separate from the main project checkout. Read and edit files only in the current working folder.\n\n'+report.prompt;
       report.bytes=Buffer.byteLength(report.prompt);
     }
@@ -362,7 +370,9 @@ class Host {
     if(agent&&chat.folder&&chat.worktree&&!contextOnly)check(fs.statSync(cwd,{throwIfNoEntry:false})?.isDirectory(),
       'The branch folder for this chat is missing. Open Branch to discard it or start a new one.');
     // Two agents editing one folder at once overwrite each other's work.
-    const editing=agent&&allowEdits&&!!chat.folder&&!contextOnly?path.resolve(cwd).toLowerCase():'';
+    const apiEdits=!agent&&p.projectTools==='edit';
+    if(p.projectTools)check(fs.statSync(cwd,{throwIfNoEntry:false})?.isDirectory(),'The project folder is unavailable. Choose it again.');
+    const editing=(agent||apiEdits)&&allowEdits&&!!chat.folder&&!contextOnly?path.resolve(cwd).toLowerCase():'';
     if(editing){
       const other=[...this.jobs.values()].find(j=>j.editing===editing);
       if(other){
@@ -382,7 +392,7 @@ class Host {
     if (tool) chat.pending.tool=tool;
     if(p.projectVersion)chat.projectSeen=p.projectVersion;
     try { this.save(); } catch (e) { this.db = before; throw e; }
-    const undo=agent&&allowEdits&&!!chat.folder&&!contextOnly&&this.db.prefs.checkpoints!==false;
+    const undo=(agent||apiEdits)&&allowEdits&&!!chat.folder&&!contextOnly&&this.db.prefs.checkpoints!==false;
     const job={...token,id,controller,stream:'',status:'',folder:undo?cwd:'',editing};
     this.jobs.set(uuid,job);
     const progress=(kind,text)=>{
@@ -421,6 +431,11 @@ class Host {
           });
           toolbox=mergeToolboxes(toolbox,cmdToolbox);
         }
+        if(p.projectTools){
+          const own=projectTools.createProjectToolbox({cwd,level:p.projectTools,history,onStatus:request.onStatus,signal:controller.signal});
+          toolbox=toolbox?{...mergeToolboxes(toolbox,own),maxCalls:own.maxCalls,maxRounds:own.maxRounds}:own;
+        }
+        if(toolbox&&!agent)toolbox=projectTools.textResults(toolbox);
       }
       finally { this.push('started',this.view()); }
       // Record the project before the agent can change it. Undo is optional: a
@@ -520,7 +535,7 @@ class Host {
     const chat = current(this.db);
     check(data.uuid === chat.uuid, 'Chat changed.');
     check(!this.exclusive && !this.lock && !this.jobs.has(chat.uuid), 'Finish or stop the current request first.');
-    check(agents.includes(chat.id) && chat.folder, 'Choose a project folder and Codex, Claude or Antigravity first.');
+    check(chat.folder, 'Choose a project folder first.');
     const busy = root => [...this.jobs.values()].some(j => j.editing && (j.editing.startsWith(path.resolve(root).toLowerCase())));
     return this.runForeground(async () => {
       if (op === 'branchCreate') {
@@ -693,7 +708,7 @@ class Host {
     if (op === 'branchStatus') {
       check(data.uuid === chat.uuid, 'Chat changed.');
       if (!chat.worktree) {
-        if (!chat.folder || !agents.includes(chat.id)) return { worktree: null, error: 'Choose a project folder and Codex, Claude or Antigravity first.' };
+        if (!chat.folder) return { worktree: null, error: 'Choose a project folder first.' };
         try { const repo = await worktrees.inspect(chat.folder); return { worktree: null, repo: { branch: repo.branch, dirty: repo.dirty } }; }
         catch (error) { return { worktree: null, error: error.message }; }
       }
@@ -910,6 +925,7 @@ class Host {
             if(typeof data.nativeSessions==='boolean')db.prefs.nativeSessions=data.nativeSessions;
             if(typeof data.checkpoints==='boolean')db.prefs.checkpoints=data.checkpoints;
             if(typeof data.toolBridge==='boolean')db.prefs.toolBridge=data.toolBridge;
+            if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
             if(typeof data.notifications==='boolean')db.prefs.notifications=data.notifications;
             if(data.contextCap!==undefined){
               check(contextCaps.includes(data.contextCap),'Choose a supported handoff context limit.');

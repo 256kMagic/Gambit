@@ -27,12 +27,15 @@ function folderKey(folder){
 function access(host){
   const db=host.db,chat=current(db),key=folderKey(chat.folder);
   const value=key&&chat.accessByFolder?.[key],defaultValue=key&&db.projectAccess?.[key];
-  return {accessLevel:agents.includes(chat.id)&&levels.includes(value)?value:'read',
+  // API assistants read and edit through Gambit's project tools. They have no
+  // shell of their own, so Full access means Project edits for them.
+  const level=levels.includes(value)?value:'read';
+  return {accessLevel:agents.includes(chat.id)?level:db.prefs.apiProjectTools===false?'read':level==='full'?'edit':level,
     projectAccessDefault:levels.includes(defaultValue)?defaultValue:null};
 }
 function setAccess(host,data){
   const db=host.db,chat=current(db);
-  check(chat.folder&&agents.includes(chat.id),'Choose a local project and an agent first.');
+  check(chat.folder,'Choose a local project first.');
   const legacy=data.level===undefined&&typeof data.allow==='boolean';
   check((legacy&&data.uuid===undefined||data.uuid===chat.uuid)&&
     (data.folder===undefined||data.folder===chat.folder),'Chat or folder changed. Review access again.');
@@ -211,6 +214,6 @@ function view(host){
   const {folder,id}=current(host.db);
   const projectChatCount=folder?host.db.threads.filter(t=>same(t.folder,folder)).length:0;
   return {project,projectRoot:root(host),swarms,quickProjects:catalog.quick(host),projectChatCount,
-    folderEmpty:agents.includes(id)?folderEmpty(folder):undefined};
+    folderEmpty:folderEmpty(folder)};
 }
 module.exports={root,projects,location,context,shared,view,prepare,command,detach,access,setAccess,inheritAccess,folderKey};

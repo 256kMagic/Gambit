@@ -644,6 +644,8 @@ async function runTools(options, route, data) {
   data.tools = tools;
   if (id === 'openai' && !Array.isArray(data.input)) data.input = [{ role: 'user', content: data.input }];
   const seen = new Set(), result = { text: '' };
+  // Project tools need more steps than MCP tools, which each wait for review.
+  const callLimit = Math.min(toolbox.maxCalls || maxCalls, 100), roundLimit = Math.min(toolbox.maxRounds || maxRounds, 40);
   let round = 0;
   try {
     while (true) {
@@ -688,8 +690,8 @@ async function runTools(options, route, data) {
         if (!reply.text.trim()) throw new ApiError('Provider returned no text. Try a tool-capable model.');
         return result;
       }
-      if (++round > maxRounds || seen.size + calls.length > maxCalls)
-        throw new ApiError('MCP limit reached for this message. Review completed actions before continuing.');
+      if (++round > roundLimit || seen.size + calls.length > callLimit)
+        throw new ApiError('Tool limit reached for this message. Review completed actions before continuing.');
       for (const call of calls) {
         requireCall(typeof call.id === 'string' && /^[a-zA-Z0-9_.:-]{1,256}$/.test(call.id) &&
           !seen.has(call.id) && schemas.has(call.name) && typeof call.raw === 'string' && Buffer.byteLength(call.raw) <= 65536);

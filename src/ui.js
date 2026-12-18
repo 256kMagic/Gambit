@@ -276,6 +276,8 @@ function inspector() {
     </section>`;
 }
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
+// API assistants use Gambit's project tools for a linked folder unless turned off in Settings.
+const projectCapable=id=>agents.includes(id)||state.prefs.apiProjectTools!==false;
 function accessDialog(c){
   if(!c.folder)return modal('Project access','<p>Choose a trusted local folder to set agent permissions. Changing reasoning effort keeps your access level.</p>',btn('setFolder','folder','Choose project','primary'));
   const choice=(key,detail)=>`<label class="accessChoice"><input type="radio" name="accessLevel" value="${key}" ${state.accessLevel===key?'checked':''}><span>${accessLabel[key]}<small>${detail}</small></span></label>`;
@@ -284,10 +286,11 @@ function accessDialog(c){
     <div role="radiogroup" aria-label="Access for this chat">
     ${choice('read','Inspect files and suggest changes.')}
     ${choice('edit','Let the agent change project files and run permitted checks.')}
-    ${choice('full','Allow project edits, commands and online work. Antigravity can run commands without asking, even outside the sandbox, with your Windows account’s access. Use only for trusted projects.')}
+    ${agents.includes(c.id)?choice('full','Allow project edits, commands and online work. Antigravity can run commands without asking, even outside the sandbox, with your Windows account’s access. Use only for trusted projects.'):''}
     </div>
     <p>Saved for this chat and folder across restarts and assistant switches. Provider limits apply. Review shared tool calls in chat.</p>
-    ${c.id==='antigravity'||c.id==='claude'?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Let ${metalabel(c.id)} request commands, approved one at a time in chat (Project edits mode)</label>`:''}
+    ${!agents.includes(c.id)?'<p>'+esc(metalabel(c.id))+' uses Gambit’s project tools: it can list, read and search files, and with Project edits also change them. Gambit saves an undo snapshot first. Files such as .env and keys are never shared.</p>':''}
+    ${c.id==='antigravity'||c.id==='claude'||!agents.includes(c.id)?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Let ${metalabel(c.id)} request commands, approved one at a time in chat (Project edits mode)</label>`:''}
     ${count>1?`<label class="toggle"><input type="checkbox" id="accessProject">Apply to all ${count} chats in this folder</label>`:''}
     <label>New chats in this folder<select id="accessDefault">
     <option value="keep">Keep current default · ${accessLabel[state.projectAccessDefault]||'Read only'}</option>
@@ -314,10 +317,10 @@ function composer() {
   $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
     mini('imagePick','image',id==='antigravity'?'Attach pictures · Antigravity cannot read pictures':'Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
-    (agents.includes(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
+    (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
-    (agents.includes(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^gambit\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
-    (agents.includes(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
+    (projectCapable(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^gambit\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
+    (projectCapable(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
     '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open interactive CLI'):'')+
     (running?btn('stop','stop','','send stop','Stop reply'):btn('send','up','','send primary','Send message'));
   notices();
@@ -761,7 +764,7 @@ async function preview(ready=false,contextOnly=false) {
   modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${pictures?pictures+' picture'+(pictures===1?'':'s')+' · ':''}${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters</b>
     <p>${p.native?.resume?'Continuing '+esc(p.destination)+'’s own session. Only your new message is sent.':p.last?'Last used on turn '+p.last+'. '+p.since+' newer turn(s).':'First handoff to this assistant.'}</p></div></div>
     ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Pin essential details before continuing.</div>':''}
-    <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:'Text only'}</p>
+    <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:p.projectTools?'Project tools · '+esc(c.folder)+' · '+accessLabel[p.projectTools]:'Text only'}</p>
     ${p.accessLevel==='full'&&c.id==='antigravity'?'<div class="notice warn">Antigravity can run commands with your Windows permissions outside this folder.</div>':''}
     ${p.commandReview?'<div class="notice">Per-command review is enabled. Gambit will pause and ask in chat before running any project command.</div>':''}
     ${p.contextOnly?'<div class="notice">This sends one new request using the text below. Antigravity can explain the steps. Project access, edits, skills and MCP calls are off for this reply. Your usual settings return for the next message.</div>':''}
@@ -824,7 +827,9 @@ function preferences() {
     <p>Checks use each CLI’s account connection without sending a prompt.</p>
     <label class="toggle"><input id="autoWebMedia" type="checkbox" ${p.autoWebMedia===true?'checked':''}> Run media requests in Gemini without review</label>
     <p>Media requests use your Google account in Gambit. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
-    <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude and Antigravity request project commands, approved one at a time in chat (Project edits mode)</label>
+    <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude, Antigravity and API assistants request project commands, approved one at a time in chat (Project edits mode)</label>
+    <label class="toggle"><input id="apiProjectTools" type="checkbox" ${p.apiProjectTools!==false?'checked':''}> Give API assistants project tools for the chat’s linked folder</label>
+    <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Gambit approval card instead of granting blanket Full access.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
@@ -1093,7 +1098,7 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
@@ -1138,7 +1143,7 @@ async function act(op,arg='') {
       break;
     case 'folder':
       if(state.project||!c.folder)return projects();
-      if(c.folder)return modal('Project folder','<p class="path">'+esc(c.folder)+'</p><p>Coding assistants can read project files. Choose only trusted folders. API assistants receive attached text snapshots.</p>',
+      if(c.folder)return modal('Project folder','<p class="path">'+esc(c.folder)+'</p><p>Assistants can read project files: coding assistants directly, API assistants through Gambit’s project tools. Choose only trusted folders.</p>',
         btn('clearFolder','close','Remove','outline')+btn('setFolder','folder','Change folder','primary'));
       return change('folder');
     case 'setFolder':return change('folder');

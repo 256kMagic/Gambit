@@ -65,10 +65,15 @@ test('a chat remembers the selected access per actual folder across agents, tab 
   assert.equal((await cmd('folder')).accessLevel,'full');
   const reopened=load();
   assert.equal(reopened.host.view().accessLevel,'full');
+  // 0.29: API assistants use project tools, so Full access means Project edits.
   const api=await reopened.cmd('switch',{id:'local'});
-  assert.equal(api.accessLevel,'read');
+  assert.equal(api.accessLevel,'edit');
   await reopened.send();
-  assert.equal(calls.at(-1).allowEdits,false);
+  assert.equal(calls.at(-1).allowEdits,true);
+  assert(calls.at(-1).toolbox.tools.some(t=>t.name==='gambit_edit_file'));
+  reopened.host.db.prefs.apiProjectTools=false;
+  assert.equal(reopened.host.view().accessLevel,'read');
+  reopened.host.db.prefs.apiProjectTools=true;
   await reopened.cmd('switch',{id:'antigravity'});
   await reopened.cmd('notes',{text:'Old link https://example.org/ignore'});
   await reopened.send('  Visit https://example.com/  ');
