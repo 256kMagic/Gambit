@@ -8,7 +8,7 @@ The goal is one workspace that does more than any single-provider tool: one conv
 
 - Run `git pull` before starting and push when done. Commit authorship is `Michael Simpson <mike@256kmagic.com>`.
 - Either PC may release. `tools/prepare-installer.cjs` and `tools/publish-release.cjs` run `tools/release-guard.cjs`, which refuses when the PC is behind GitHub, has uncommitted changes, is off `main`, or would reuse a released version.
-- Release steps: bump the version (`package.json`, `package-lock.json`, `src/whats-new.cjs`, README, SETUP, START-HERE), add the installed build's `Gambit.exe` and `app.asar` hashes to `tools/installer.nsi`, `npm run check`, `npm test`, `npm run build`, the packaged UI tests (`electron test/<name>.cjs --archive`), `prepare-installer`, `makensis`, the `.sha256` file, notes in `dist/release/notes-<version>.md`, tag, push, `publish-release`.
+- Release steps: bump the version (`package.json`, `package-lock.json`, `src/whats-new.cjs`, README, SETUP, START-HERE, the `extra` line in `tools/prepare-installer.cjs`), `npm run check`, `npm test`, `npm run build`, the packaged UI tests (`electron test/<name>.cjs --archive` for smoke, parallel-chat-smoke, parallel-tools-smoke, extensions-smoke, picture-smoke, undo-smoke, update-smoke, viewer-smoke), `node tools/prepare-installer.cjs <nsis-resources>/plugins/x86-unicode`, `makensis /V2 dist/setup-<version>/installer.nsi`, the `.sha256` file, notes in `dist/release/notes-<version>.md`, tag, push, `node tools/publish-release.cjs <version>`. Since 0.28.0 Setup recognises installs from the hashes it recorded, so `tools/installer.nsi` no longer needs a new entry per release.
 - Installed copies update from **Settings → Updates** using the public GitHub Releases. Since 0.21.0, Setup is started through WMI after Gambit closes, and each step is written to `launch.log` beside the download. The first live end-to-end update was 0.25.1 → 0.25.2.
 
 ## Status toward 1.0
@@ -23,12 +23,39 @@ The goal is one workspace that does more than any single-provider tool: one conv
 | 3. One agent engine | 3a per-reply `gambit` MCP server for Codex and Claude Code, 50 reviewed calls per reply (0.26.0); 3b project tools for every API assistant with undo (0.29.0); 3c summaries of earlier turns, AGENTS.md and CLAUDE.md in handoffs, token estimates (0.30.0) | Done. Optional per-project memory remains |
 | Working loop | Check after edits with fix-and-retry (0.31), continue on another assistant after a usage limit (0.34), send updates while a reply runs (0.34.1) | Done |
 | Files and viewer | Built-in Word, Excel and PowerPoint readers, Excel and CSV grids, rendered Markdown, the Gambit viewer window for PDFs, local pages with scripts off, and links in a temporary session (0.35.0) | Done. Next: PDF text to attach without the optional Python tools, pictures inside Word files, syntax-highlighted code files |
-| Grok | Grok API connection (0.27.0) with project tools (0.29.0); **Grok Build as the 4th coding assistant (0.36.0)**: `grok -p` with the prompt on stdin, `--output-format stream-json`, permission modes dontAsk/acceptEdits/auto with matching `--tools`, `--deny MCPTool`, `--no-subagents --no-memory`, sessions with `--session-id`/`--resume`, sign-in from `grok models`, Install and sign in with WinGet `xAI.GrokBuild` | Done. Next: reviewed tools through a per-run MCP server once Grok Build offers one (it has no per-run MCP flag yet), pictures through `--prompt-json` |
+| Grok | Grok API connection (0.27.0) with project tools (0.29.0); **Grok Build as the 4th coding assistant (0.36.0)**, verified live at every access level: `grok -p` with the prompt on stdin, `--output-format stream-json`; access is the native `--tools` list plus explicit `--allow`/`--deny` rules (headless Grok ignores `--permission-mode`); `MCPTool` and `Task` always denied; Claude and Cursor imports off through `GROK_*_ENABLED=false`; a Gambit note when Grok claims a change it was not allowed; sessions with `--session-id`/`--resume`; sign-in from `grok models`; Install and sign in with WinGet `xAI.GrokBuild` | Done. Next: reviewed tools through a per-run MCP server once Grok Build offers one (it has no per-run MCP flag yet), pictures through `--prompt-json` |
 | 4. One workspace | Ctrl+K command palette, code highlighting in replies and files, maths and Mermaid diagrams, a web preview pane for local dev servers (the viewer window can host it), voice input | Planned |
 | 5. Install and sign | Windows CI for every push (0.28.0); remaining: code signing (certificate or Azure Trusted Signing), electron-builder | Partly done |
 | Colab | Phase A live verification and Phase B idle and burn-rate guardrails (Decision 6) | Planned |
 
 Out of scope for 1.0: hosted cloud agents and phone access beyond approvals, because they need a hosted service.
+
+## Next up (recorded 2026-12-18, after 0.36.0)
+
+Both PCs run 0.36.0. Continue with Stage 4, in this order, one release each so updates stay small and testable.
+
+**0.37.0 · Command palette and code highlighting**
+- **Ctrl+K palette:** one search box over chats (title and recent text), assistants, models, Settings sections, project folders and actions (New chat, Open files, Compare, Swarm, Inbox, Updates). Arrow keys and Enter, Esc closes. Results come from the renderer's existing `state`; actions go through the same `act()`/`data-do` handlers so no new IPC is needed. Respect the 0.34.1 rule: actions in `waits` stay blocked while the open chat replies.
+- **Code highlighting** in reply code blocks and in code files in the file viewer. Vendor a small highlighter (highlight.js core with a short language list, BSD-3, next to `vendor/marked.min.js`), run it after DOMPurify on `pre code` only, never on user HTML. Keep the existing copy button. Files over the text page limit stay plain.
+- Tests: palette open, filter, keyboard selection and an action in `test/smoke.cjs` or a new `palette-smoke.cjs`; highlighting adds spans only inside `pre code` and never executes or keeps markup from the source.
+
+**0.38.0 · Preview pane for local dev servers**
+- When a reply or project check mentions `http://localhost:<port>` or `127.0.0.1`, offer **Preview** in the Gambit viewer (`src/web-viewer.cjs`), allowing loopback only for that window. Reload on demand and after an editing reply.
+- **Attach screenshot** captures the viewer page (`webContents.capturePage`) as a picture attachment for the next message, so an assistant can see the result.
+
+**0.39.0 · Maths and diagrams**
+- KaTeX for `$…$` and `$$…$$`, Mermaid for ```` ```mermaid ```` blocks, rendered in a sandboxed way (Mermaid `securityLevel: 'strict'`, output through DOMPurify), both vendored.
+
+**Then:** voice input (Windows speech), PDF text to attach without Python (vendored PDF.js text layer), pictures inside Word files, per-project memory, Grok Build pictures (`--prompt-json`) and effort levels once Grok lists them, Colab phases A and B, and code signing once a certificate or Azure Trusted Signing is chosen.
+
+**Open questions for Mike:** code-signing route (certificate or Azure Trusted Signing); whether the 0.36.0 xAI key was rotated (it was pasted in a chat).
+
+### Notes for whoever picks this up
+- **Grok Build specifics** live in `src/cli.cjs` (search `grok`). Run `grok inspect --json` in a temporary folder to see what Grok would load; `GROK_CONFIG` overlays ignore `compat` and `plugins`, so use the `GROK_*_ENABLED=false` variables.
+- **Editing from a shell:** backslashes in `node -e` and heredoc scripts were mangled several times. Use the editor for regexes and Windows paths.
+- **Never** link `node_modules` into a temporary `git worktree` with a junction: `git worktree remove --force` deletes the junction's target. If it happens, `npm ci` restores it from the lockfile.
+- The real WMI waiter test can take long under a full test run; it allows 60 seconds.
+- `test/file-smoke.cjs` needs the external `gambit-fixtures` folder and is not part of the standard UI test list.
 
 ## What informed the design
 
