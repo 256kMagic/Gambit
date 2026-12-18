@@ -50,6 +50,7 @@ function resize() {
   box.style.height=Math.min(180,Math.max(66,box.scrollHeight))+'px';
   const b=$('[data-do="send"]');
   if(b) b.disabled=!box.value.trim() || sending;
+  for(const f of [$('[data-do="queueSend"]'),$('[data-do="interrupt"]')])if(f)f.disabled=!box.value.trim();
   if(!state)return;
   const caption=$('#caption');
   const animation=b&&!sending&&animationIntent(box.value,state.chat);
@@ -82,7 +83,7 @@ function resize() {
 }
 function saveDraft() {
   clearTimeout(timer);
-  if(!state || state.running || state.chat.draft===box.value) return writing;
+  if(!state || (state.running&&(state.exclusive||swarmActive())) || state.chat.draft===box.value) return writing;
   const data={uuid:state.chat.uuid, text:box.value};
   state.chat.draft=data.text;
   writing=writing.then(()=>call('draft',data)).catch(e=>{if(state.chat.uuid===data.uuid)state.chat.draft=null;say(e.message);});
@@ -305,8 +306,9 @@ function accessDialog(c){
 }
 function composer() {
   const c=state.chat, id=c.id, running=state.running;
-  box.placeholder='Message '+metalabel(id)+'…';
-  box.disabled=running;
+  const followUp=running&&!state.exclusive&&!swarmActive();
+  box.placeholder=followUp?'Add to this, or change direction…':'Message '+metalabel(id)+'…';
+  box.disabled=running&&!followUp;
   drawSelectors();
   const skill=state.mcp?.skill,tools=state.mcp?.names||[],shared=state.mcp?.sharedNames||[];
   const sharedChip=shared.length?'<small class="exShared">'+icon('branch',13)+shared.length+' shared</small>':'';
@@ -327,6 +329,7 @@ function composer() {
     (projectCapable(id)&&c.folder&&!c.worktree?btn('compareNew','compare','','folder branchBtn','Compare · send one task to two or three assistants, each on its own branch'):'')+
     (projectCapable(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
     '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open interactive CLI'):'')+
+    (followUp?btn('queueSend','clock','<span>Send next</span>','followUp','Send after this reply finishes · Enter')+btn('interrupt','hand','<span>Stop &amp; send</span>','followUp','Stop this reply and send your update with what it has done so far'):'')+
     (running?btn('stop','stop','','send stop','Stop reply'):btn('send','up','','send primary','Send message'));
   notices();
   resize();
@@ -362,6 +365,8 @@ function notices() {
     }
   }
   if(swarmActive())html='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running</span>'+btn('swarm','','View tasks')+'</div>';
+  if(c.interrupt)html+='<div class="notice">'+icon('hand')+'<span>Stopping '+esc(metalabel(c.id))+'. Your update sends next, with what it had done.</span></div>';
+  else if(c.queued)html+='<div class="notice">'+icon('clock')+'<span class="ell">Sends after this reply: '+esc(c.queued.text.replace(/\s+/g,' ').slice(0,140))+'</span>'+btn('queueClear','edit','Edit')+'</div>';
   html+=compareUI.notice();
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
   if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Gambit updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
@@ -666,9 +671,10 @@ function draw(next,jump=false) {
     pendingPreview=null;
   }
   if(activeApiTool?.id!==next.chat.id||next.running)activeApiTool=null;
+  const wasRunning=!changed&&!!state?.running;
   state=next;
   applyTheme();
-  if(changed||next.running||sending||document.activeElement!==box) box.value=next.chat.draft||'';
+  if(changed||(next.running&&!wasRunning)||sending||document.activeElement!==box) box.value=next.chat.draft||'';
   document.body.classList.toggle('busy',state.running);
   sidebar(); chatTabs(changed); topbar(); inspector(); transcript(jump||changed); composer();
   if(state.review)extensionUI.review('extensionReview',state.review,changed);
@@ -1021,14 +1027,30 @@ async function act(op,arg='') {
   if(op==='extStop') return call('extensionStop');
   if(planningBusy())return;
   if(swarmActive()&&op.startsWith('swarm'))return swarmAction(op,arg);
+  if(op==='queueSend'||op==='interrupt'){
+    const text=box.value.trim(),uuid=state.chat.uuid;
+    if(!text)return;
+    const r=await call(op==='queueSend'?'queue':'interrupt',{uuid,text});
+    box.value='';resize();draw(r.view);
+    return say(op==='queueSend'?'Sends after this reply finishes.':'Stopping. Your update sends next.');
+  }
+  if(op==='queueClear'){
+    const r=await call('queueClear',{uuid:state.chat.uuid});
+    draw(r.view);box.value=(box.value.trim()?box.value+'\n\n':'')+r.text;resize();box.focus();
+    return saveDraft();
+  }
   const parallel=state.running&&!state.exclusive&&!swarmActive();
-  const whileBusy=['diffOpen','diffRevert','diffComment','diffUncomment','new','newTab','open','closeTab','chatList','switch','search','match','projects','projectOpen',
-    'openProjectQuick','projectClear','projectCancelLabel','projectReveal','projectCopy','copyReply','guide','usage','spending',
-    'diagnostics','clearDiagnostics','copyDiagnostics','extensions',
-    'projectImport','projectPin','projectVisited','projectLabel','projectResetLabel','projectEditLabel','projectDone',
-    'menu','rename','star','export','branch','retry'];
-  if(sending||preparing||(state.running&&(!parallel||(!whileBusy.includes(op)&&!op.startsWith('ext:')))))
-    throw Error(parallel?'Open another chat to do this while the reply runs.':'Wait for the current operation to finish.');
+  // Only actions that change the running reply's chat, folder, access or undo
+  // history wait. Settings and the rest also work during a swarm or plan.
+  const waits=['folder','setFolder','clearFolder','edits','saveAccess','switch','choose','remove','delete','compactChat','compactClear',
+    'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
+  const appWide=['prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
+    'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
+    'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect'];
+  if(sending||preparing)throw Error('Wait a moment while the message is sent.');
+  if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
+  if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
   const c=state.chat, id=c.id;
   if(op==='send'||op==='confirm') return transmit(op==='confirm');
   await saveDraft();
@@ -1347,7 +1369,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='g'){e.preventDefault();invoke('swarm');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();invoke('library');return;}
   if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'search':'new');}
-  if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke('send');}
+  if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke(state?.running&&!state.exclusive&&!swarmActive()?'queueSend':'send');}
 });
 box.addEventListener('input',()=>{clearTimeout(timer);resize();timer=setTimeout(saveDraft,600);});
 box.addEventListener('blur',saveDraft);
@@ -1382,7 +1404,7 @@ async function fitPicture(file){
 }
 async function addPictures(files){
   const uuid=state?.chat.uuid;
-  if(!uuid||state.running)return say('Wait for the reply to finish before adding pictures.');
+  if(!uuid)return;
   const usable=files.filter(f=>pictureTypes.includes(f.type));
   if(usable.length<files.length)say('Use PNG, JPEG, GIF or WebP pictures.');
   const items=await Promise.all(usable.map(fitPicture));

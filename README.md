@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.34.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.34.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.34.1** — **Keep working while a reply runs.** Settings, themes, Telegram, the Inbox and other chats work at any time, and the message box stays open. Type an update and choose **Send next** (or press Enter) to send it when the reply finishes, or **Stop & send** to stop the reply and send your update with the original request and what the assistant had written so far. Only changes to the running chat's assistant, model, folder or access wait. See [Run multiple chats](#run-multiple-chats).
 
 **New in 0.34.0** — **Continue on another assistant.** In **Settings**, choose up to three assistants to continue with. When a reply is refused for a usage, rate or credit limit before it changed anything, Gambit sends the same request in the same chat to the first one that is set up, below your usage warning and within its spending limit, and the reply says which assistant answered. It also works for tasks from Telegram. See [Continue on another assistant](#continue-on-another-assistant).
 
@@ -140,6 +142,9 @@ Send your first request. While it runs, choose **+** or **Ctrl + N** for a new c
 | Switch chats | Click a tab, press **Ctrl + Tab** or **Ctrl + Shift + Tab**, or use **Ctrl + 1** through **9**. |
 | Review an MCP action | Select the tab marked **Review**. Only the requesting chat can approve the call. **Review later** leaves it waiting until its approval expires. |
 | Cancel one reply | Open its tab and click **Stop**. The prompt returns to that chat. Other chats continue. |
+| Add to a running reply | Type while it works and choose **Send next** or press **Enter**. The message sends when the reply finishes; **Edit** takes it back. If the reply fails, it returns to the message box. |
+| Change direction | Type your update and choose **Stop & send**. Gambit stops the reply and sends your update with the original request, what the assistant had written so far and any files it changed. |
+| Use Gambit during a reply | Settings, themes, Telegram, Usage, the Inbox, notes, pictures, attachments and other chats all work. Only switching the running chat's assistant or model, or changing its folder, access or undo history, waits until you stop it or it finishes. |
 | Close a finished tab | Click **×** or press **Ctrl + W**. Reopen it from Conversations or **Ctrl + K**. |
 
 Each conversation keeps its own transcript, notes, attachments, drafts, model choices, agent access and tool selections. A new chat inside a shared project retains its folder and brief. Already dispatched requests keep their original permissions, so avoid assigning overlapping edits to the same files. For a team with separate work folders, use [Swarm](PROJECTS-AND-SWARMS.md).

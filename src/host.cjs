@@ -89,6 +89,12 @@ class Host {
     for (const t of this.db.threads) if (t.worktree !== undefined && !(t.folder && worktrees.valid(t.worktree))) delete t.worktree;
     swarm.recover(this.db);
     compare.restore(this.db);
+    // A queued update cannot outlive the reply it waited for. Keep its text as a draft.
+    for (const t of this.db.threads) {
+      const left = [t.interrupt?.text, t.queued?.text].filter(s => typeof s === 'string' && s);
+      if (left.length) t.draft = [t.draft, ...left].filter(Boolean).join('\n\n').slice(0, 32000);
+      delete t.interrupt; delete t.queued;
+    }
     schedules.restore(this.db);
     for(const u of this.db.usage)if(u.planning&&u.state==='pending')u.state='interrupted';
     this.clis = {};
@@ -588,12 +594,75 @@ class Host {
       this.push('chatFinished',token);
       if(!controller.signal.aborted&&!job.remote)this.remote.finished(labels[id],failure?'failed':'finished');
     }
-    if(checked&&!checked.ok&&!checked.declined&&!checked.error&&checkRule.fix)setImmediate(()=>this.autoFix(uuid).catch(()=>{}));
+    const next=this.nextMessage(uuid,!!failure||controller.signal.aborted,limited);
+    if(!next&&checked&&!checked.ok&&!checked.declined&&!checked.error&&checkRule.fix)setImmediate(()=>this.autoFix(uuid).catch(()=>{}));
     if(limited){
       const next=Promise.resolve().then(()=>this.autoSwitch(uuid,text,id,!!job.remote)).catch(()=>false).finally(()=>{if(this.followUps.get(uuid)===next)this.followUps.delete(uuid);});
       this.followUps.set(uuid,next);
     }
     return this.view();
+  }
+  // Messages written while a reply runs. Send next waits for the reply; Stop
+  // and send stops it and sends the update with what the reply had done.
+  followUp(op,data){
+    const chat=this.db.threads.find(t=>t.uuid===data.uuid);
+    check(chat,'Chat not found.');
+    if(op==='queueClear'){
+      const text=chat.queued?.text||'';
+      delete chat.queued;this.save();
+      return {text,view:this.view()};
+    }
+    const text=field(data.text,16000).trim();
+    check(text,'Write your update first.');
+    const job=this.jobs.get(chat.uuid);
+    check(job&&chat.pending,'Nothing is running in this chat. Send the message instead.');
+    if(op==='queue'){
+      chat.queued={text:chat.queued?chat.queued.text+'\n\n'+text:text,at:Date.now()};
+      if(chat.queued.text.length>16000)chat.queued.text=chat.queued.text.slice(0,16000);
+    }else{
+      const partial=String(job.stream||'');
+      chat.interrupt={text,question:chat.pending.question.slice(0,8000),partial:partial.length>6000?'…'+partial.slice(-6000):partial,at:Date.now()};
+      delete chat.queued;
+    }
+    chat.draft='';
+    this.save();
+    if(op==='interrupt')job.controller.abort();
+    return {view:this.view()};
+  }
+  interruptPrompt(i,files){
+    return ['I stopped your reply to my previous request so I can add something.',
+      'My previous request:\n'+i.question,
+      ...(i.partial.trim()?['What you had written before I stopped you (it may be incomplete):\n'+i.partial]:[]),
+      ...(files.length?['Files you changed before I stopped you are still in place: '+files.slice(0,30).join(', ')+'. Check them before continuing.']:[]),
+      'My update:\n'+i.text,
+      'Continue with my previous request, taking this update into account.'].join('\n\n');
+  }
+  // After a reply ends: send an interrupt update or a queued message.
+  nextMessage(uuid,failed,limited){
+    const chat=this.db.threads.find(t=>t.uuid===uuid);
+    if(!chat)return false;
+    let text='';
+    if(chat.interrupt){
+      const i=chat.interrupt;delete chat.interrupt;delete chat.queued;
+      text=failed?this.interruptPrompt(i,(chat.failedCheckpoint?.files||[]).map(f=>f.path)):i.text;
+    }else if(chat.queued){
+      if(limited)return false;
+      const q=chat.queued;delete chat.queued;
+      if(failed){chat.draft=(chat.draft?chat.draft+'\n\n':'')+q.text;this.save();this.push('refresh',{uuid});return false;}
+      text=q.text;
+    }else return false;
+    this.save();
+    setImmediate(()=>{
+      let reply;
+      try{reply=this.startIn(uuid,text.slice(0,32000));}
+      catch(error){
+        const c=this.db.threads.find(t=>t.uuid===uuid);
+        if(c){c.draft=text.slice(0,32000);c.failure='Your update was not sent: '+String(error.message||error).slice(0,200);this.save();}
+        this.push('refresh',{uuid});return;
+      }
+      reply.catch(()=>{});
+    });
+    return true;
   }
   // Send a request refused for a limit to the next assistant in Settings.
   async autoSwitch(uuid,text,from,remote){
@@ -622,7 +691,7 @@ class Host {
     const result=chat?.turns.at(-1)?.check;
     // Compare chats fix their own branches in the background.
     const background=!!chat?.compare&&chat.compare.kept===undefined&&uuid!==this.db.active;
-    if(!result||result.ok||result.declined||result.error||(uuid!==this.db.active&&!background)||this.jobs.has(uuid)||
+    if(!result||result.ok||result.declined||result.error||chat.queued||chat.interrupt||(uuid!==this.db.active&&!background)||this.jobs.has(uuid)||
       (background?this.exclusive:this.active)||this.lock||chat.pending)return false;
     const r=projectChecks.rule(this.db,chat.folder);
     if(!r||(chat.fixRound||0)>=r.fix)return false;
@@ -772,9 +841,15 @@ class Host {
       check(data.uuid===undefined||data.uuid===chat.uuid,'Chat changed. Preview again before sending.');
       return this.preview(text, data.tool, data.contextOnly);
     }
-    const navigation=['new','open','projectOpen','projectVisited','projectPin','projectLabel','projectImport','branch','star','rename','export','mediaAsset',
-      'inbox','inboxRead','compareStart','compareView','compareDiff','compareKeep','compareDiscard'].includes(op);
-    check(!this.exclusive && !this.lock && (navigation||!this.jobs.has(chat.uuid)), 'Finish or stop the current request first.');
+    // While the open chat replies, only changes to that reply's chat, folder,
+    // access or undo history wait. Settings, themes, other chats and the rest
+    // keep working. Settings also work during a swarm, plan or media job.
+    const waits=['switch','selection','delete','folder','edits','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
+      'projectUse','projectRoot','projectDetach','projectCreate','manual'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','draft','queue','queueClear','interrupt'];
+    check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
+    check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
+    if (op === 'queue' || op === 'queueClear' || op === 'interrupt') return this.followUp(op, data);
     if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
       'Wait for replies from '+labels[id]+' before changing this connection.');
     if(op==='checkChat')return require('./chat-check.cjs').checkChat(this,data);
