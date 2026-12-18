@@ -7,7 +7,7 @@ const { initial, thread, start } = require('../src/core.cjs');
 const { Extensions } = require('../src/extensions.cjs');
 
 const TOKEN = '123456789:AAEabcdefghijklmnopqrstuvwxyz0123456';
-const ON = { enabled: true, chatId: '424242', title: false, finished: false, commands: false };
+const ON = { enabled: true, chatId: '424242', title: false, finished: false, commands: false, tasks: false };
 const tick = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 
 // A fake Bot API. getUpdates waits until the test pushes an update or the
@@ -48,7 +48,10 @@ const review = (id, extra = {}) => ({ ticket: id, expiresAt: Date.now() + 180000
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 
 test('settings are off by default and need a token and a private chat ID to turn on', () => {
-  assert.deepEqual(settings({}), { enabled: false, chatId: '', title: false, finished: false, commands: false });
+  assert.deepEqual(settings({}), { enabled: false, chatId: '', title: false, finished: false, commands: false, tasks: false });
+  // Tasks need Telegram on.
+  assert.equal(checkSettings({ chatId: '424242', tasks: true }).tasks, false);
+  assert.equal(checkSettings({ ...ON, tasks: true }, true).tasks, true);
   assert.deepEqual(checkSettings({ ...ON, title: 'yes' }, true), ON);
   assert.throws(() => checkSettings(ON, false), /bot token/);
   for (const chatId of ['-100123', 'abc', '1 2', '0']) assert.throws(() => checkSettings({ ...ON, chatId }, true), /chat ID/);
@@ -300,7 +303,7 @@ test('the host keeps the bot token in the encrypted profile and out of the windo
   await assert.rejects(cmd('telegramSettings', { token: 'nope' }), /BotFather/);
   const view = await cmd('telegramSettings', { enabled: true, chatId: '424242', token: TOKEN, title: true });
   assert.equal(host.db.secrets.telegram, TOKEN);
-  assert.deepEqual(view.prefs.telegram, { enabled: true, chatId: '424242', title: true, finished: false, commands: false });
+  assert.deepEqual(view.prefs.telegram, { enabled: true, chatId: '424242', title: true, finished: false, commands: false, tasks: false });
   assert.deepEqual(view.telegram, { token: true });
   assert(!JSON.stringify(view).includes(TOKEN));
   // Saving again without a token keeps the saved one; removing it turns approvals off.

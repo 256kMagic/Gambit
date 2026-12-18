@@ -1,5 +1,6 @@
 'use strict';
-// Settings for approving tool calls and project commands from Telegram.
+// Settings for approving tool calls and project commands from Telegram, and
+// for sending tasks to Gambit from Telegram.
 // Off by default. The bot token stays in the main process once saved.
 const telegramUI=(()=>{
   function panel(){
@@ -15,13 +16,15 @@ const telegramUI=(()=>{
       <label class="toggle"><input id="tgTitle" type="checkbox" ${t.title?'checked':''}> Include the chat title on each card</label>
       <label class="toggle"><input id="tgCommands" type="checkbox" ${t.commands?'checked':''}> Include the command line on project command cards</label>
       <label class="toggle"><input id="tgFinished" type="checkbox" ${t.finished?'checked':''}> Also say when a reply finishes or fails</label>
+      <label class="toggle"><input id="tgTasks" type="checkbox" ${t.tasks?'checked':''}> Take tasks from Telegram and send their replies back</label>
+      <p><b>Tasks from Telegram:</b> messages you send to the bot go to the <b>Telegram</b> chat in Gambit, as if you typed them there, and its replies come back to Telegram. Send <code>/help</code> for commands such as <code>/use claude</code>, <code>/new</code>, <code>/status</code>, <code>/inbox</code> and <code>/stop</code>. The Telegram chat starts with no project folder. To let it work on a project, open it in Gambit and choose a folder and access there. Telegram cannot change folders or access. Only your own chat ID is accepted, Gambit must be running, and anyone using your Telegram account could send tasks. Reply text is sent to Telegram only for these tasks.</p>
       <p><b>What is sent:</b> the assistant’s name, whether it is a tool call or a project command, the MCP server and tool name, a project command’s risk level (Low, Medium or High), and when the request expires. Tool arguments, file paths and messages never leave this PC. Command lines and chat titles are sent only if you check those boxes. Telegram bot messages are not end-to-end encrypted.</p>
       <p><b>High-risk commands</b> — deleting, pushing or publishing, rewriting git history, network access, running downloaded or encoded code, stopping processes or changing system settings — can be denied from Telegram but approved only in Gambit.</p>
       <p>Gambit connects only to api.telegram.org and opens no network port. Buttons work only in your own private chat with the bot.</p></div>`,
       btn('telegramFind','search','Find my chat','outline')+btn('telegramTest','sync','Send test','outline')+btn('telegramSave','check','Save','primary'));
   }
   const values=()=>({enabled:$('#tgOn').checked,token:$('#tgToken').value.trim(),chatId:$('#tgChat').value.trim(),
-    removeToken:!!$('#tgRemove')?.checked,title:$('#tgTitle').checked,commands:$('#tgCommands').checked,finished:$('#tgFinished').checked});
+    removeToken:!!$('#tgRemove')?.checked,title:$('#tgTitle').checked,commands:$('#tgCommands').checked,finished:$('#tgFinished').checked,tasks:$('#tgTasks').checked});
   async function find(){
     say('Checking messages to your bot…');
     const r=await call('telegramFind',{token:values().token});

@@ -24,14 +24,17 @@ function folderKey(folder){
     return createHash('sha256').update(JSON.stringify([name,String(stat.dev),String(stat.ino),String(stat.birthtimeNs)])).digest('hex');
   }catch{return;}
 }
+// API assistants read and edit through Gambit's project tools. They have no
+// shell of their own, so Full access means Project edits for them.
+function levelFor(db,chat){
+  const key=folderKey(chat.folder),value=key&&chat.accessByFolder?.[key];
+  const level=levels.includes(value)?value:'read';
+  return agents.includes(chat.id)?level:db.prefs.apiProjectTools===false?'read':level==='full'?'edit':level;
+}
 function access(host){
   const db=host.db,chat=current(db),key=folderKey(chat.folder);
-  const value=key&&chat.accessByFolder?.[key],defaultValue=key&&db.projectAccess?.[key];
-  // API assistants read and edit through Gambit's project tools. They have no
-  // shell of their own, so Full access means Project edits for them.
-  const level=levels.includes(value)?value:'read';
-  return {accessLevel:agents.includes(chat.id)?level:db.prefs.apiProjectTools===false?'read':level==='full'?'edit':level,
-    projectAccessDefault:levels.includes(defaultValue)?defaultValue:null};
+  const defaultValue=key&&db.projectAccess?.[key];
+  return {accessLevel:levelFor(db,chat),projectAccessDefault:levels.includes(defaultValue)?defaultValue:null};
 }
 function setAccess(host,data){
   const db=host.db,chat=current(db);
@@ -216,4 +219,4 @@ function view(host){
   return {project,projectRoot:root(host),swarms,quickProjects:catalog.quick(host),projectChatCount,
     folderEmpty:folderEmpty(folder)};
 }
-module.exports={root,projects,location,context,shared,view,prepare,command,detach,access,setAccess,inheritAccess,folderKey};
+module.exports={root,projects,location,context,shared,view,prepare,command,detach,access,levelFor,setAccess,inheritAccess,folderKey};

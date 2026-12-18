@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.32.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.33.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.33.0** — **Tasks from Telegram and one Inbox.** Turn on **Take tasks from Telegram** in **Settings → Telegram**, then message your bot from your phone. Gambit runs each message in its **Telegram** chat and sends the reply back, with the check result when there is one. Commands such as `/use claude`, `/new`, `/status`, `/inbox` and `/stop` control it. The new **Inbox** in the sidebar collects everything that needs you: approvals, replies that finished in other chats, failed checks, comparisons ready to review and updates. See [Tasks from Telegram](#tasks-from-telegram) and [Inbox](#inbox).
 
 **New in 0.32.0** — **Compare.** Send one task to two or three assistants at once with the compare button beside the branch button, or type `/compare` and the task. Each works in its own chat on its own git branch, so they never touch each other’s files or yours. Gambit runs your [check after edits](#check-after-edits) on every branch and shows the results side by side: check result, files and lines changed, the reply and the full diff. **Keep this one** merges the result you choose and deletes the other branches. See [Compare assistants](#compare-assistants).
 
@@ -139,6 +141,10 @@ Send your first request. While it runs, choose **+** or **Ctrl + N** for a new c
 | Close a finished tab | Click **×** or press **Ctrl + W**. Reopen it from Conversations or **Ctrl + K**. |
 
 Each conversation keeps its own transcript, notes, attachments, drafts, model choices, agent access and tool selections. A new chat inside a shared project retains its folder and brief. Already dispatched requests keep their original permissions, so avoid assigning overlapping edits to the same files. For a team with separate work folders, use [Swarm](PROJECTS-AND-SWARMS.md).
+
+### Inbox
+
+**Inbox** in the sidebar shows a count of what needs you: approvals waiting in any chat, replies that finished in a chat you were not looking at, replies whose [check](#check-after-edits) failed or that did not finish, [comparisons](#compare-assistants) whose assistants have all finished, and an available update. Approvals come first. **Open** or **Review** takes you there. **Mark all read** clears finished replies; approvals and comparisons stay until you answer or end them.
 
 The app restores recent tabs on restart. Closing Gambit while requests are running asks whether to stop all of them. Interrupted prompts return as drafts and never resend automatically. Guided planning, swarm runs and media generation use their own foreground controls. Existing background chat requests can finish during those operations. In [Browser](WEB-TOOLS.md), press **Ctrl + N** to open the current service again in a separate tab.
 
@@ -292,6 +298,22 @@ Use a bot only for Gambit. Telegram lets one program at a time read a bot's mess
 The token is stored in Gambit's encrypted profile and never shown in the window again. Gambit connects only to `api.telegram.org` and opens no network port. While a card is open, it checks Telegram for button presses. It accepts a press only from your own private chat with the bot, for that card, before it expires. Cards include the assistant, whether it is a tool call or a project command, the MCP server and tool name, a project command's risk level, and the expiry. Tool arguments, file paths and message text never leave this PC. Command lines and chat titles are sent only if you choose; chat titles come from your first message. Telegram stores the cards like any other message, and bot messages are not end-to-end encrypted.
 
 The risk level is a cautious hint, not a sandbox. **Low** is only for plain read-only commands such as `git status` or `rg`. **High** covers deleting files, pushing or publishing, rewriting git history, network access, running downloaded or encoded code, stopping processes and changing system settings. Everything else is **Medium**. A High-risk command shows only **Deny** on Telegram and can be approved only in Gambit.
+
+### Tasks from Telegram
+
+Turn on **Take tasks from Telegram and send their replies back** in **Settings → Telegram**. While Gambit is running, any text you send to your bot goes to one Gambit chat, the **Telegram** chat, as if you typed it there. Gambit answers *“Codex is working on it.”* and, when the reply finishes, sends it back with the [check](#check-after-edits) result when there is one. Long replies are split into up to four messages; the rest stays in Gambit. Approvals for that chat arrive as cards, as above.
+
+| Command | What it does |
+|---|---|
+| any text | Sends it to the Telegram chat. One task at a time. |
+| `/new [task]` | Starts a fresh Telegram chat with the same assistant, project and access, and optionally sends the task. |
+| `/use claude` | Switches the Telegram chat's assistant: `codex`, `claude`, `antigravity`, `openai`, `anthropic`, `grok`, `nyquest` or `local`. It must be set up in Gambit. |
+| `/status` | Lists running replies and the Telegram chat's assistant, project and access. |
+| `/inbox` | Lists what is in the [Inbox](#inbox). |
+| `/last` | Sends the last reply again. |
+| `/stop` | Stops the Telegram chat's reply. |
+
+The Telegram chat starts with no project folder, so its assistant works in a scratch folder with read-only access. To let it work on a project, open the chat in Gambit and choose a folder and access there. Telegram can never change folders, access or settings. Gambit accepts messages only from your own private chat with the bot, ignores messages sent before it started listening, and keeps listening only while this setting is on. Anyone who can use your Telegram account can send tasks, so protect it like a password. Reply text is sent to Telegram only for these tasks, and like all bot messages it is not end-to-end encrypted.
 
 ## Scheduled tasks
 

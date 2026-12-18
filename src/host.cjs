@@ -26,6 +26,8 @@ const projectTools = require('./project-tools.cjs');
 const instructions = require('./instructions.cjs');
 const projectChecks = require('./project-checks.cjs');
 const compare = require('./compare.cjs');
+const inbox = require('./inbox.cjs');
+const { RemoteTasks } = require('./remote-tasks.cjs');
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
@@ -106,6 +108,10 @@ class Host {
     // Telegram approvals. The bot token stays in this process.
     this.remote = new telegram.Telegram({ getPrefs: () => this.db.prefs, getToken: () => this.db.secrets.telegram,
       log: code => this.diagnostics.record({ provider: 'system', kind: 'check', outcome: 'error', code }) });
+    // Tasks from Telegram run in one chat, when turned on in Telegram settings.
+    if (this.db.telegramChat !== undefined && !this.db.threads.some(t => t.uuid === this.db.telegramChat)) delete this.db.telegramChat;
+    this.tasks = new RemoteTasks(this);
+    this.remote.onMessage = text => this.tasks.message(text);
     // Say once that Gambit was updated, however it was installed. A new profile is not an update.
     const previous = this.db.prefs.lastVersion;
     if (previous !== version) {
@@ -113,6 +119,7 @@ class Host {
       this.db.prefs.lastVersion = version;
     }
     this.save();
+    this.remote.listen();
   }
   // A normal reply belongs to its chat. Planning, media and swarm have
   // their own foreground workflows, independent of other chats' replies.
@@ -285,7 +292,7 @@ class Host {
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
-      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(), projectCheck: projectChecks.rule(this.db, rawChat.folder), compares: compare.summary(this.db, rawChat),
+      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(), projectCheck: projectChecks.rule(this.db, rawChat.folder), compares: compare.summary(this.db, rawChat), inbox: inbox.items(this).length,
       telegram: { token: !!secrets.telegram } };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
@@ -352,6 +359,20 @@ class Host {
     if(chat.worktree)report.branch=chat.worktree.branch;
     report.tokens=estimateTokens(report.prompt);
     return { ...report, tool, signature: keyFor(chat, report, this.config(chat.id), tool) };
+  }
+  // The access level a chat's assistant gets, for any chat.
+  accessFor(chat){return workspace.levelFor(this.db,chat);}
+  // Start a reply in another chat without opening it (Compare, automatic
+  // fixes, Telegram). The open chat stays open. Returns the reply's promise.
+  startIn(uuid,text,{fixing=false}={}){
+    const was=this.db.active;
+    check(this.db.threads.some(t=>t.uuid===uuid),'Chat not found.');
+    this.quietStart=uuid!==was;
+    this.db.active=uuid;
+    try{
+      const p=this.preview(text);
+      return this.run({text,signature:p.signature,uuid},false,false,fixing);
+    }finally{this.quietStart=false;if(this.db.threads.some(t=>t.uuid===was))this.db.active=was;}
   }
   // Where an agent works for this chat: its own branch folder when it has one.
   workFolder(chat){return chat.folder&&chat.worktree?chat.worktree.folder:chat.folder||'';}
@@ -557,7 +578,7 @@ class Host {
       bridge?.close();
       this.jobs.delete(uuid);
       this.push('chatFinished',token);
-      if(!controller.signal.aborted)this.remote.finished(labels[id],failure?'failed':'finished');
+      if(!controller.signal.aborted&&!job.remote)this.remote.finished(labels[id],failure?'failed':'finished');
     }
     if(checked&&!checked.ok&&!checked.declined&&!checked.error&&checkRule.fix)setImmediate(()=>this.autoFix(uuid).catch(()=>{}));
     return this.view();
@@ -573,16 +594,7 @@ class Host {
       (background?this.exclusive:this.active)||this.lock||chat.pending)return false;
     const r=projectChecks.rule(this.db,chat.folder);
     if(!r||(chat.fixRound||0)>=r.fix)return false;
-    const text=projectChecks.fixPrompt(result);
-    const was=this.db.active;
-    let reply;
-    this.db.active=uuid;
-    this.quietStart=background;
-    try{
-      const p=this.preview(text);
-      reply=this.run({text,signature:p.signature,uuid},false,false,true);
-    }finally{this.quietStart=false;if(this.db.threads.some(t=>t.uuid===was))this.db.active=was;}
-    await reply;
+    await this.startIn(uuid,projectChecks.fixPrompt(result),{fixing:true});
     return true;
   }
   // Branch folders change git state, so they run one at a time, never while
@@ -728,7 +740,8 @@ class Host {
       check(data.uuid===undefined||data.uuid===chat.uuid,'Chat changed. Preview again before sending.');
       return this.preview(text, data.tool, data.contextOnly);
     }
-    const navigation=['new','open','projectOpen','projectVisited','projectPin','projectLabel','projectImport','branch','star','rename','export','mediaAsset'].includes(op);
+    const navigation=['new','open','projectOpen','projectVisited','projectPin','projectLabel','projectImport','branch','star','rename','export','mediaAsset',
+      'inbox','inboxRead','compareStart','compareView','compareDiff','compareKeep','compareDiscard'].includes(op);
     check(!this.exclusive && !this.lock && (navigation||!this.jobs.has(chat.uuid)), 'Finish or stop the current request first.');
     if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
       'Wait for replies from '+labels[id]+' before changing this connection.');
@@ -778,6 +791,7 @@ class Host {
       catch (error) { return { worktree: chat.worktree, error: error.message }; }
     }
     if (op === 'branchCreate' || op === 'branchMerge' || op === 'branchKeep' || op === 'branchDiscard') return this.branchCommand(op, data);
+    if (op === 'inbox') return { items: inbox.items(this) };
     if (op === 'compareStart') { const r = await compare.start(this, data); return { ...r, view: this.view() }; }
     if (op === 'compareView') return compare.view(this, data);
     if (op === 'compareDiff') return compare.diff(this, data);
@@ -907,6 +921,7 @@ class Host {
           case 'colabSettings': colabUsage.settings(db,data); break;
           case 'scheduleSave': this.scheduler.save(data); break;
           case 'projectCheck': projectChecks.save(this, chat, data); break;
+          case 'inboxRead': for (const t of db.threads) delete t.unread; break;
           case 'compactClear': check(data.uuid === chat.uuid, 'Chat changed.'); delete chat.summary; break;
           case 'scheduleDelete': this.scheduler.remove(data.task); break;
           case 'telegramSettings': {
@@ -915,6 +930,7 @@ class Host {
             if (data.removeToken) delete db.secrets.telegram;
             else if (token) db.secrets.telegram = token;
             delete db.prefs.remote;
+            setImmediate(() => this.remote.listen());
             break;
           }
           case 'spendSettings':

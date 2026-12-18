@@ -14,6 +14,12 @@
 // command can be denied from Telegram but approved only in Gambit.
 // The first answer wins: a decision in Gambit closes the Telegram card, and a
 // button press is accepted only from the configured private chat.
+//
+// Tasks from Telegram (0.33) are a separate opt-in. While on, Gambit keeps
+// long-polling and passes text messages from the configured private chat to
+// the host, which runs them in its Telegram chat and sends that chat's
+// replies back. Messages from anyone else, and messages sent before Gambit
+// started listening, are ignored.
 const API = 'https://api.telegram.org/bot';
 const TOKEN = /^\d{5,16}:[A-Za-z0-9_-]{30,60}$/;
 const CHAT = /^[1-9]\d{0,19}$/;
@@ -21,7 +27,8 @@ const TICKET = /^[0-9a-f-]{36}$/;
 const BUTTON = /^g:([ad]):([0-9a-f-]{36})$/;
 const SAFE = /[^\p{L}\p{N} ._:/()&+,'-]/gu;
 const UPDATES = ['message', 'callback_query'];
-const OFF = { enabled: false, chatId: '', title: false, finished: false, commands: false };
+const OFF = { enabled: false, chatId: '', title: false, finished: false, commands: false, tasks: false };
+const CHUNK = 3900;
 const RISK = { low: 'Low', medium: 'Medium', high: 'High' };
 const MAX_COMMAND = 300;
 
@@ -44,7 +51,7 @@ function checkSettings(data = {}, hasToken = false) {
   const chatId = String(data.chatId ?? '').trim();
   if (chatId && !CHAT.test(chatId)) throw Error('Enter your numeric Telegram chat ID, or use Find my chat.');
   if (enabled && (!hasToken || !chatId)) throw Error('Add the bot token and your chat ID before turning this on.');
-  return { enabled, chatId, title: data.title === true, finished: data.finished === true, commands: data.commands === true };
+  return { enabled, chatId, title: data.title === true, finished: data.finished === true, commands: data.commands === true, tasks: enabled && data.tasks === true };
 }
 function settings(prefs = {}) {
   try { return checkSettings(prefs.telegram || {}, true); } catch { return { ...OFF }; }
@@ -68,14 +75,21 @@ const wait = (ms, signal) => new Promise(resolve => {
 });
 
 class Telegram {
-  constructor({ getPrefs, getToken, fetch = globalThis.fetch, log = () => {}, delay = wait }) {
-    Object.assign(this, { getPrefs, getToken, fetch, log, delay });
+  constructor({ getPrefs, getToken, fetch = globalThis.fetch, log = () => {}, delay = wait, onMessage = null }) {
+    Object.assign(this, { getPrefs, getToken, fetch, log, delay, onMessage });
+    this.since = 0;
     this.open = new Map();
     this.polling = null;
     this.offset = undefined;
   }
   get config() { return settings(this.getPrefs()); }
   get on() { const c = this.config; return c.enabled && !!c.chatId && TOKEN.test(this.getToken() || ''); }
+  get listening() { return this.on && this.config.tasks && typeof this.onMessage === 'function'; }
+  // Start or stop reading messages after the settings change.
+  listen() {
+    if (this.listening) { if (!this.polling) this.poll(); }
+    else if (!this.open.size) this.polling?.abort();
+  }
 
   async call(method, body = {}, { token = this.getToken(), timeout = 15_000, signal } = {}) {
     if (!TOKEN.test(token || '')) throw failure('Add a bot token first.', 'TELEGRAM_TOKEN');
@@ -134,11 +148,12 @@ class Telegram {
   async poll() {
     if (this.polling) return;
     const controller = this.polling = new AbortController();
+    if (!this.since) this.since = Date.now();
     try {
-      while (this.open.size && !controller.signal.aborted) {
+      while ((this.open.size || this.listening) && !controller.signal.aborted) {
         try {
           // On the first poll, skip updates left from earlier sessions.
-          const fresh = this.offset === undefined;
+          const fresh = this.offset === undefined, began = Date.now();
           const updates = await this.call('getUpdates', fresh ? { offset: -1, timeout: 0, allowed_updates: UPDATES }
             : { offset: this.offset, timeout: 25, allowed_updates: UPDATES }, { timeout: 40_000, signal: controller.signal });
           if (fresh) this.offset = 0;
@@ -146,6 +161,8 @@ class Telegram {
             if (Number.isSafeInteger(update?.update_id)) this.offset = Math.max(this.offset, update.update_id + 1);
             this.handle(update);
           }
+          // A long poll that returns at once with nothing must not spin.
+          if (!fresh && !updates?.length && Date.now() - began < 1_000) await this.delay(1_000, controller.signal);
         } catch (error) {
           if (controller.signal.aborted) break;
           this.log(error.code || 'TELEGRAM_ERROR');
@@ -155,11 +172,12 @@ class Telegram {
     } finally {
       if (this.polling === controller) this.polling = null;
       // A request offered while the last poll was stopping still needs one.
-      if (this.open.size && !this.polling) this.poll();
+      if ((this.open.size || this.listening) && !this.polling && !this.paused) this.poll();
     }
   }
 
   handle(update) {
+    if (update?.message) return this.message(update.message);
     const q = update?.callback_query;
     if (!q || typeof q.id !== 'string') return;
     const match = BUTTON.exec(typeof q.data === 'string' ? q.data : '');
@@ -183,6 +201,25 @@ class Telegram {
     record.finish(ok, 'telegram');
   }
 
+  // A text message from the configured private chat, sent after Gambit
+  // started listening, while tasks are on.
+  message(m) {
+    const { chatId } = this.config;
+    if (!this.listening || m?.chat?.type !== 'private' || String(m.chat.id) !== chatId || String(m.from?.id) !== chatId) return;
+    if (typeof m.text !== 'string' || !m.text.trim() || !Number.isFinite(m.date) || m.date * 1000 < this.since - 5_000) return;
+    Promise.resolve().then(() => this.onMessage(m.text.slice(0, 4096).toWellFormed())).catch(error => this.log(error?.code || 'TELEGRAM_TASK'));
+  }
+  // Plain text to the configured chat, in parts Telegram accepts.
+  async send(text, { max = 4 } = {}) {
+    if (!this.on) return;
+    const { chatId } = this.config;
+    const all = String(text ?? '').replace(/\0/g, '').toWellFormed().trim() || '(empty)';
+    const parts = [];
+    for (let i = 0; i < all.length && parts.length < max; i += CHUNK) parts.push(all.slice(i, i + CHUNK));
+    if (all.length > CHUNK * max) parts[max - 1] = parts[max - 1].slice(0, CHUNK - 40) + '\n… The rest is in Gambit.';
+    for (const part of parts) await this.call('sendMessage', { chat_id: chatId, text: part });
+  }
+
   // Replace the buttons with the outcome.
   close(record) {
     if (record.message === null) return;
@@ -197,7 +234,7 @@ class Telegram {
     this.open.delete(ticket);
     record.note = ok === true ? 'Approved in Gambit' : Date.now() >= record.expires ? 'Expired' : 'Denied or stopped in Gambit';
     this.close(record);
-    if (!this.open.size) this.polling?.abort();
+    if (!this.open.size && !this.listening) this.polling?.abort();
   }
 
   finished(assistant, status) {
@@ -221,9 +258,15 @@ class Telegram {
   // their own after sending /start. Leaves the updates unconfirmed.
   async findChats(data = {}) {
     const token = checkToken(data.token || '');
-    if (this.polling) throw Error('Answer the open approval requests first.');
-    const me = await this.call('getMe', {}, { token });
-    const updates = await this.call('getUpdates', { timeout: 0, allowed_updates: UPDATES }, { token });
+    if (this.open.size) throw Error('Answer the open approval requests first.');
+    // Pause listening for tasks: Telegram lets one request read updates at a time.
+    this.paused = true;
+    this.polling?.abort();
+    let me, updates;
+    try {
+      me = await this.call('getMe', {}, { token });
+      updates = await this.call('getUpdates', { timeout: 0, allowed_updates: UPDATES }, { token });
+    } finally { this.paused = false; this.listen(); }
     const chats = new Map();
     for (const u of Array.isArray(updates) ? updates : []) {
       const chat = u?.message?.chat;
@@ -236,9 +279,10 @@ class Telegram {
   }
 
   stopAll() {
+    this.onMessage = null;
     for (const ticket of [...this.open.keys()]) this.settle(ticket, false);
     this.polling?.abort();
   }
 }
 
-module.exports = { Telegram, checkSettings, checkToken, settings, clean };
+module.exports = { Telegram, checkSettings, checkToken, settings, clean, CHUNK };

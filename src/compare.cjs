@@ -83,19 +83,13 @@ async function start(host, data) {
   }
   // Start each reply as if its chat were open, then return to this chat.
   const errors = {};
-  host.quietStart = true;
-  try {
-    for (const t of made) {
-      host.db.active = t.uuid;
-      let job;
-      try {
-        const p = host.preview(task);
-        job = host.run({ text: task, signature: p.signature, uuid: t.uuid });
-      } catch (error) { errors[t.uuid] = error.message; continue; }
-      if (!host.jobs.has(t.uuid)) await job.catch(error => { errors[t.uuid] = error.message; });
-      else job.catch(() => {});
-    }
-  } finally { host.quietStart = false; host.db.active = chat.uuid; }
+  for (const t of made) {
+    let job;
+    try { job = host.startIn(t.uuid, task); }
+    catch (error) { errors[t.uuid] = error.message; continue; }
+    if (!host.jobs.has(t.uuid)) await job.catch(error => { errors[t.uuid] = error.message; });
+    else job.catch(() => {});
+  }
   try { host.save(); } catch {}
   return { group, base: repo.branch, errors };
 }

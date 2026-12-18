@@ -8,6 +8,7 @@ const paths = {
  history:'M3 10a9 9 0 1 1 1.5 7M3 4v6h6m3-3v5l3 2',
  swarm:'M12 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6M5 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6M19 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6M10.5 7.5l-4 8m7-8 4 8M8 18h8',
  grid:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+ inbox:'M3 13h5l2 3h4l2-3h5M5.5 5h13L21 13v6H3v-6z',
  compare:'M3 4h7v16H3zm11 0h7v16h-7zM5.5 8h2m-2 3h2m9-3h2m-2 3h2',
  theme:'M12 3a9 9 0 1 0 0 18c2 0 3-1 2-3s.2-3 2-3h2c5 0 4-12-6-12ZM6 11h1m2-4h1m4 0h1m2 4h1',
  globe:'M3 12h18m-9-9a9 9 0 1 0 .1 0M12 3q-8 9 0 18M12 3q8 9 0 18',

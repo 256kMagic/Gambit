@@ -234,6 +234,7 @@ function chatHistory(){
 }
 function sidebar() {
   $('#nav').innerHTML=btn('new','plus','New chat <kbd>Ctrl N</kbd>','primary')+
+    btn('inbox','inbox','Inbox'+(state.inbox?'<small id="inboxBadge">'+state.inbox+'</small>':''),state.inbox?'selected':'')+
     btn('files','folder','Open files <kbd>Ctrl O</kbd>')+
     btn('search','search','Search chats <kbd>Ctrl K</kbd>')+
     btn('projects','folders','Projects'+(state.project?'<small class="ell">'+esc(state.project.name)+'</small>':'<kbd>Ctrl P</kbd>'))+
@@ -684,6 +685,8 @@ function chatProgress(next,job,final=false){
     return;
   }
   state.list=next.list;
+  state.inbox=next.inbox;
+  state.compares=next.compares;
   state.usage=next.usage;
   state.colab=next.colab;
   state.connections=next.connections;
@@ -1148,6 +1151,8 @@ async function act(op,arg='') {
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
+    case 'inbox': return inboxUI.open();
+    case 'inboxRead': await change('inboxRead'); return inboxUI.open();
     case 'compareNew':case 'compareStart':case 'compare':case 'compareRefresh':case 'compareDiff':case 'compareKeep':case 'compareKeepConfirm':case 'compareDiscard':case 'compareDiscardConfirm': return compareUI.act(op,arg);
     case 'telegram': return telegramUI.panel();
     case 'schedules':case 'scheduleNew':case 'scheduleEdit':case 'scheduleSave':case 'scheduleOpen':case 'scheduleDelete':case 'scheduleDeleteConfirm':case 'scheduleRun': return scheduleUI.act(op,arg);
@@ -1419,6 +1424,7 @@ window.relay.onEvent((key,value)=>{
     return;
   }
   if(key==='extensionReview'||key==='extensionClosed'){
+    if(state)call('view').then(n=>{if(state){state.inbox=n.inbox;inboxUI.badge();}}).catch(()=>{});
     const reviewing=key==='extensionReview';
     const row=state?.list.find(t=>t.uuid===value.uuid);
     if(row&&row.running){row.needsReview=reviewing;chatTabs();chatHistory();}
@@ -1445,11 +1451,11 @@ window.relay.onEvent((key,value)=>{
     return;
   }
   if(key==='refresh'){
-    if(state)call('view').then(next=>{chatProgress(next,{});compareUI.finished();}).catch(()=>{});
+    if(state)call('view').then(next=>{chatProgress(next,{});compareUI.finished();inboxUI.finished();}).catch(()=>{});
     return;
   }
   if(key==='chatFinished'){
-    call('view').then(next=>{chatProgress(next,value);compareUI.finished();}).catch(e=>say(e.message));
+    call('view').then(next=>{chatProgress(next,value);compareUI.finished();inboxUI.finished();}).catch(e=>say(e.message));
     return;
   }
   if(key==='connections'){if(state){state.connections=value;inspector();notices();drawSelectors();}return;}
