@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.33.0 installer takes tasks from Telegram and adds one Inbox. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.33.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
+The local v0.34.0 installer can continue on another assistant when one reaches its limit. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.34.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

@@ -1,6 +1,6 @@
 {
   "name": "gambit-workspace",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "productName": "Gambit",
   "description": "One local conversation across coding assistants and chat services",
   "private": true,

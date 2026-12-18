@@ -584,6 +584,7 @@ function renderTurnHtml(c,t,n,prevId) {
     <article id="turn-${n}"><div class="question">${esc(t.question)}</div>
     ${t.images?.length?'<div class="extTrace">'+icon('image',15)+esc(t.images.map(i=>i.name).join(' · '))+'</div>':''}
     <div class="speaker">${logo(t.id,24)}<b>${metalabel(t.id)}</b>${t.manual?'Pasted reply':''} <span class="ell">${esc(t.model||'')}${t.effort?' · '+esc(levelName(t.effort))+' effort':''}${t.tool?' · '+esc(apiInfo(t.id,t.tool)?.title):''}</span><small>${t.at?shortTime(t.at):''}</small></div>
+    ${t.switchedFrom?'<div class="extTrace">'+icon('hand',15)+esc('Continued on '+metalabel(t.id)+' because '+metalabel(t.switchedFrom.id)+' reached a limit')+'</div>':''}
     ${t.skill?'<div class="extTrace">'+icon('book',15)+esc(t.skill)+'</div>':''}
     ${t.verification?'<div class="extTrace">'+icon(t.verification.proof&&t.verification.skill?'check':'info',15)+
       (t.verification.proof?'MCP code matched':t.verification.called?'MCP ran · Code missing or incorrect':'MCP code missing')+' · '+(t.verification.skill?'Skill followed':'Skill marker missing')+'</div>':''}
@@ -855,6 +856,8 @@ function preferences() {
     <label class="toggle"><input id="logs" type="checkbox" ${p.readLogs?'checked':''}> Read recent Codex and Claude usage from this PC</label>
     <p>Gambit scans portions of recent session files for usage numbers and discards message text. Set daily budgets in Connections.</p>
     <label class="toggle"><input id="autoQuota" type="checkbox" ${p.autoQuota?'checked':''}> Refresh signed-in Codex and Antigravity limits every 10 minutes</label>
+    <label>When an assistant reaches a limit, continue with</label><div class="fallbackRow">${[0,1,2].map(i=>'<select id="fallback'+i+'" aria-label="Fallback '+(i+1)+'"><option value="">'+(i?'Then nothing':'Nothing · show the error')+'</option>'+all.map(id=>'<option value="'+id+'"'+((p.fallback||[])[i]===id?' selected':'')+'>'+esc(metalabel(id))+'</option>').join('')+'</select>').join('')}</div>
+    <p>When a reply is refused for a usage, rate or credit limit before it changed anything or used a tool, Gambit sends the same request in the same chat to the first assistant here that is set up, below your usage warning and within its spending limit. The reply says which assistant answered. Each assistant uses its own quota or credit. Comparisons never switch.</p>
     <p>Checks use each CLI’s account connection without sending a prompt.</p>
     <label class="toggle"><input id="autoWebMedia" type="checkbox" ${p.autoWebMedia===true?'checked':''}> Run media requests in Gemini without review</label>
     <p>Media requests use your Google account in Gambit. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
@@ -1147,7 +1150,7 @@ async function act(op,arg='') {
     }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,localContext:Number($('#localContext').value)});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();

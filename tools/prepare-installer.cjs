@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.34.0': 'Gambit can continue on another assistant at a limit. ',
   '0.33.0': 'Tasks from Telegram and one Inbox. ',
   '0.32.0': 'Compare assistants side by side on separate branches. ',
   '0.31.0': 'Gambit checks the project after edits. ',

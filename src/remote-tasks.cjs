@@ -105,7 +105,7 @@ class RemoteTasks {
     return [lines.length ? 'Running:\n' + lines.join('\n') : 'Nothing is running.', this.where(this.chat())].join('\n\n');
   }
   result(chat, turn) {
-    const head = labels[turn.id] + ' · ' + plain(chat.title, 80);
+    const head = labels[turn.id] + ' · ' + plain(chat.title, 80) + (turn.switchedFrom ? '\n' + labels[turn.id] + ' answered because ' + labels[turn.switchedFrom.id] + ' reached a limit.' : '');
     const check = turn.check ? turn.check.ok ? '\n\nCheck passed: ' + turn.check.command
       : turn.check.declined ? '\n\nCheck not run.' : turn.check.error ? '\n\nCheck could not finish.' : '\n\nCheck failed: ' + turn.check.command + ' (exit ' + turn.check.exitCode + ')' : '';
     return head + '\n\n' + turn.answer + check;
@@ -126,6 +126,8 @@ class RemoteTasks {
     this.say(label + ' is working on it.');
     try { await reply; }
     catch (error) { return this.say('Could not start: ' + plain(error.message, 300)); }
+    // A limit refusal may continue on the next assistant first.
+    while (host.followUps.has(uuid)) await host.followUps.get(uuid);
     const live = host.db.threads.find(t => t.uuid === uuid);
     if (!live) return;
     if (live.failure) return this.say(label + ' could not finish: ' + plain(live.failure, 600));

@@ -27,6 +27,7 @@ const instructions = require('./instructions.cjs');
 const projectChecks = require('./project-checks.cjs');
 const compare = require('./compare.cjs');
 const inbox = require('./inbox.cjs');
+const fallback = require('./fallback.cjs');
 const { RemoteTasks } = require('./remote-tasks.cjs');
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
@@ -95,6 +96,8 @@ class Host {
     this.meters = {};
     this.live = {};
     this.jobs = new Map();
+    // Replies started automatically after one ends: a switch to another assistant.
+    this.followUps = new Map();
     // Pictures for each chat's next message. Memory only, never saved.
     this.images = new Map();
     this.exclusive = null;
@@ -533,6 +536,9 @@ class Host {
         checked={command:checkRule.command,ok:false,error:checkController.signal.aborted?'Stopped before it finished.':String(e?.message||e).slice(0,300),at:Date.now()};
       }finally{job.controller=controller;}
     }
+    // A limit refusal before anything ran can continue on the next assistant.
+    const limited=!!failure&&!controller.signal.aborted&&!contextOnly&&!tool&&!buildCopy&&fallback.limitHit(failureError)&&!history.length&&
+      !failureError?.activity?.files?.length&&(!editing||(undo&&!saved&&!snapshotError))&&!chat.compare&&fallback.order(this.db.prefs).length>0;
     while(this.transaction)await this.transaction.promise;
     try {
       // Re-resolve by both IDs. A failed command in another tab may have
@@ -565,6 +571,8 @@ class Host {
       if(!failure&&history.length)target.turns.at(-1).mcp=history;
       if(!failure&&checked)target.turns.at(-1).check=checked;
       if(!failure&&fixing)target.turns.at(-1).autoFix=target.fixRound||1;
+      if(!failure&&target.switching)target.turns.at(-1).switchedFrom={id:target.switching.from,at:target.switching.at};
+      if(!limited)delete target.switching;
       if(saved){if(failure)target.failedCheckpoint=saved;else target.turns.at(-1).checkpoint=saved;}
       else if(!failure&&snapshotError)target.turns.at(-1).checkpointError='Undo is unavailable for this reply.';
       if(!failure&&pictures.length){
@@ -581,7 +589,31 @@ class Host {
       if(!controller.signal.aborted&&!job.remote)this.remote.finished(labels[id],failure?'failed':'finished');
     }
     if(checked&&!checked.ok&&!checked.declined&&!checked.error&&checkRule.fix)setImmediate(()=>this.autoFix(uuid).catch(()=>{}));
+    if(limited){
+      const next=Promise.resolve().then(()=>this.autoSwitch(uuid,text,id,!!job.remote)).catch(()=>false).finally(()=>{if(this.followUps.get(uuid)===next)this.followUps.delete(uuid);});
+      this.followUps.set(uuid,next);
+    }
     return this.view();
+  }
+  // Send a request refused for a limit to the next assistant in Settings.
+  async autoSwitch(uuid,text,from,remote){
+    const chat=this.db.threads.find(t=>t.uuid===uuid);
+    if(!chat?.failure||chat.failedProvider!==from||chat.pending||this.jobs.has(uuid)||this.exclusive||this.lock)return false;
+    const tried=[...(chat.switching?.tried||[]),from];
+    const next=fallback.pick(this,chat,tried);
+    if(!next){if(chat.switching){delete chat.switching;this.save();}return false;}
+    chat.switching={from:chat.switching?.from||from,tried,at:Date.now()};
+    this.rememberModel(chat);
+    chat.id=next;
+    delete chat.native;
+    this.rememberModel(chat);
+    this.save();
+    let reply;
+    try{reply=this.startIn(uuid,text);}
+    catch(error){delete chat.switching;chat.failure=String(error.message||error).slice(0,300);this.save();this.push('refresh',{uuid});return false;}
+    if(remote){const job=this.jobs.get(uuid);if(job)job.remote=true;}
+    await reply;
+    return true;
   }
   // Send a failed check back to the assistant, while the chat is open and
   // automatic rounds remain. Otherwise the reply offers Ask to fix.
@@ -1007,6 +1039,7 @@ class Host {
             if(typeof data.checkpoints==='boolean')db.prefs.checkpoints=data.checkpoints;
             if(typeof data.toolBridge==='boolean')db.prefs.toolBridge=data.toolBridge;
             if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
+            if(data.fallback!==undefined)db.prefs.fallback=fallback.checkOrder(data.fallback);
             if(data.localContext!==undefined){
               check(Number.isInteger(data.localContext)&&data.localContext>=2048&&data.localContext<=262144,'Enter the local model’s context size in tokens, from 2,048 to 262,144.');
               db.prefs.localContext=data.localContext;

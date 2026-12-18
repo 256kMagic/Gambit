@@ -225,6 +225,7 @@ function restore(db) {
   if (db.prefs.notifications !== undefined && typeof db.prefs.notifications !== 'boolean') delete db.prefs.notifications;
   if (db.projectChecks !== undefined && (!db.projectChecks || typeof db.projectChecks !== 'object' || Array.isArray(db.projectChecks))) delete db.projectChecks;
   if (db.prefs.apiProjectTools !== undefined && typeof db.prefs.apiProjectTools !== 'boolean') delete db.prefs.apiProjectTools;
+  if (db.prefs.fallback !== undefined && !(Array.isArray(db.prefs.fallback) && db.prefs.fallback.length <= 3 && db.prefs.fallback.every(id => providers.includes(id)))) delete db.prefs.fallback;
   if (db.prefs.localContext !== undefined && localContext(db.prefs) !== db.prefs.localContext) delete db.prefs.localContext;
   if (db.prefs.lastVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(db.prefs.lastVersion)) delete db.prefs.lastVersion;
   for (const c of db.threads) {

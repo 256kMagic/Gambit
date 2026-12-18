@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.33.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.34.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.34.0** — **Continue on another assistant.** In **Settings**, choose up to three assistants to continue with. When a reply is refused for a usage, rate or credit limit before it changed anything, Gambit sends the same request in the same chat to the first one that is set up, below your usage warning and within its spending limit, and the reply says which assistant answered. It also works for tasks from Telegram. See [Continue on another assistant](#continue-on-another-assistant).
 
 **New in 0.33.0** — **Tasks from Telegram and one Inbox.** Turn on **Take tasks from Telegram** in **Settings → Telegram**, then message your bot from your phone. Gambit runs each message in its **Telegram** chat and sends the reply back, with the check result when there is one. Commands such as `/use claude`, `/new`, `/status`, `/inbox` and `/stop` control it. The new **Inbox** in the sidebar collects everything that needs you: approvals, replies that finished in other chats, failed checks, comparisons ready to review and updates. See [Tasks from Telegram](#tasks-from-telegram) and [Inbox](#inbox).
 
@@ -260,7 +262,7 @@ To see how different assistants handle the same change, click the compare button
 - **Keep this one** commits that assistant’s work on its branch with your git name and hooks, merges it into the branch checked out in your project folder if git finds no conflicts, then deletes every comparison branch. **Discard all** deletes them without merging. The chats stay in your history.
 - Each assistant uses its own quota or API credit, so a comparison of three costs about three times as much.
 
-Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
+Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries automatically, except as you set in [Continue on another assistant](#continue-on-another-assistant). If a task stops, ask the agent to check the files and finish only the remaining work.
 
 ## Watching usage
 
@@ -269,6 +271,18 @@ Enter **/colab usage** to see this project's notebook calls and code run attempt
 Google media has a separate API attempt meter. Website generation draws on the signed-in account’s plan. Check Google directly for available credits and limits.
 
 **Usage** lists local send attempts today, reported token counts, known provider percentages, reset times and sources. Each provider starts with an adjustable local budget of 50 sends per day. Reset is local midnight. Failed and cancelled sends count because the provider may have received them. Imported and pasted turns do not. An 80% warning offers a switch for the active assistant. Change **Settings** for the threshold or **Connections** for a daily budget. These are advisory limits. Confirm the destination before sending.
+
+### Continue on another assistant
+
+In **Settings → When an assistant reaches a limit, continue with**, choose up to three assistants in order. It is off until you choose one. When a reply is refused because the assistant reached a usage, rate or credit limit, Gambit sends the same request in the same chat to the first assistant in your list that:
+
+- is set up and signed in,
+- is below your usage warning (**Warn when usage reaches**) and within its [spending limit](#spending), and
+- has project tools, if the chat has a project folder.
+
+The reply shows **Continued on … because … reached a limit**. If that assistant reaches a limit too, Gambit tries the next one. Each assistant is tried once, then the chat shows the last error and keeps your message as a draft.
+
+Gambit switches only when nothing ran: the refused reply made no file changes and used no tools. If it changed files or the undo snapshot is off for a project chat, Gambit shows the error instead, so you can check the files first. Other failures, **Stop**, API tool requests and [comparisons](#compare-assistants) never switch. Each assistant uses its own quota or credit.
 
 ### Spending
 
