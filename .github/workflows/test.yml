@@ -27,10 +27,14 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Static check
         run: npm run check
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.name "Gambit CI"
+          git config --global user.email "ci@example.invalid"
       - name: Tests
+        # The runner's TEMP is an 8.3 short path (C:\Users\RUNNER~1). Gambit
+        # resolves folders to their real paths and treats a mismatch as a link.
         env:
-          GIT_AUTHOR_NAME: Gambit CI
-          GIT_AUTHOR_EMAIL: ci@example.invalid
-          GIT_COMMITTER_NAME: Gambit CI
-          GIT_COMMITTER_EMAIL: ci@example.invalid
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: npm test
