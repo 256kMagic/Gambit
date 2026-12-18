@@ -157,7 +157,8 @@ async function smoke() {
     ['openai','Review the project brief','Reading the project goals.'],
     ['anthropic','Outline the user guide','Building a table of contents.'],
     ['xai','Compare the two layouts','Listing what each layout shows.'],
-    ['local','Check the naming rules','Looking for repeated labels.']
+    ['local','Check the naming rules','Looking for repeated labels.'],
+    ['grok','Trace the build script','Following the build steps.']
   ].map(([id,text,partial],n)=>({id,text,partial,status:'Step '+(n+1),answer:'Result for '+text.toLowerCase()+'.'}));
   assert.deepEqual(new Set(jobs.map(j=>j.id)),new Set(providers));
   await until(q('#welcome'));
@@ -292,7 +293,7 @@ async function smoke() {
   assert.equal(requests[0].signal.aborted,false);
   assert.equal(await js(q('#streaming')+'.textContent'),other.partial);
   phase='finish in reverse and mixed order after reload';
-  for (const n of [8,7,5,6,0]) requests[n].resolve({text:jobs[n].answer});
+  for (const n of [9,8,7,5,6,0]) requests[n].resolve({text:jobs[n].answer});
   await until('!state.running && !'+q('#chatTabs .running')+' && '+q('#stream .answer'));
   assert.equal(await js(q('#stream .answer')+'.innerText.trim()'),jobs[0].answer);
   await open(jobs[2].uuid);

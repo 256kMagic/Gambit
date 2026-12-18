@@ -948,7 +948,7 @@ class Host {
             await this.cli.launchLogin({ id, cwd: this.blank });
           } else if (op === 'install') {
             // Install in a visible WinGet window, look again, then open the CLI's own sign-in.
-            check(id === 'claude' || id === 'antigravity', 'Gambit can install Claude Code and Antigravity.');
+            check(id === 'claude' || id === 'antigravity' || id === 'grok', 'Gambit can install Claude Code, Antigravity and Grok Build.');
             check(!this.clis[id]?.available, labels[id] + ' is already installed.');
             await this.cli.launchInstall({ id });
             await this.scan();

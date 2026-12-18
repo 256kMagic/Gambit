@@ -6,7 +6,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const btn = (act, ico, label='', cls='', info='', arg='') => `<button type="button" data-do="${act}" data-arg="${esc(arg)}" class="${cls}" ${info?'title="'+esc(info)+'" aria-label="'+esc(info)+'"':''}>${ico?icon(ico):''}${label}</button>`;
 const mini = (op,i,title,arg) => btn(op,i,'','mini',title,arg);
 const pictureSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
-const agents = ['codex','claude','antigravity'];
+const agents = ['codex','claude','antigravity','grok'];
 const all = [...agents,'nyquest','openai','anthropic','xai','local'];
 const shortTime = t => new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const stamp = t => new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -728,7 +728,7 @@ function setup(id=state.chat.id) {
   modal('Connections',`<div class="settings"><div class="tabs">${options}</div><div class="fields">
     <div class="pair"><h3>${logo(id,25)}${metalabel(id)}</h3><small>${status(id)}</small></div>
     ${id==='nyquest'?'<p>Use a personal access token for shared chat or open the Nyquest website with a separate sign-in.</p>'+btn('browser','globe','Open Nyquest web app','outline','','nyquest'):''}
-    ${agent?`<p>${esc(c.available?(id==='codex'?'Uses your Codex CLI login, including ChatGPT sign-in.':id==='claude'?'Uses Claude Code authentication. Desktop sign-in may be separate.':'Uses the Google Antigravity CLI.') : c.detail)}</p>
+    ${agent?`<p>${esc(c.available?(id==='codex'?'Uses your Codex CLI login, including ChatGPT sign-in.':id==='claude'?'Uses Claude Code authentication. Desktop sign-in may be separate.':id==='grok'?'Uses xAI Grok Build and its Grok account sign-in (SuperGrok or X Premium+), or XAI_API_KEY if set.':'Uses the Google Antigravity CLI.') : c.detail)}</p>
       <div class="path">${esc(c.path)}</div>
       ${c.available&&c.version?'<small>Version '+esc(c.version)+'</small>':''}
       ${c.available&&c.missing?.length?'<div class="notice warn">This '+esc(metalabel(id))+' CLI version no longer lists options Gambit uses: '+esc(c.missing.join(', '))+'. Replies may fail. Update the CLI or Gambit.</div>':''}

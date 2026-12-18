@@ -13,7 +13,7 @@ const { discover, runCli, readQuota, configureAgy, loginStatus, launchLogin,
 
 const cwd = process.cwd();
 const prompt = 'string with & < > | $() --flag "quotes"\n漢字 🔭 ' + 'a'.repeat(40_000);
-const exeKeys = ['RELAY_CODEX_PATH', 'RELAY_CLAUDE_PATH', 'RELAY_AGY_PATH'];
+const exeKeys = ['RELAY_CODEX_PATH', 'RELAY_CLAUDE_PATH', 'RELAY_AGY_PATH', 'RELAY_GROK_PATH'];
 
 function env(t, key, value) {
   const old = process.env[key];
@@ -751,8 +751,9 @@ test('Install uses only the publisher WinGet packages in a visible window and wa
     assert.doesNotMatch(text, /irm |iex|Invoke-Expression|Invoke-WebRequest|curl|-ExecutionPolicy/i, 'no downloaded scripts');
     assert.match(text, /Read-Host/, 'the window stays open until the user closes it');
   }
+  assert.match(installCommand('grok'), /winget install --id xAI\.GrokBuild --exact --source winget/);
   assert.throws(() => installCommand('codex'), /Microsoft Store or npm/);
-  assert.throws(() => installCommand('constructor'), /can install Claude Code and Antigravity/);
+  assert.throws(() => installCommand('constructor'), /can install Claude Code, Antigravity and Grok Build/);
   const calls = installMock(t, (child, call) => setImmediate(() => child.finish(0)));
   await launchInstall({ id: 'claude' });
   const { exe, args, options } = calls.at(-1);
@@ -764,4 +765,74 @@ test('Install uses only the publisher WinGet packages in a visible window and wa
   assert.equal(Buffer.from(encoded, 'base64').toString('utf16le'), installCommand('claude'));
   installMock(t, child => setImmediate(() => child.finish(1)));
   await assert.rejects(launchInstall({ id: 'antigravity' }), /Could not open the Antigravity install window/);
+});
+
+test('Grok Build runs headless with the prompt on stdin and its own permission modes for each access level', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => child.finish(1)));
+  const levels = [[{ accessLevel: 'read' }, 'dontAsk', 'Read,Grep', true], [{ allowEdits: true, accessLevel: 'edit' }, 'acceptEdits', 'Read,Grep,Edit', true],
+    [{ allowEdits: true, accessLevel: 'full' }, 'auto', 'Read,Grep,Edit,Bash,WebFetch,WebSearch', false]];
+  for (const [access, mode, tools, noWeb] of levels) {
+    await assert.rejects(runCli({ id: 'grok', prompt, cwd, ...access }), /did not finish/);
+    const { args, input } = calls.at(-1);
+    assert.deepEqual(args.slice(0, 3), ['-p', '--output-format', 'stream-json']);
+    assert.equal(args[args.indexOf('--permission-mode') + 1], mode);
+    assert.equal(args[args.indexOf('--tools') + 1], tools);
+    assert.equal(args[args.indexOf('--deny') + 1], 'MCPTool', 'never the MCP servers Grok finds in other apps');
+    assert.equal(args.includes('--disable-web-search'), noWeb);
+    for (const flag of ['--no-auto-update', '--no-subagents', '--no-memory']) assert.ok(args.includes(flag), flag);
+    assert.ok(!args.some(a => a.includes('a'.repeat(100))), 'the prompt stays off the command line');
+    assert.ok(input.includes('a'.repeat(40_000)));
+    assert.doesNotMatch(args.join(' '), /always-approve|bypassPermissions|yolo/);
+  }
+  await assert.rejects(runCli({ id: 'grok', prompt, cwd, accessLevel: 'read', session: { mode: 'new', id: '11111111-1111-4111-8111-111111111111' } }), /did not finish/);
+  assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--session-id') + 1], '11111111-1111-4111-8111-111111111111');
+  await assert.rejects(runCli({ id: 'grok', prompt, cwd, accessLevel: 'read', session: { mode: 'resume', id: '22222222-2222-4222-8222-222222222222' } }), /did not finish/);
+  assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--resume') + 1], '22222222-2222-4222-8222-222222222222');
+  await assert.rejects(runCli({ id: 'grok', prompt, cwd, images: [{ mime: 'image/png', data: 'iVBORw0KGgo=', name: 'a.png' }] }), /pictures to Grok Build/);
+  assert.throws(() => cliModelArgs('grok', 'grok-4.6', 'high'), /Unsupported reasoning effort/);
+  assert.deepEqual(cliModelArgs('grok', 'grok-4.6'), ['--model', 'grok-4.6']);
+});
+
+test('Grok Build replies, sessions and edits are read from its stream-json lines', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ type: 'system', subtype: 'init', session_id: '33333333-3333-4333-8333-333333333333', model: 'grok-4.6' });
+    child.send({ type: 'thinking', text: 'private reasoning' });
+    child.send({ type: 'tool_call', name: 'Edit', id: 't1', input: { file_path: 'src/app.js' } });
+    child.send({ type: 'assistant', message: { model: 'grok-4.6', content: [{ type: 'text', text: 'Updated the app.' }] } });
+    child.send({ type: 'result', subtype: 'success', is_error: false, result: 'Updated the app.', session_id: '33333333-3333-4333-8333-333333333333',
+      usage: { input_tokens: 40, output_tokens: 9 } });
+    child.finish(0);
+  }));
+  const deltas = [];
+  const reply = await runCli({ id: 'grok', prompt: 'Fix it', cwd, allowEdits: true, accessLevel: 'edit', session: { mode: 'new', id: '33333333-3333-4333-8333-333333333333' }, onDelta: d => deltas.push(d) });
+  assert.equal(reply.text, 'Updated the app.');
+  assert.equal(deltas.join(''), 'Updated the app.');
+  assert.equal(reply.session, '33333333-3333-4333-8333-333333333333');
+  assert.equal(reply.model, 'grok-4.6');
+  assert.deepEqual(reply.usage, { input: 40, output: 9 });
+  assert.equal(reply.activity?.edits, 1, 'the edit was recorded for undo and review');
+  assert.deepEqual(reply.activity.files, ['src/app.js']);
+  assert.doesNotMatch(JSON.stringify(reply), /private reasoning/);
+  assert.equal(calls.length, 1);
+});
+
+test('Grok Build sign-in is read from its model list, opens its own login, and the xAI key reaches only Grok', async t => {
+  const { childEnv } = require('../src/cli.cjs');
+  let output = 'You are not authenticated.\n\nDefault model: grok-4.6\n';
+  installMock(t, child => { child.stdout.write(output); setImmediate(() => child.finish(0)); });
+  assert.equal(await loginStatus({ id: 'grok', cwd }), false);
+  output = 'Default model: grok-4.6\n\nAvailable models:\n  * grok-4.6 (default)\n  - grok-4.5\n';
+  assert.equal(await loginStatus({ id: 'grok', cwd }), true);
+  const models = await listModels({ id: 'grok', cwd });
+  assert.deepEqual(models.map(m => [m.id, !!m.isDefault]), [['grok-4.6', true], ['grok-4.5', false]]);
+  const saved = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = 'xai-test';
+  t.after(() => { if (saved === undefined) delete process.env.XAI_API_KEY; else process.env.XAI_API_KEY = saved; });
+  assert.equal(childEnv('grok').XAI_API_KEY, 'xai-test');
+  for (const id of ['codex', 'claude', 'antigravity']) assert.equal(childEnv(id).XAI_API_KEY, undefined, id);
+});
+
+test('a signed-out Grok Build asks the user to sign in instead of failing vaguely', async t => {
+  installMock(t, child => child.stdin.on('finish', () => { child.stderr.write('Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n'); child.finish(1); }));
+  await assert.rejects(runCli({ id: 'grok', prompt: 'hi', cwd, accessLevel: 'read' }), /Check sign-in by running grok/);
 });

@@ -6,11 +6,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { validRequestImages, writeTemp } = require('./images.cjs');
 const NO_AGY_IMAGES = 'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.';
+const NO_GROK_IMAGES = 'Gambit does not send pictures to Grok Build yet. Switch to Claude, Codex or an API assistant, or remove the pictures.';
 
 const CLIS = {
   codex: { name: 'Codex', command: 'codex', override: 'RELAY_CODEX_PATH' },
   claude: { name: 'Claude Code', command: 'claude', override: 'RELAY_CLAUDE_PATH' },
-  antigravity: { name: 'Antigravity', command: 'agy', override: 'RELAY_AGY_PATH' }
+  antigravity: { name: 'Antigravity', command: 'agy', override: 'RELAY_AGY_PATH' },
+  grok: { name: 'Grok Build', command: 'grok', override: 'RELAY_GROK_PATH' }
 };
 
 // Main process only. Use an installer-verified binary outside the app archive.
@@ -107,6 +109,12 @@ async function findCli(id) {
       }
       for (const local of locals) {
         if (id === 'antigravity') candidates.push(path.join(local, 'agy', 'bin', file));
+        if (id === 'grok') {
+          for (const dir of await filesIn(path.join(local, 'Microsoft', 'WinGet', 'Packages'), /^xAI\.GrokBuild_/)) {
+            candidates.push(path.join(local, 'Microsoft', 'WinGet', 'Packages', dir, file));
+          }
+          candidates.push(path.join(home, '.grok', 'bin', file));
+        }
         candidates.push(path.join(local, 'Microsoft', 'WinGet', 'Links', file));
       }
     }
@@ -150,7 +158,9 @@ const REQUIRED_FLAGS = {
   claude: [['--help'], ['--print', '--output-format', '--include-partial-messages', '--no-session-persistence',
     '--session-id', '--resume', '--input-format', '--strict-mcp-config', '--disable-slash-commands', '--tools', '--permission-mode', '--model', '--effort']],
   antigravity: [['--help'], ['--input-format', '--output-format', '--sandbox', '--disable-slash-commands',
-    '--mode', '--settings', '--model', '--conversation']]
+    '--mode', '--settings', '--model', '--conversation']],
+  grok: [['--help'], ['--single', '--output-format', '--permission-mode', '--tools', '--deny', '--session-id', '--resume',
+    '--model', '--no-subagents', '--no-memory', '--disable-web-search']]
 };
 const compatCache = new Map();
 function probe(file, id, args) {
@@ -192,7 +202,8 @@ async function loginStatus({ id, cwd }) {
   const args = {
     codex: ['login', 'status'],
     claude: ['auth', 'status', '--json'],
-    antigravity: ['login', '--status']
+    antigravity: ['login', '--status'],
+    grok: ['models']
   };
   if (!Object.hasOwn(args, id)) return null;
   let output = '';
@@ -200,6 +211,7 @@ async function loginStatus({ id, cwd }) {
     return await execute({ id, cwd, args: args[id], input: '', timeout: 10_000,
       onChunk(chunk) { output = (output + chunk).slice(-32_768); },
       finish(code, stderr) {
+        if (id === 'grok') return code === 0 ? !/not authenticated|not signed in/i.test(output + stderr) : /not authenticated|not signed in/i.test(output + stderr) ? false : null;
         if (id === 'claude') {
           const { loggedIn } = JSON.parse(output);
           return typeof loggedIn === 'boolean' && Number(!loggedIn) === code ? loggedIn : null;
@@ -224,7 +236,9 @@ async function launchLogin({ id, cwd }) {
     throw new Error('Choose a local folder for sign-in.');
   }
   const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const command = id === 'claude'
+  const command = id === 'grok'
+    ? "Start-Process -FilePath $env:RELAY_LOGIN_EXE -ArgumentList 'login','--oauth' -WorkingDirectory $env:RELAY_LOGIN_DIR -WindowStyle Normal -ErrorAction Stop"
+    : id === 'claude'
     ? "Start-Process -FilePath $env:RELAY_LOGIN_EXE -ArgumentList 'auth','login' -WorkingDirectory $env:RELAY_LOGIN_DIR -WindowStyle Normal -ErrorAction Stop"
     : "Start-Process -FilePath $env:RELAY_LOGIN_EXE -ArgumentList 'login' -WorkingDirectory $env:RELAY_LOGIN_DIR -WindowStyle Normal -ErrorAction Stop";
   const env = { ...childEnv(id), RELAY_LOGIN_EXE: cli.path, RELAY_LOGIN_DIR: cwd };
@@ -239,9 +253,9 @@ async function launchLogin({ id, cwd }) {
 // Install a missing CLI with its publisher's WinGet package, in a visible
 // window the user watches. Fixed package IDs and a fixed script only; nothing
 // from the window or a prompt is passed in. Resolves when the window closes.
-const WINGET = { claude: 'Anthropic.ClaudeCode', antigravity: 'Google.AntigravityCLI' };
+const WINGET = { claude: 'Anthropic.ClaudeCode', antigravity: 'Google.AntigravityCLI', grok: 'xAI.GrokBuild' };
 function installCommand(id) {
-  if (!Object.hasOwn(WINGET, id)) throw new Error('Gambit can install Claude Code and Antigravity. Install Codex from the Microsoft Store or npm.');
+  if (!Object.hasOwn(WINGET, id)) throw new Error('Gambit can install Claude Code, Antigravity and Grok Build. Install Codex from the Microsoft Store or npm.');
   const name = CLIS[id].name;
   return [
     "$Host.UI.RawUI.WindowTitle = 'Gambit · Install " + name + "'",
@@ -283,7 +297,8 @@ async function savedPath() {
 
 const MODEL_ID = /^[a-z\d][a-z\d_.:@/+\-]{0,199}$/i;
 const COMMON = ['low', 'medium', 'high', 'xhigh', 'max'];
-const LEVELS = { codex: ['none', 'minimal', ...COMMON, 'ultra', 'persistent'], claude: COMMON, antigravity: ['none', ...COMMON] };
+// Grok Build documents --effort without listing levels, so Gambit offers none yet.
+const LEVELS = { codex: ['none', 'minimal', ...COMMON, 'ultra', 'persistent'], claude: COMMON, antigravity: ['none', ...COMMON], grok: [] };
 const VARIANT = /-(none|low|medium|high|xhigh|max)$/;
 const catalogs = new Map();
 
@@ -310,6 +325,10 @@ function fallbackModels(id) {
     { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon', efforts: COMMON.slice(0,4), defaultEffort: 'medium' },
     { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon', efforts: COMMON.slice(0,3), defaultEffort: 'medium' }
   ].map(m => ({ ...m, description: 'Suggested model. Refresh after signing in to see available variants.' }));
+  if (id === 'grok') return [
+    { id: 'grok-4.6', label: 'Grok 4.6', efforts: [], isDefault: true },
+    { id: 'grok-4.5', label: 'Grok 4.5', efforts: [] }
+  ].map(m => ({ ...m, description: 'Suggested model. Refresh after signing in to see the models on your plan.' }));
   return [];
 }
 
@@ -372,6 +391,7 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a prompt.');
   checkSession(session);
   if (images.length && id === 'antigravity') throw new Error(NO_AGY_IMAGES);
+  if (images.length && id === 'grok') throw new Error(NO_GROK_IMAGES);
   // Codex takes picture files. A comma could split a path into two values.
   if (imageFiles.some(file => !localPath(file) || file.includes(','))) throw new Error('Pictures could not be prepared.');
   const pictures = imageFiles.flatMap(file => ['--image', file]);
@@ -410,6 +430,20 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
         ...(images.length ? ['--input-format', 'stream-json'] : [])],
       input: images.length ? JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt },
         ...images.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } }))] } }) + '\n' : prompt
+    };
+  }
+  if (id === 'grok') {
+    // Grok Build reads the prompt from stdin with a bare -p. Access maps to its
+    // own permission modes and tool list, and --deny MCPTool keeps out the MCP
+    // servers it would otherwise load from Claude, Cursor and its own config.
+    // Subagents and cross-session memory stay off so each reply is self-contained.
+    return {
+      args: ['-p', '--output-format', 'stream-json', '--no-auto-update', '--no-subagents', '--no-memory',
+        ...(resume ? ['--resume', resume] : session?.id ? ['--session-id', session.id] : []),
+        '--tools', 'Read,Grep' + (edits ? ',Edit' : '') + (full ? ',Bash,WebFetch,WebSearch' : ''),
+        '--deny', 'MCPTool', ...(full ? [] : ['--disable-web-search']),
+        '--permission-mode', full ? 'auto' : edits ? 'acceptEdits' : 'dontAsk', ...choice],
+      input: prompt
     };
   }
   // agy 1.5.30 can ignore --mode with slash commands disabled. Enforce
@@ -464,7 +498,8 @@ function childEnv(id, effort) {
         (id !== 'claude' && /^(ANTHROPIC_|CLAUDE_CODE_OAUTH_TOKEN$)/i.test(key)) ||
         // An inherited Claude effort overrides even --effort. Keep it for Auto.
         (id === 'claude' && effort && /^CLAUDE_CODE_EFFORT_LEVEL$/i.test(key)) ||
-        (id !== 'antigravity' && /^(GEMINI_API_KEY|GOOGLE_API_KEY)$/i.test(key))) delete env[key];
+        (id !== 'antigravity' && /^(GEMINI_API_KEY|GOOGLE_API_KEY)$/i.test(key)) ||
+        (id !== 'grok' && /^XAI_API_KEY$/i.test(key))) delete env[key];
   }
   return env;
 }
@@ -706,6 +741,7 @@ async function runCli(options) {
   const images = validRequestImages(options.images);
   if (!images.length) return runCliTurn(options, []);
   if (options.id === 'antigravity') throw new Error(NO_AGY_IMAGES);
+  if (options.id === 'grok') throw new Error(NO_GROK_IMAGES);
   if (options.id !== 'codex') return runCliTurn(options, images);
   const temp = writeTemp(images);
   try { return await runCliTurn(options, images, temp.files); }
@@ -752,7 +788,17 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
       if (e.type === 'turn.completed') { done = true; error = ''; usage = tokens(id, e.usage); }
       if (e.type === 'error' || e.type === 'turn.failed') error = e.error?.message || e.message || 'failed';
       return e.type === 'turn.completed' || (e.item && ['item.started','item.updated','item.completed'].includes(e.type));
-    } else if (id === 'claude') {
+    } else if (id === 'claude' || id === 'grok') {
+      if (id === 'grok' && e.type === 'tool_call') {
+        const name = String(e.name || e.tool_name || e.tool?.name || '');
+        const input = e.input || e.arguments || e.tool?.input || {};
+        const kind = Object.hasOwn(CLAUDE_TOOLS, name) ? CLAUDE_TOOLS[name] : /edit|write|patch/i.test(name) ? 'edits'
+          : /bash|shell|command|powershell/i.test(name) ? 'commands' : /grep|glob|search|find|list/i.test(name) ? 'searches' : /read|view/i.test(name) ? 'reads' : '';
+        if (kind) log.add(kind, input.file_path || input.path || '', e.id || e.tool_call_id);
+        onStatus?.('Working with project files');
+        return true;
+      }
+      if (id === 'grok' && (e.type === 'thinking' || e.type === 'retry')) return true;
       const progress = e.type === 'assistant' || e.type === 'user' || e.type === 'result' ||
         (e.type === 'stream_event' && /^(?:content_block|message)_(?:start|delta|stop)$/.test(e.event?.type));
       // Include subagent work. Edits made by a delegated task are still edits.
@@ -981,6 +1027,16 @@ function agyModels(body) {
   return [...groups.values()].slice(0,200);
 }
 
+// `grok models` lists one model per line: "  * grok-4.6 (default)" or "  - grok-4.5".
+function grokModels(body) {
+  const list = [];
+  for (const m of String(body).matchAll(/^\s*([*-])\s+([a-z\d][a-z\d_.:@/+\-]{0,199})(\s*\(default\))?\s*$/gim)) {
+    if (list.some(x => x.id === m[2])) continue;
+    list.push({ id: m[2], label: m[2].replace(/^grok-/i, 'Grok '), efforts: [], ...((m[1] === '*' || m[3]) && { isDefault: true }) });
+  }
+  return list.slice(0, 50);
+}
+
 async function listModels({ id, cwd, signal }) {
   let models;
   if (id === 'codex') models = codexModels(await codexRead(cwd, signal, 'model/list'));
@@ -991,6 +1047,15 @@ async function listModels({ id, cwd, signal }) {
       finish(code, stderr) {
         if (code !== 0) throw failure(id, stderr);
         return agyModels(body);
+      }
+    });
+  } else if (id === 'grok') {
+    let body = '';
+    models = await execute({ id, cwd, signal, timeout: 20_000, args: ['models'], input: '',
+      onChunk(chunk) { body = (body + chunk).slice(-65_536); },
+      finish(code, stderr) {
+        if (code !== 0) throw failure(id, stderr);
+        return grokModels(body);
       }
     });
   } else if (id === 'claude') {

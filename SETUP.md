@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.35.0 installer opens Office, Markdown, CSV and PDF files without extra tools and adds the Gambit viewer. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.35.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
+The local v0.36.0 installer adds Grok Build as a coding assistant. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.36.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

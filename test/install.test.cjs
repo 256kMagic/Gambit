@@ -43,7 +43,7 @@ test('an install that is already signed in skips the sign-in window', async t =>
 test('Install refuses Codex, an installed CLI, and reports a CLI still missing afterwards', async t => {
   const missing = setup(t, { installs: false });
   await missing.cmd('scan');
-  await assert.rejects(missing.cmd('install', { id: 'codex' }), /can install Claude Code and Antigravity/);
+  await assert.rejects(missing.cmd('install', { id: 'codex' }), /can install Claude Code, Antigravity and Grok Build/);
   await assert.rejects(missing.cmd('install', { id: 'claude' }), /was not found after installing/);
   assert.deepEqual(missing.steps, ['install claude']);
   const present = setup(t, { found: true });

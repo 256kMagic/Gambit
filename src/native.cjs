@@ -33,7 +33,7 @@ function attachNative(win, host, electron = require('electron'), load = loadPty)
   async function start(data) {
     if (session || host.active || host.lock) return { error: 'Finish the current task first.' };
     const { id } = data;
-    if (!['codex', 'claude', 'antigravity'].includes(id) || !size(data)) return { error: 'Choose an installed CLI.' };
+    if (!['codex', 'claude', 'antigravity', 'grok'].includes(id) || !size(data)) return { error: 'Choose an installed CLI.' };
     const owner = { token: randomUUID() };
     session = owner;
     try {
