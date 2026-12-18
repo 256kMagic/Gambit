@@ -674,7 +674,9 @@ function draw(next,jump=false) {
   const wasRunning=!changed&&!!state?.running;
   state=next;
   applyTheme();
-  if(changed||(next.running&&!wasRunning)||sending||document.activeElement!==box) box.value=next.chat.draft||'';
+  // A stopped or failed reply returns its request to the draft; show it unless the user typed something meanwhile.
+  const returned=wasRunning&&!next.running&&!box.value.trim();
+  if(changed||(next.running&&!wasRunning)||returned||sending||document.activeElement!==box) box.value=next.chat.draft||'';
   document.body.classList.toggle('busy',state.running);
   sidebar(); chatTabs(changed); topbar(); inspector(); transcript(jump||changed); composer();
   if(state.review)extensionUI.review('extensionReview',state.review,changed);
@@ -1043,7 +1045,8 @@ async function act(op,arg='') {
   const parallel=state.running&&!state.exclusive&&!swarmActive();
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
-  const waits=['folder','setFolder','clearFolder','edits','saveAccess','switch','choose','remove','delete','compactChat','compactClear',
+  // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
+  const waits=['folder','setFolder','clearFolder','edits','saveAccess','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
