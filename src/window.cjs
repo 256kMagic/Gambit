@@ -78,10 +78,18 @@ async function createWindow(host, show = true) {
         }
         case 'desktopApp': await openDesktop(data); break;
         case 'openLink': {
+          // Ask each time unless the user chose to remember Gambit's viewer or their browser.
           const url=webLink(data);
-          const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Open in browser'],
-            defaultId:0,cancelId:0,message:'Open '+new URL(url).hostname+' in your browser?',detail:url});
-          if(result.response===1)await require('electron').shell.openExternal(url);
+          let target=host.db.prefs.linkTarget||'ask';
+          if(target==='ask'){
+            const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Open in Gambit','Open in browser'],
+              defaultId:1,cancelId:0,message:'Open '+new URL(url).hostname+'?',detail:url+'\n\nThe Gambit viewer keeps its own temporary session, separate from your browser and from Gambit.',
+              checkboxLabel:'Remember my choice (change it in Settings)'});
+            target=[null,'gambit','browser'][result.response];
+            if(target&&result.checkboxChecked)await host.command('linkTarget',{target});
+          }
+          if(target==='gambit')require('./web-viewer.cjs').openViewer({url,parent:win});
+          else if(target==='browser')await require('electron').shell.openExternal(url);
           break;
         }
         case 'minimize': win.minimize(); break;

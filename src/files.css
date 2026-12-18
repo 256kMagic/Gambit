@@ -57,3 +57,19 @@
 .googleAccess b{color:var(--text)}
 .googleAccess .link{justify-self:start;padding:2px 0}
 @media(max-height:720px){#nav{max-height:49vh} #filesView .readerInfo{padding-block:12px}.readerGrid aside p{font-size:12px}.readerTop{padding-block:10px}}
+/* Rendered Markdown, Word and PowerPoint text, and the read-only sheet grid. */
+#readerBody .readerRich{padding:22px 28px;max-width:920px;line-height:1.65;user-select:text}
+#readerBody .readerRich table{border-collapse:collapse;margin:12px 0}
+#readerBody .readerRich th,#readerBody .readerRich td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.pageBar .grow{flex:1}
+.sheetTabs{display:flex;gap:4px;flex-wrap:wrap;max-width:75%}
+.sheetTabs button{padding:5px 10px;font-size:12.5px}
+.sheetTabs button.selected{background:var(--accent);color:var(--on-accent,#fff)}
+.sheetGrid{overflow:auto;height:100%;user-select:text}
+.sheetGrid table{border-collapse:separate;border-spacing:0;font:13px/1.45 'Segoe UI',system-ui,sans-serif}
+.sheetGrid th,.sheetGrid td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 9px;white-space:pre-wrap;max-width:420px;min-width:42px;vertical-align:top;text-align:left}
+.sheetGrid thead th{position:sticky;top:0;background:var(--rail);color:var(--sub);font-weight:600;text-align:center;z-index:1}
+.sheetGrid tbody th{position:sticky;left:0;background:var(--rail);color:var(--sub);font-weight:500;text-align:right;min-width:36px}
+.sheetGrid thead th:first-child{left:0;z-index:2}
+.sheetGrid td.num{text-align:right;font-variant-numeric:tabular-nums}
+.sheetNote{padding:14px 20px;color:var(--sub);font-size:13px}

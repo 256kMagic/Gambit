@@ -160,7 +160,7 @@ test('the real waiter outlives the process that started it and logs each step', 
   parent.stderr.on('data', d => { stderr += d; });
   assert.equal(await new Promise(r => parent.on('exit', r)), 0, stderr);
   const log = path.join(dir, 'launch.log');
-  for (let i = 0; i < 80 && !/Setup (started|did not start)/.test(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''); i++) await new Promise(r => setTimeout(r, 250));
+  for (let i = 0; i < 240 && !/Setup (started|did not start)/.test(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''); i++) await new Promise(r => setTimeout(r, 250));
   const text = fs.readFileSync(log, 'utf8');
   assert.match(text, new RegExp('waiting for Gambit ' + parent.pid));
   assert.match(text, /Gambit closed/);

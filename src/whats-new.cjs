@@ -1,8 +1,9 @@
 'use strict';
 // Shown once after Gambit starts a new version. Update with each release.
 module.exports = {
-  version: '0.34.1',
+  version: '0.35.0',
   items: [
+    "Open anything: Excel as a grid with sheet tabs, Word and Markdown formatted, PowerPoint slide by slide and CSV as a grid, with no extra tools. PDFs open in the new Gambit viewer, links can too (Settings → Open links in), and local HTML pages render with scripts off.",
     "Keep working while a reply runs: Settings, themes and other chats always work. Type an update and choose Send next, or Stop & send to change direction with what the assistant had done so far.",
     "Continue on another assistant: choose fallbacks in Settings. A request refused for a usage or rate limit before anything ran goes to the next assistant, and the reply says so.",
     "Tasks from Telegram: message your bot to give work to the Telegram chat in Gambit and get the reply back. Inbox in the sidebar gathers approvals, finished replies, failed checks and comparisons.",

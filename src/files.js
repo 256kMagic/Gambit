@@ -61,6 +61,7 @@ function drawFiles(index=fileIndex){
     '<div>'+esc([f.format.toUpperCase(),sizeText(f.size),f.detail,f.truncated?'Partial preview':''].filter(Boolean).join(' · '))+'</div></div>'+
     '<div id="readerBody"></div><div class="readerActions"><span class="fileMessage" role="status"></span>'+
     (!f.blocked&&!f.error?fileAction('research','Research format','link'):'')+
+    (f.viewer&&!f.error?fileAction('view',f.viewer==='pdf'?'Open in PDF viewer':'Open page (scripts off)','outline'):'')+
     (f.text&&!f.error?fileAction('attach','Attach excerpt…','primary'):'')+'</div></section></div>';
   const body=within('#readerBody');
   if(f.error){
@@ -69,6 +70,30 @@ function drawFiles(index=fileIndex){
     return;
   }
   if(mediaItem(f))return showPlayer(f,body);
+  // A PDF without the optional page tools still opens in the PDF viewer window.
+  if(f.viewer==='pdf'&&!f.image&&!f.text){
+    body.innerHTML='<div class="readerEmpty"><span class="formatTile">PDF</span><h3>Read this PDF in the viewer</h3><p>The PDF viewer shows every page, with zoom, search and print. Nothing is shared.</p><div>'+fileAction('view','Open in PDF viewer','primary')+'</div></div>';
+    return;
+  }
+  // Rendered views: sheets and CSV as a grid, Markdown and Word as formatted text.
+  const sheets=f.sheets||(f.table?[{name:f.format.toUpperCase(),rows:f.table.rows,truncated:f.table.truncated}]:null);
+  if(!f.source&&(sheets||f.markdown)&&f.text!==undefined){
+    let bar='<div class="pageBar">';
+    if(sheets&&sheets.length>1)bar+='<span class="sheetTabs">'+sheets.map((s,i)=>fileAction('sheet',esc(s.name),i===(f.sheet||0)?'selected':'','data-index="'+i+'"')).join('')+'</span>';
+    bar+='<span class="grow"></span>'+fileAction('source',f.sheets||f.format==='docx'||f.format==='pptx'?'Plain text':'Source','outline')+'</div>';
+    body.insertAdjacentHTML('beforebegin',bar);
+    if(sheets){
+      const s=sheets[f.sheet||0];
+      body.append(sheetGrid(s));
+    }else{
+      const page=document.createElement('div');
+      page.className='readerRich answer';
+      page.tabIndex=0;page.id='readerText';
+      page.innerHTML=rich(f.text);
+      body.append(page);
+    }
+    return;
+  }
   if(f.image||f.url){
     const image=document.createElement('img');
     image.alt=f.name;image.className='readerImage';
@@ -86,14 +111,36 @@ function drawFiles(index=fileIndex){
     if(f.image&&f.plain){within('.readerImage').hidden=true;body.classList.remove('showPicture');}
     body.append(pre);
   }
-  if((f.image&&f.text)||f.pages>1){
+  if((f.image&&f.text)||f.pages>1||f.source){
     let controls='<div class="pageBar">';
+    if(f.source)controls+=fileAction('source',f.sheets||f.table?'Show grid':'Show formatted','outline');
     if(f.image&&f.text)controls+=fileAction('plain',f.plain?'Show page':'Extracted text','outline');
     if(f.pages>1&&!f.plain)controls+=fileAction('prev',icon('left')||'‹','outline','aria-label="Previous page" '+(f.page<=1?'disabled':''))+
       '<label>Page <input id="readerPage" type="number" min="1" max="'+f.pages+'" value="'+f.page+'"> of '+f.pages+'</label>'+
       fileAction('next',icon('right'),'outline','aria-label="Next page" '+(f.page===f.pages?'disabled':''));
     body.insertAdjacentHTML('beforebegin',controls+'</div>');
   }
+}
+// A read-only grid with column letters and row numbers. Cells are text only.
+function sheetGrid(s){
+  const wrap=document.createElement('div');
+  wrap.className='sheetGrid';wrap.tabIndex=0;wrap.id='readerText';
+  if(!s.rows.length){wrap.innerHTML='<p class="sheetNote">'+esc(s.note||'This sheet is empty.')+'</p>';return wrap;}
+  const width=Math.max(...s.rows.map(r=>r.length));
+  const letter=n=>{let t='';for(n++;n>0;n=Math.floor((n-1)/26))t=String.fromCharCode(65+(n-1)%26)+t;return t;};
+  const table=document.createElement('table');
+  const head=table.createTHead().insertRow();
+  head.appendChild(document.createElement('th'));
+  for(let j=0;j<width;j++){const th=document.createElement('th');th.textContent=letter(j);head.appendChild(th);}
+  const body=table.createTBody();
+  s.rows.forEach((r,i)=>{
+    const tr=body.insertRow();
+    const th=document.createElement('th');th.textContent=i+1;tr.appendChild(th);
+    for(let j=0;j<width;j++){const td=tr.insertCell();td.textContent=r[j]??'';if(/^-?\d[\d,.]*%?$/.test(td.textContent))td.className='num';}
+  });
+  wrap.append(table);
+  if(s.truncated)wrap.insertAdjacentHTML('beforeend','<p class="sheetNote">Showing the first 2,000 rows and 80 columns.</p>');
+  return wrap;
 }
 function showPlayer(f,body){
   const audio=f.kind==='audio';
@@ -164,6 +211,14 @@ async function runFileAction(button){
     case 'cancel':return drawFiles();
     case 'choose':return drawFiles(Number(button.dataset.index));
     case 'plain':f.plain=!f.plain;return drawFiles();
+    case 'source':f.source=!f.source;return drawFiles();
+    case 'sheet':f.sheet=Number(button.dataset.index);return drawFiles();
+    case 'view':{
+      button.disabled=true;
+      try{await filesCall('view',{token:f.token});fileError('Opened in the Gambit viewer.');}
+      finally{button.disabled=false;}
+      return;
+    }
     case 'next':case 'prev':case 'page':{
       const n=action==='page'?Number(button.value):f.page+(action==='next'?1:-1);
       if(!Number.isInteger(n)||n<1||n>f.pages)return fileError('Choose a valid page.');

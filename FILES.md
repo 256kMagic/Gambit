@@ -6,10 +6,10 @@ Select **Open files**, press **Ctrl + O**, drop files into the main window or us
 
 | Input | Available in the viewer |
 | --- | --- |
-| Word, Excel, PowerPoint | DOCX, XLSX and PPTX text, sheet cells and slide text, including supported templates and macro variants. Older DOC, XLS and PPT support is best effort. Macros and spreadsheet formulas never run. |
-| PDF | View and zoom individual rendered pages, including scans. Select Extracted text for the text layer. There is no OCR. |
+| Word, Excel, PowerPoint | Built in, with no Python or Office needed. Excel opens as a grid with column letters, row numbers and a tab for each sheet. Word opens as formatted text with headings, lists and tables, and PowerPoint slide by slide. **Plain text** shows the raw text to attach. Formulas show their last saved value, and macros, links and embedded objects never run or load. Macro-enabled and template variants work too. Older DOC, XLS and PPT files need the optional document tools and are best effort. |
+| PDF | **Open in PDF viewer** shows every page in Chromium's PDF viewer, with zoom, search, rotate and print, and needs no extra tools. With the optional document tools, the file viewer also shows rendered pages and **Extracted text** to attach. There is no OCR. |
 | Other documents | RTF, EPUB, ODT, ODS and ODP text. Large documents may show only part of their contents. |
-| Text, source and data | UTF-8 and BOM-marked UTF-16. Read logs, Markdown, CSV, HTML, SVG, JSON and scripts as inert text. Use the page controls for large files. |
+| Text, source and data | UTF-8 and BOM-marked UTF-16. **Markdown** is shown formatted, with **Source** for the raw text. **CSV and TSV** open as a grid. **HTML and SVG** show as text, and **Open page (scripts off)** renders them in the Gambit viewer without running scripts. Logs, JSON and scripts show as inert text. Use the page controls for large files. |
 | Audiobooks and audio | M4B, MP3, M4A, WAV, FLAC, Ogg and other compatible codecs. Skip 15 seconds, change speed or jump to a chapter when the M4B has a Nero chapter index. |
 | Video | MP4, WebM and other compatible formats. **Convert for playback** makes a temporary local copy for supported codecs that cannot play directly. |
 | Images | Common raster images including PNG, JPEG, WebP and GIF. Click the preview to zoom. Some extra formats use a single rasterized frame. |
@@ -17,6 +17,16 @@ Select **Open files**, press **Ctrl + O**, drop files into the main window or us
 | ZIP, TAR and TAR.GZ | Bounded directory listings. Archive members stay inside the archive. Some encrypted, split, extended or very large archives need another reader. |
 
 **Attach excerpt** opens a text review. Select a passage first, or edit the proposed excerpt. Only the filename and reviewed text join the chat. The next send may share that text with the selected assistant. The combined limit is 40,000 characters across 12 snapshots. Use **Preview handoff** to review all outgoing context. Playback and visual previews do not send the binary to a model. Project-enabled assistants may independently have access to files inside their selected project.
+
+## The Gambit viewer
+
+The Gambit viewer is a separate window for PDFs, local web pages and links.
+
+- **Links** in replies ask **Open in Gambit** or **Open in browser**. Check **Remember my choice** to stop asking, or change it in **Settings → Open links in**.
+- The viewer uses its own temporary session. Its cookies and sign-ins are cleared when Gambit closes and are never shared with your browser or with Gambit.
+- Pages can't reach Gambit or your files, and camera, microphone, location, notification and similar requests are always refused. Downloads ask where to save.
+- Only web links open in it. A local file opens only when you choose it in the file viewer, and local HTML and SVG pages never run scripts.
+- The **Page** menu has Back, Forward, Reload, Print and **Open in your browser** (or **Open with its default app** for a file). **View** zooms.
 
 ## When a reader is missing
 

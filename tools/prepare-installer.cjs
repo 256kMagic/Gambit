@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.35.0': 'Open Office, Markdown, CSV and PDF files without extra tools, and the Gambit viewer for links. ',
   '0.34.1': 'Keep working and send updates while a reply runs. ',
   '0.34.0': 'Gambit can continue on another assistant at a limit. ',
   '0.33.0': 'Tasks from Telegram and one Inbox. ',

@@ -9,6 +9,9 @@ const childProcess = require('node:child_process');
 const {detect,decodeText,previewCapture} = require('./file-detect.cjs');
 const {listArchive} = require('./archive-list.cjs');
 const media = require('./media-reader.cjs');
+const office = require('./office-reader.cjs');
+// Formats the separate viewer window can show: Chromium's PDF viewer, or a page with scripts off.
+const VIEWER = new Set(['pdf','html','htm','xhtml','svg']);
 const MiB = 1048576, pageBytes = 128*1024;
 const denied = /^(?:\.env(?:\.|$)|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.|$)|\.netrc$|\.npmrc$|credentials(?:\.|$))|\.(?:pem|pfx|key|p12|kdbx|dpapi|jks|ppk|keystore)$/i;
 const packaged = path.basename(path.dirname(__dirname)) === 'app.asar';
@@ -208,16 +211,27 @@ function reader() {
       const kind=detect(head,name,item.size);
       ensure(epoch===generation);
       Object.assign(item,kind);
+      if(VIEWER.has(kind.format))item.viewer=kind.format==='pdf'?'pdf':'page';
       if(kind.kind==='text') {
         r.encoding=kind.encoding||'utf-8';
         Object.assign(item,await textPage(r,0));
+        if(['csv','tsv'].includes(kind.format))item.table=office.parseDelimited(item.text,kind.format==='tsv'?'\t':',');
+        if(['md','markdown','mdx'].includes(kind.format))item.markdown=true;
       }else if(kind.kind==='document'){
-        if(kind.format==='pdf'){
+        if(office.supports(kind.format)){
+          // Built-in reader first; the optional Python tools only as a fallback.
+          try{Object.assign(item,await office.readOffice(file,kind.format));}
+          catch(e){
+            try{Object.assign(item,await worker(r,undefined,r.controller.signal));}
+            catch{throw e;}
+          }
+        }else if(kind.format==='pdf'){
           const result=await Promise.allSettled([worker(r,undefined,r.controller.signal),worker(r,1,r.controller.signal)]);
           if(result[0].status==='fulfilled')Object.assign(item,result[0].value);
           if(result[1].status==='fulfilled')Object.assign(item,result[1].value,{page:1});
-          if(!item.image&&!item.text)throw result[0].reason||result[1].reason||Error('PDF preview unavailable.');
-          if(!item.text)item.detail='Page view · no selectable text';
+          // Without the Python tools, the PDF viewer window still shows every page.
+          if(!item.image&&!item.text)item.detail='Open in the PDF viewer to read, zoom, search and print';
+          else if(!item.text)item.detail='Page view · no selectable text';
         }else Object.assign(item,await worker(r,undefined,r.controller.signal));
       }else if(kind.kind==='capture')Object.assign(item,previewCapture(head,item.size));
       else if(kind.kind==='archive')Object.assign(item,await listArchive(file,kind.format));
@@ -299,6 +313,13 @@ function reader() {
       return new Response(Readable.toWeb(stream),{status,headers});
     }catch{return new Response(null,{status:410});}
   }
-  return {open,release,page,handle,convert,info:token=>get(token).item};
+  // The local path for the viewer window, only for an open item it can show.
+  async function viewTarget(token){
+    const r=get(token);
+    ensure(r.item.viewer&&!r.item.blocked,'This file cannot open in the viewer.');
+    ensure(same(await local(r.file,r.drives),r.stat),'The file changed. Open it again.');
+    return {file:r.file,mode:r.item.viewer,name:r.item.name};
+  }
+  return {open,release,page,handle,convert,viewTarget,info:token=>get(token).item};
 }
 module.exports={reader,byteRange,topicFor,researchPrompt,local:file=>local(file),readLocalText};

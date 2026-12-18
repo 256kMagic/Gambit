@@ -128,6 +128,11 @@ function attachFiles(win,host){
       case 'open':return choose();
       case 'page':return files.page(data.token,data.page);
       case 'convert':return files.convert(data.token);
+      case 'view':{
+        const {file,mode,name}=await files.viewTarget(data.token);
+        require('./web-viewer.cjs').openViewer({file,mode,name,parent:win});
+        return true;
+      }
       case 'release':return files.release();
       case 'research':case 'build':{
         await startRequest(host,data.token,op==='build',data.proof);

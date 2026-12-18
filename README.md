@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.34.1 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.35.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.35.0** — **Open anything.** Excel opens as a grid with sheet tabs, Word and Markdown as formatted text, PowerPoint slide by slide, and CSV as a grid, all built in with no Python or Office needed. PDFs open in the new **Gambit viewer** with zoom, search and print. Links can open there too, in a separate temporary session, and local HTML or SVG pages render with scripts off. See [Opening files](FILES.md#the-gambit-viewer).
 
 **New in 0.34.1** — **Keep working while a reply runs.** Settings, themes, Telegram, the Inbox and other chats work at any time, and the message box stays open. Type an update and choose **Send next** (or press Enter) to send it when the reply finishes, or **Stop & send** to stop the reply and send your update with the original request and what the assistant had written so far. Only changes to the running chat's assistant, model, folder or access wait. See [Run multiple chats](#run-multiple-chats).
 

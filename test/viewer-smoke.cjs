@@ -1,0 +1,176 @@
+'use strict';
+// "Open anything": Office, Markdown and CSV in the file viewer without Python,
+// and the Gambit viewer window for PDFs, local pages (scripts off) and links.
+// Electron, an isolated profile and synthetic fixtures only.
+const { app, safeStorage, BrowserWindow, session } = require('electron');
+const { join, resolve } = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const http = require('node:http');
+const zlib = require('node:zlib');
+const assert = require('node:assert/strict');
+const { setTimeout: wait } = require('node:timers/promises');
+const root = resolve(__dirname, '..');
+const src = process.argv.includes('--archive') ? join(root, 'dist', 'Gambit', 'resources/app.asar/src') : join(root, 'src');
+const { registerScheme } = require(join(src, 'file-window.cjs'));
+registerScheme();
+const { Host } = require(join(src, 'host.cjs'));
+const { createWindow } = require(join(src, 'window.cjs'));
+const { openViewer, PARTITION } = require(join(src, 'web-viewer.cjs'));
+const temp = fs.mkdtempSync(join(os.tmpdir(), 'Gambit-viewer-test-'));
+app.setPath('userData', temp);
+app.commandLine.appendSwitch('force-device-scale-factor', '1');
+
+function zip(files) {
+  const locals = [], central = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const data = Buffer.from(text), packed = zlib.deflateRawSync(data), n = Buffer.from(name);
+    const head = Buffer.alloc(30), dir = Buffer.alloc(46);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(8, 8); head.writeUInt32LE(zlib.crc32(data), 14);
+    head.writeUInt32LE(packed.length, 18); head.writeUInt32LE(data.length, 22); head.writeUInt16LE(n.length, 26);
+    dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(8, 10); dir.writeUInt32LE(zlib.crc32(data), 16);
+    dir.writeUInt32LE(packed.length, 20); dir.writeUInt32LE(data.length, 24); dir.writeUInt16LE(n.length, 28); dir.writeUInt32LE(offset, 42);
+    locals.push(head, n, packed); central.push(dir, n); offset += 30 + n.length + packed.length;
+  }
+  const d = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10);
+  end.writeUInt32LE(d.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, d, end]);
+}
+// A one-page PDF with a text line, with a correct cross-reference table.
+function pdf(text) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const stream = 'BT /F1 18 Tf 30 100 Td (' + text + ') Tj ET';
+  objects[3] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((body, i) => { const at = out.length; out += (i + 1) + ' 0 obj\n' + body + '\nendobj\n'; return at; });
+  const xref = out.length;
+  out += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n' + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  return out;
+}
+
+async function run() {
+  const files = {
+    'budget.xlsx': zip({
+      'xl/workbook.xml': '<workbook><sheets><sheet name="Totals" sheetId="1" r:id="rId1"/><sheet name="Notes" sheetId="2" r:id="rId2"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Region</t></is></c><c r="B1" t="inlineStr"><is><t>Sales</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>West</t></is></c><c r="B2"><v>1250</v></c></row></sheetData></worksheet>',
+      'xl/worksheets/sheet2.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Checked by Lee</t></is></c></row></sheetData></worksheet>'
+    }),
+    'plan.docx': zip({ 'word/document.xml': '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Launch plan</w:t></w:r></w:p><w:p><w:r><w:t>Ship the viewer.</w:t></w:r></w:p></w:body></w:document>' }),
+    'notes.md': '# Notes\n\nSome **bold** text and a [link](https://example.com).\n\n| A | B |\n|---|---|\n| 1 | 2 |\n',
+    'people.csv': 'Name,City\n"Smith, J",Boston\nLee,Austin\n',
+    'page.html': '<!doctype html><html><head><title>Static page</title></head><body><h1>Hello</h1><script>document.title="scripts ran"</script></body></html>',
+    'atlas.pdf': pdf('Viewer fixture page')
+  };
+  for (const [name, data] of Object.entries(files)) fs.writeFileSync(join(temp, name), data);
+  let paths = [];
+  const host = new Host({ dir: temp, vault: safeStorage, readMeters: async () => ({}), dialog: { files: async () => paths }, cli: { fallbackModels: () => [] }, api: {} });
+  const win = await createWindow(host, false);
+  const web = win.webContents;
+  web.on('console-message', (_e, d) => { if (d?.level === 'error') console.log('Renderer error', String(d.message).slice(0, 160)); });
+  const js = expr => web.executeJavaScript(expr);
+  const until = async (expr, what = expr) => { for (let i = 0; i < 150; i++) { if (await js('Boolean(' + expr + ')')) return; await wait(80); } throw Error('Timed out: ' + what); };
+  const click = sel => js('document.querySelector(' + JSON.stringify(sel) + ').click()');
+  const press = op => click('[data-file="' + op + '"]');
+  await until('document.querySelector("[data-do=files]")');
+  paths = Object.keys(files).map(n => join(temp, n));
+  await click('[data-do="files"]');
+  await until('document.querySelector(".readerMain")', 'file viewer');
+
+  // Excel: a grid with sheet tabs, built-in reader (no Python needed).
+  await until('document.querySelector(".sheetGrid td")', 'Excel grid');
+  assert.deepEqual(await js('[...document.querySelectorAll(".sheetGrid tbody tr")].map(r=>[...r.cells].map(c=>c.textContent))'), [['1', 'Region', 'Sales'], ['2', 'West', '1250']]);
+  assert.equal(await js('document.querySelector(".sheetGrid td.num")?.textContent'), '1250');
+  assert.deepEqual(await js('[...document.querySelectorAll(".sheetTabs button")].map(b=>b.textContent)'), ['Totals', 'Notes']);
+  const shot = async name => { await wait(250); fs.mkdirSync(join(root, 'dist', 'preview'), { recursive: true }); fs.writeFileSync(join(root, 'dist', 'preview', name + '.png'), (await web.capturePage()).toPNG()); };
+  await shot('viewer-grid');
+  await click('.sheetTabs button:nth-child(2)');
+  await until('document.querySelector(".sheetGrid td")?.textContent==="Checked by Lee"', 'second sheet');
+  await press('source');
+  await until('document.querySelector("pre#readerText")?.textContent.includes("Region\\tSales")', 'plain text view');
+  assert.ok(await js('!!document.querySelector("[data-file=attach]")'), 'excerpts still attach from the text');
+  console.log('PASS Excel grid with sheet tabs and plain text');
+
+  const choose = async i => { await click('.readerGrid aside [data-index="' + i + '"]'); await wait(120); };
+  await choose(1);
+  await until('document.querySelector(".readerRich h1")?.textContent==="Launch plan"', 'Word as formatted text');
+  console.log('PASS Word as formatted text');
+  await choose(2);
+  await until('document.querySelector(".readerRich strong")?.textContent==="bold"', 'Markdown rendered');
+  assert.equal(await js('document.querySelectorAll(".readerRich table td").length'), 2);
+  assert.equal(await js('document.querySelector(".readerRich script,.readerRich img")'), null);
+  await shot('viewer-markdown');
+  console.log('PASS Markdown rendered and sanitised');
+  await choose(3);
+  await until('document.querySelector(".sheetGrid td")', 'CSV grid');
+  assert.deepEqual(await js('[...document.querySelectorAll(".sheetGrid tbody tr")].map(r=>[...r.cells].slice(1).map(c=>c.textContent))'), [['Name', 'City'], ['Smith, J', 'Boston'], ['Lee', 'Austin']]);
+  console.log('PASS CSV grid');
+
+  // HTML page: opens in the viewer window with scripts off.
+  await choose(4);
+  const opened = () => BrowserWindow.getAllWindows().filter(w => w !== win && !w.isDestroyed());
+  await until('document.querySelector("[data-file=view]")', 'page viewer button');
+  await press('view');
+  for (let i = 0; i < 100 && !opened().length; i++) await wait(50);
+  const page = opened()[0];
+  await new Promise(r => page.webContents.isLoading() ? page.webContents.once('did-stop-loading', r) : r());
+  assert.equal(page.webContents.getTitle(), 'Static page', 'scripts never ran');
+  assert.ok(page.webContents.getURL().startsWith('file:///'));
+  assert.equal(page.webContents.session, session.fromPartition(PARTITION));
+  assert.equal(page.webContents.session.isPersistent(), false, 'temporary session');
+  page.close();
+  console.log('PASS local page in the viewer with scripts off');
+
+  // PDF: the viewer button works with or without the optional page tools.
+  await choose(5);
+  await until('document.querySelector("[data-file=view]")', 'PDF viewer button');
+  await press('view');
+  for (let i = 0; i < 100 && !opened().length; i++) await wait(50);
+  const reader = opened()[0];
+  let failed = false;
+  reader.webContents.once('did-fail-load', () => { failed = true; });
+  await new Promise(r => reader.webContents.isLoading() ? reader.webContents.once('did-stop-loading', r) : r());
+  await wait(1200);
+  assert.equal(failed, false);
+  assert.ok(reader.webContents.getURL().endsWith('/atlas.pdf'));
+  fs.mkdirSync(join(root, 'dist', 'preview'), { recursive: true });
+  fs.writeFileSync(join(root, 'dist', 'preview', 'viewer-pdf.png'), (await reader.webContents.capturePage()).toPNG());
+  reader.close();
+  console.log('PASS PDF in the viewer window');
+  await click('[data-file="close"]');
+
+  // A web link: other schemes are refused, pop-ups stay in the viewer, permissions are denied.
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(req.url === '/two' ? '<title>Two</title>Second page' : '<title>One</title><a href="/two">two</a>');
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const link = openViewer({ url: base + '/', parent: win });
+  const view = link.webContents;
+  const settled = () => new Promise(r => setTimeout(r, 400));
+  await new Promise(r => view.once('did-finish-load', r));
+  assert.match(link.getTitle(), /^One · 127\.0\.0\.1:\d+ · Gambit viewer$/);
+  await view.executeJavaScript('location.href="file:///C:/Windows/win.ini"').catch(() => {});
+  await settled();
+  assert.equal(view.getURL(), base + '/', 'local files stay out of reach');
+  await view.executeJavaScript('window.open("' + base + '/two")');
+  await new Promise(r => view.once('did-finish-load', r));
+  assert.equal(view.getURL(), base + '/two');
+  assert.equal(opened().length, 1, 'a pop-up loads in the same viewer');
+  assert.equal(await view.executeJavaScript('navigator.permissions.query({name:"geolocation"}).then(s=>s.state)'), 'denied');
+  assert.equal(await view.executeJavaScript('Notification.permission'), 'denied');
+  assert.equal(await view.executeJavaScript('typeof require + typeof process'), 'undefinedundefined');
+  assert.throws(() => openViewer({ url: 'file:///C:/Windows/win.ini' }), /web links and the files you choose/);
+  assert.throws(() => openViewer({ url: 'javascript:alert(1)' }), /web links/);
+  link.close();
+  server.close();
+  console.log('PASS web links: other schemes refused, pop-ups contained, permissions denied, no Node');
+  win.close();
+}
+app.whenReady().then(run).then(() => app.exit(0)).catch(e => { console.error(e); app.exit(1); });

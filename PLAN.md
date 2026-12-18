@@ -1,6 +1,6 @@
 # Gambit plan
 
-**Windows x64 · public on GitHub · current release 0.27.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.35.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
 The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
 
@@ -17,13 +17,15 @@ The goal is one workspace that does more than any single-provider tool: one conv
 |---|---|---|
 | 0. Finished work | Picture attachments, no review popup for ordinary sends | Done (0.17.6) |
 | 1. Review and undo | Snapshot before edits, per-reply diff, revert reply/file/hunk, line comments, review by another assistant, commit and branch | Done (0.18.0–0.19.0) |
-| Updates | Settings → Updates from GitHub Releases or a folder, checksum check, progress, "updated" notice, reliable Setup launch | Done (0.18.1–0.21.0); verified live 0.25.1 → 0.25.2 |
-| 2. Separate work areas | Branch worktrees for chats (0.22) and swarm workers with conflict checks (0.23), notifications (0.20), spending limits and same-folder guard (0.21), scheduled read-only tasks (0.25) | Mostly done. Remaining: **Compare** (one prompt to 2–3 assistants on separate branches, side by side, keep one) and a single **inbox** for approvals and finished background work |
-| Remote approvals | Telegram cards (0.25.1); command risk levels, High risk approved only in Gambit, optional command line (0.25.2) | Done |
-| 3. One agent engine | **3a done (0.26.0):** per-reply `gambit` MCP server for Codex and Claude Code (`src/bridge-host.cjs`, `src/tool-bridge.cjs`), named pipe with a one-time key, 50 reviewed calls per reply, verified live with both CLIs and the packaged app. Antigravity stays on the text protocol because `agy mcp add` changes the user's saved settings. **Next, 3b:** read, search, edit and reviewed-command tools for API, Nyquest and local models (the API tool loop in `src/api.cjs` already exists). Then 3c: token-based handoff sizing with a running summary, AGENTS.md and CLAUDE.md. Optional per-project memory last | **In progress** |
-| Grok | **API connection done (0.27.0):** xAI Chat Completions at api.x.ai/v1 with an XAI_API_KEY. **Next:** Grok Build (`grok`, WinGet `xAI.GrokBuild`, signed by X Corp.) as a 4th coding assistant: `-p` with `--prompt-file`, `--output-format stream-json`, `--permission-mode`, `--tools`, `--deny MCPTool` (it also loads Claude and Cursor MCP configs), sessions via `-s`/`-r`, Install and sign in via WinGet and `grok login`. Needs `agents` in `src/core.cjs` to allow more than three | In progress |
-| 4. One workspace | Ctrl+K command palette, one activity and review panel, Create/Browser/Colab as panels, code highlighting, maths and diagrams, web preview pane with screenshots, voice input | Planned |
-| 5. Install and sign | electron-builder installer and updates instead of the hand-kept NSIS script and hash list, code signing (certificate or Azure Trusted Signing), CLI compatibility tests in CI | Planned |
+| Updates | Settings → Updates from GitHub Releases or a folder, checksum check, progress, "updated" notice, Setup started through WMI, Setup recognises any later install from the hashes it recorded (0.28.0) | Done (0.18.1–0.28.0); live updates verified |
+| 2. Separate work areas | Branch worktrees for chats (0.22) and swarm workers (0.23), notifications (0.20), spending limits and same-folder guard (0.21), scheduled read-only tasks (0.25), **Compare** on branches (0.32), one **Inbox** (0.33) | Done |
+| Remote control | Telegram approvals (0.25.1), command risk levels with High risk approved only in Gambit (0.25.2), tasks from Telegram (0.33) | Done |
+| 3. One agent engine | 3a per-reply `gambit` MCP server for Codex and Claude Code, 50 reviewed calls per reply (0.26.0); 3b project tools for every API assistant with undo (0.29.0); 3c summaries of earlier turns, AGENTS.md and CLAUDE.md in handoffs, token estimates (0.30.0) | Done. Optional per-project memory remains |
+| Working loop | Check after edits with fix-and-retry (0.31), continue on another assistant after a usage limit (0.34), send updates while a reply runs (0.34.1) | Done |
+| Files and viewer | Built-in Word, Excel and PowerPoint readers, Excel and CSV grids, rendered Markdown, the Gambit viewer window for PDFs, local pages with scripts off, and links in a temporary session (0.35.0) | Done. Next: PDF text to attach without the optional Python tools, pictures inside Word files, syntax-highlighted code files |
+| Grok | Grok API connection (0.27.0) with project tools (0.29.0) | **Next:** Grok Build (`grok`, WinGet `xAI.GrokBuild`) as a 4th coding assistant: `-p --prompt-file`, `--output-format stream-json`, `--permission-mode`, `--tools`, `--deny MCPTool`, sessions with `-s`/`-r`. Waits on a signed-in Grok Build on the development PC. `agents` in `src/core.cjs` must allow more than three |
+| 4. One workspace | Ctrl+K command palette, code highlighting in replies and files, maths and Mermaid diagrams, a web preview pane for local dev servers (the viewer window can host it), voice input | Planned |
+| 5. Install and sign | Windows CI for every push (0.28.0); remaining: code signing (certificate or Azure Trusted Signing), electron-builder | Partly done |
 | Colab | Phase A live verification and Phase B idle and burn-rate guardrails (Decision 6) | Planned |
 
 Out of scope for 1.0: hosted cloud agents and phone access beyond approvals, because they need a hosted service.

@@ -846,7 +846,7 @@ class Host {
     // keep working. Settings also work during a swarm, plan or media job.
     const waits=['switch','selection','delete','folder','edits','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
-    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','draft','queue','queueClear','interrupt'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
     if (op === 'queue' || op === 'queueClear' || op === 'interrupt') return this.followUp(op, data);
@@ -1029,6 +1029,7 @@ class Host {
           case 'scheduleSave': this.scheduler.save(data); break;
           case 'projectCheck': projectChecks.save(this, chat, data); break;
           case 'inboxRead': for (const t of db.threads) delete t.unread; break;
+          case 'linkTarget': check(['ask','gambit','browser'].includes(data.target), 'Choose where links open.'); db.prefs.linkTarget = data.target; break;
           case 'compactClear': check(data.uuid === chat.uuid, 'Chat changed.'); delete chat.summary; break;
           case 'scheduleDelete': this.scheduler.remove(data.task); break;
           case 'telegramSettings': {
@@ -1113,6 +1114,7 @@ class Host {
             if(typeof data.nativeSessions==='boolean')db.prefs.nativeSessions=data.nativeSessions;
             if(typeof data.checkpoints==='boolean')db.prefs.checkpoints=data.checkpoints;
             if(typeof data.toolBridge==='boolean')db.prefs.toolBridge=data.toolBridge;
+            if(['ask','gambit','browser'].includes(data.linkTarget))db.prefs.linkTarget=data.linkTarget;
             if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
             if(data.fallback!==undefined)db.prefs.fallback=fallback.checkOrder(data.fallback);
             if(data.localContext!==undefined){
