@@ -767,22 +767,28 @@ test('Install uses only the publisher WinGet packages in a visible window and wa
   await assert.rejects(launchInstall({ id: 'antigravity' }), /Could not open the Antigravity install window/);
 });
 
-test('Grok Build runs headless with the prompt on stdin and its own permission modes for each access level', async t => {
+test('Grok Build runs headless with the prompt on stdin, its native tool list and explicit allow and deny rules', async t => {
   const calls = installMock(t, child => child.stdin.on('finish', () => child.finish(1)));
-  const levels = [[{ accessLevel: 'read' }, 'dontAsk', 'Read,Grep', true], [{ allowEdits: true, accessLevel: 'edit' }, 'acceptEdits', 'Read,Grep,Edit', true],
-    [{ allowEdits: true, accessLevel: 'full' }, 'auto', 'Read,Grep,Edit,Bash,WebFetch,WebSearch', false]];
-  for (const [access, mode, tools, noWeb] of levels) {
+  const rules = (args, flag) => args.flatMap((a, i) => a === flag ? [args[i + 1]] : []);
+  const levels = [
+    [{ accessLevel: 'read' }, 'read_file,grep,list_dir', [], ['MCPTool', 'Task', 'Bash', 'WebFetch', 'WebSearch', 'Edit', 'Write'], /read-only request/],
+    [{ allowEdits: true, accessLevel: 'edit' }, 'read_file,grep,list_dir,search_replace,write', ['Edit', 'Write'], ['MCPTool', 'Task', 'Bash', 'WebFetch', 'WebSearch'], /cannot run commands/],
+    [{ allowEdits: true, accessLevel: 'full' }, undefined, ['Edit', 'Write', 'Bash', 'WebFetch'], ['MCPTool', 'Task'], null]];
+  for (const [access, tools, allow, deny, scope] of levels) {
     await assert.rejects(runCli({ id: 'grok', prompt, cwd, ...access }), /did not finish/);
-    const { args, input } = calls.at(-1);
+    const { args, input, options } = calls.at(-1);
     assert.deepEqual(args.slice(0, 3), ['-p', '--output-format', 'stream-json']);
-    assert.equal(args[args.indexOf('--permission-mode') + 1], mode);
-    assert.equal(args[args.indexOf('--tools') + 1], tools);
-    assert.equal(args[args.indexOf('--deny') + 1], 'MCPTool', 'never the MCP servers Grok finds in other apps');
-    assert.equal(args.includes('--disable-web-search'), noWeb);
+    assert.equal(args.includes('--tools') ? args[args.indexOf('--tools') + 1] : undefined, tools);
+    assert.deepEqual(rules(args, '--allow'), allow);
+    assert.deepEqual(rules(args, '--deny'), deny, 'deny rules beat allow rules imported from Claude settings');
+    assert.equal(args.includes('--disable-web-search'), !!tools);
     for (const flag of ['--no-auto-update', '--no-subagents', '--no-memory']) assert.ok(args.includes(flag), flag);
+    assert.ok(!args.includes('--permission-mode'), 'headless Grok ignores it');
     assert.ok(!args.some(a => a.includes('a'.repeat(100))), 'the prompt stays off the command line');
     assert.ok(input.includes('a'.repeat(40_000)));
+    if (scope) assert.match(input, scope); else assert.doesNotMatch(input, /Gambit access for this reply/);
     assert.doesNotMatch(args.join(' '), /always-approve|bypassPermissions|yolo/);
+    for (const v of ['CLAUDE', 'CURSOR']) for (const c of ['AGENTS', 'HOOKS', 'MCPS', 'RULES', 'SKILLS']) assert.equal(options.env['GROK_' + v + '_' + c + '_ENABLED'], 'false');
   }
   await assert.rejects(runCli({ id: 'grok', prompt, cwd, accessLevel: 'read', session: { mode: 'new', id: '11111111-1111-4111-8111-111111111111' } }), /did not finish/);
   assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--session-id') + 1], '11111111-1111-4111-8111-111111111111');
@@ -793,27 +799,50 @@ test('Grok Build runs headless with the prompt on stdin and its own permission m
   assert.deepEqual(cliModelArgs('grok', 'grok-4.6'), ['--model', 'grok-4.6']);
 });
 
-test('Grok Build replies, sessions and edits are read from its stream-json lines', async t => {
-  const calls = installMock(t, child => child.stdin.on('finish', () => {
-    child.send({ type: 'system', subtype: 'init', session_id: '33333333-3333-4333-8333-333333333333', model: 'grok-4.6' });
-    child.send({ type: 'thinking', text: 'private reasoning' });
-    child.send({ type: 'tool_call', name: 'Edit', id: 't1', input: { file_path: 'src/app.js' } });
-    child.send({ type: 'assistant', message: { model: 'grok-4.6', content: [{ type: 'text', text: 'Updated the app.' }] } });
-    child.send({ type: 'result', subtype: 'success', is_error: false, result: 'Updated the app.', session_id: '33333333-3333-4333-8333-333333333333',
-      usage: { input_tokens: 40, output_tokens: 9 } });
-    child.finish(0);
-  }));
+// Lines as Grok Build 1.0.112 wrote them in a live run, trimmed.
+const grokRun = (extra = [], stderr = '') => child => child.stdin.on('finish', () => {
+  const sid = '01a28b17-a39b-74c3-8f35-e79ba06f9530';
+  child.send({ type: 'system', subtype: 'init', apiKeySource: 'env', session_id: sid, model: 'grok-4.20-0309-non-reasoning', permissionMode: 'default' });
+  child.send({ type: 'tool_call', subtype: 'started', call_id: 'c0', tool_call: { readToolCall: { args: { path: 'notes.txt' } } } });
+  child.send({ type: 'tool_call', subtype: 'completed', call_id: 'c0', tool_call: { readToolCall: { args: { path: 'notes.txt' }, result: { success: { content: 'teal' } } } } });
+  child.send({ type: 'tool_call', subtype: 'completed', call_id: 'c0', tool_call: { readToolCall: { args: { path: 'notes.txt' }, result: { success: {} } } } });
+  for (const line of extra) child.send(line);
+  child.send({ type: 'thinking', text: 'private reasoning' });
+  child.send({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: extra.text || 'Done.' }] }, session_id: sid });
+  child.send({ type: 'result', subtype: 'success', is_error: false, result: extra.text || 'Done.', session_id: sid, usage: { inputTokens: 9983, outputTokens: 41 } });
+  if (stderr) child.stderr.write(stderr);
+  child.finish(0);
+});
+
+test('Grok Build replies, sessions, usage and edits are read from its real stream-json lines', async t => {
+  const write = [{ type: 'tool_call', subtype: 'started', call_id: 'c1', tool_call: { function: { name: 'write', arguments: '{"file_path":"src/app.js","content":"x"}' } } },
+    { type: 'tool_call', subtype: 'completed', call_id: 'c1', tool_call: { function: { name: 'write', arguments: '{"file_path":"src/app.js","content":"x"}', result: { success: { type: 'Write' } } } } },
+    { type: 'tool_call', subtype: 'completed', call_id: 'c2', tool_call: { shellToolCall: { args: { command: 'echo hi' }, result: { spawnError: { code: 1 } } } } }];
+  write.text = 'Updated the app.';
+  const calls = installMock(t, grokRun(write));
   const deltas = [];
   const reply = await runCli({ id: 'grok', prompt: 'Fix it', cwd, allowEdits: true, accessLevel: 'edit', session: { mode: 'new', id: '33333333-3333-4333-8333-333333333333' }, onDelta: d => deltas.push(d) });
   assert.equal(reply.text, 'Updated the app.');
   assert.equal(deltas.join(''), 'Updated the app.');
-  assert.equal(reply.session, '33333333-3333-4333-8333-333333333333');
-  assert.equal(reply.model, 'grok-4.6');
-  assert.deepEqual(reply.usage, { input: 40, output: 9 });
-  assert.equal(reply.activity?.edits, 1, 'the edit was recorded for undo and review');
-  assert.deepEqual(reply.activity.files, ['src/app.js']);
+  assert.equal(reply.model, 'grok-4.20-0309-non-reasoning');
+  assert.deepEqual(reply.usage, { input: 9983, output: 41 });
+  assert.deepEqual(reply.activity, { edits: 1, commands: 0, reads: 1, searches: 0, files: ['src/app.js'] }, 'a failed command is not counted');
   assert.doesNotMatch(JSON.stringify(reply), /private reasoning/);
   assert.equal(calls.length, 1);
+});
+
+test('when Grok Build was refused an action or had no tool for it, the reply says nothing changed', async t => {
+  const claim = []; claim.text = 'done. I created made.txt with hello.';
+  installMock(t, grokRun(claim, 'permission required: Write `made.txt` was not run, as a headless run cannot ask for approval\n'));
+  let reply = await runCli({ id: 'grok', prompt: 'x', cwd, allowEdits: true, accessLevel: 'edit' });
+  assert.match(reply.text, /^done\. I created made\.txt with hello\.\n\n\*Gambit note: Grok Build was not allowed to write at this access level/);
+  installMock(t, grokRun(claim));
+  reply = await runCli({ id: 'grok', prompt: 'x', cwd, accessLevel: 'read' });
+  assert.match(reply.text, /Gambit note: Grok Build had Read only access, so no files were changed/);
+  const honest = []; honest.text = 'I could not create made.txt because this is a read-only request.';
+  installMock(t, grokRun(honest));
+  reply = await runCli({ id: 'grok', prompt: 'x', cwd, accessLevel: 'read' });
+  assert.equal(reply.text, honest.text);
 });
 
 test('Grok Build sign-in is read from its model list, opens its own login, and the xAI key reaches only Grok', async t => {

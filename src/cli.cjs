@@ -6,7 +6,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { validRequestImages, writeTemp } = require('./images.cjs');
 const NO_AGY_IMAGES = 'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.';
-const NO_GROK_IMAGES = 'Gambit does not send pictures to Grok Build yet. Switch to Claude, Codex or an API assistant, or remove the pictures.';
+// Grok Build imports Claude Code's and Cursor's skills, rules, instruction files,
+// MCP servers and hooks by default. Gambit's runs turn those imports off for
+// that process only; the user's own Grok, Claude and Cursor settings stay unchanged.
+const GROK_ISOLATION = Object.fromEntries(['CLAUDE', 'CURSOR'].flatMap(vendor =>
+  ['AGENTS', 'HOOKS', 'MCPS', 'RULES', 'SKILLS'].map(cell => ['GROK_' + vendor + '_' + cell + '_ENABLED', 'false'])));
+const NO_GROK_IMAGES ='Gambit does not send pictures to Grok Build yet. Switch to Claude, Codex or an API assistant, or remove the pictures.';
 
 const CLIS = {
   codex: { name: 'Codex', command: 'codex', override: 'RELAY_CODEX_PATH' },
@@ -433,16 +438,24 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
     };
   }
   if (id === 'grok') {
-    // Grok Build reads the prompt from stdin with a bare -p. Access maps to its
-    // own permission modes and tool list, and --deny MCPTool keeps out the MCP
-    // servers it would otherwise load from Claude, Cursor and its own config.
-    // Subagents and cross-session memory stay off so each reply is self-contained.
+    // Grok Build reads the prompt from stdin with a bare -p. A headless run
+    // cannot ask for approval and ignores --permission-mode, so access is the
+    // built-in tool list (native names) plus explicit rules: allow what the
+    // level grants, deny the rest. Deny rules beat the allow rules Grok imports
+    // from ~/.claude/settings*.json. MCP tools and subagents are always denied,
+    // and cross-session memory stays off so each reply is self-contained.
+    const deny = ['MCPTool', 'Task', ...(full ? [] : ['Bash', 'WebFetch', 'WebSearch']), ...(edits ? [] : ['Edit', 'Write'])];
+    const allow = full ? ['Edit', 'Write', 'Bash', 'WebFetch'] : edits ? ['Edit', 'Write'] : [];
+    // Grok may describe an action it had no tool for as done. Say what it has first.
+    const scope = full ? '' : edits
+      ? 'You can read, search and edit files in this project, but you cannot run commands or use the web. '
+      : 'This is a read-only request: you can read and search files in this project, but you cannot create, edit or delete files or run commands. ';
+    if (scope) prompt = 'Gambit access for this reply: ' + scope + 'Never claim an action you did not perform with a tool; if something needs access you do not have, say so.\n\n' + prompt;
     return {
       args: ['-p', '--output-format', 'stream-json', '--no-auto-update', '--no-subagents', '--no-memory',
         ...(resume ? ['--resume', resume] : session?.id ? ['--session-id', session.id] : []),
-        '--tools', 'Read,Grep' + (edits ? ',Edit' : '') + (full ? ',Bash,WebFetch,WebSearch' : ''),
-        '--deny', 'MCPTool', ...(full ? [] : ['--disable-web-search']),
-        '--permission-mode', full ? 'auto' : edits ? 'acceptEdits' : 'dontAsk', ...choice],
+        ...(full ? [] : ['--tools', 'read_file,grep,list_dir' + (edits ? ',search_replace,write' : ''), '--disable-web-search']),
+        ...allow.flatMap(rule => ['--allow', rule]), ...deny.flatMap(rule => ['--deny', rule]), ...choice],
       input: prompt
     };
   }
@@ -669,6 +682,10 @@ function lines(onEvent) {
 
 function tokens(id, usage) {
   const count = x => Number.isSafeInteger(x) && x >= 0;
+  // Grok Build reports camelCase counts.
+  if (id === 'grok' && usage && !count(usage.input_tokens) && count(usage.inputTokens)) {
+    usage = { input_tokens: usage.inputTokens, output_tokens: usage.outputTokens, cached_input_tokens: usage.cachedInputTokens ?? usage.cacheReadInputTokens };
+  }
   if (!count(usage?.input_tokens) || !count(usage.output_tokens)) return;
   // Anthropic reports cache reads and writes separately. The other two
   // providers already include cached tokens inside input_tokens.
@@ -759,7 +776,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
   const { args, input } = invocation(id, prompt, model, edits, effort, chatAccess, full, question, session, images, imageFiles);
   // Codex reads the prompt from stdin ("-", always last); Claude takes the flags at the end.
   if (bridged) args.splice(id === 'codex' ? args.length - 1 : args.length, 0, ...require('./bridge-host.cjs').cliArgs(id, bridge));
-  const extraEnv = bridged && id === 'claude' ? { MCP_TOOL_TIMEOUT: String(bridge.timeout * 1000) } : undefined;
+  const extraEnv = bridged && id === 'claude' ? { MCP_TOOL_TIMEOUT: String(bridge.timeout * 1000) } : id === 'grok' ? GROK_ISOLATION : undefined;
   if(formatSearch && id==='codex' && !allowEdits)args.unshift('--search');
   let text = '', streamed = '', error = '', usage, done = false;
   let replyModel = id === 'antigravity' && model ? args[args.indexOf('--model') + 1] : '';
@@ -790,12 +807,24 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
       return e.type === 'turn.completed' || (e.item && ['item.started','item.updated','item.completed'].includes(e.type));
     } else if (id === 'claude' || id === 'grok') {
       if (id === 'grok' && e.type === 'tool_call') {
-        const name = String(e.name || e.tool_name || e.tool?.name || '');
-        const input = e.input || e.arguments || e.tool?.input || {};
-        const kind = Object.hasOwn(CLAUDE_TOOLS, name) ? CLAUDE_TOOLS[name] : /edit|write|patch/i.test(name) ? 'edits'
-          : /bash|shell|command|powershell/i.test(name) ? 'commands' : /grep|glob|search|find|list/i.test(name) ? 'searches' : /read|view/i.test(name) ? 'reads' : '';
-        if (kind) log.add(kind, input.file_path || input.path || '', e.id || e.tool_call_id);
-        onStatus?.('Working with project files');
+        // Grok names a call either {"readToolCall":{"args":{…}}} or {"function":{"name","arguments"}}.
+        // Count it once it completes successfully, by its call ID.
+        const call = e.tool_call && typeof e.tool_call === 'object' ? e.tool_call : {};
+        let name = '', args = {}, outcome;
+        if (call.function && typeof call.function === 'object') {
+          name = String(call.function.name || '');
+          try { args = JSON.parse(call.function.arguments || '{}'); } catch {}
+          outcome = call.function.result;
+        } else {
+          const key = Object.keys(call).find(k => /ToolCall$/.test(k));
+          if (key) { name = key.replace(/ToolCall$/, ''); args = call[key]?.args || {}; outcome = call[key]?.result; }
+        }
+        const kind = /edit|write|replace|patch/i.test(name) ? 'edits' : /shell|bash|command|powershell/i.test(name) ? 'commands'
+          : /grep|glob|search|find|list/i.test(name) ? 'searches' : /read|view/i.test(name) ? 'reads' : '';
+        if (e.subtype === 'started') onStatus?.(kind === 'commands' ? 'Running a command' : 'Working with project files');
+        if (e.subtype === 'completed' && kind && outcome && typeof outcome === 'object' && 'success' in outcome) {
+          log.add(kind, args.file_path || args.path || args.target_file || '', e.call_id);
+        }
         return true;
       }
       if (id === 'grok' && (e.type === 'thinking' || e.type === 'retry')) return true;
@@ -889,6 +918,15 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
           throw Object.assign(new Error(CLIS[id].name + ' could not find its earlier session.'), { code: 'SESSION_MISSING' }, stats);
         }
         throw Object.assign(id === 'antigravity' ? agyFailure(reason, denied, finished) : failure(id, reason), stats);
+      }
+      // Grok can be refused an action and still say it did it. Say so under the reply.
+      if (id === 'grok') {
+        const blocked = [...String(stderr).matchAll(/permission required: (\w+)[^\n]*?was not run/gi)].map(m => m[1]);
+        if (blocked.length) text += '\n\n*Gambit note: Grok Build was not allowed to ' + [...new Set(blocked.map(b => b.toLowerCase()))].join(', ') +
+          ' at this access level, so anything it says it did with that did not happen. Raise the access level to allow it.*';
+        else if (!edits && !activity?.edits && /\bI(?:'ve| have)?\s+(?:just\s+)?(?:created|updated|modified|wrote|written|changed|deleted|edited|saved|renamed|added)\b/i.test(text)) {
+          text += '\n\n*Gambit note: Grok Build had Read only access, so no files were changed, whatever the reply says.*';
+        }
       }
       if (!streamed) emit(text);
       return { text, ...stats, ...(replyModel && { model: replyModel }), ...(session && sessionId && { session: sessionId }) };
