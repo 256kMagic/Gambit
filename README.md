@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.31.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.32.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.32.0** — **Compare.** Send one task to two or three assistants at once with the compare button beside the branch button, or type `/compare` and the task. Each works in its own chat on its own git branch, so they never touch each other’s files or yours. Gambit runs your [check after edits](#check-after-edits) on every branch and shows the results side by side: check result, files and lines changed, the reply and the full diff. **Keep this one** merges the result you choose and deletes the other branches. See [Compare assistants](#compare-assistants).
 
 **New in 0.31.0** — **Check after edits.** Set a check command for a project, such as `npm test`, in the access window. When a reply changes files, Gambit runs it and shows the result under the reply, with the output. **Ask … to fix** puts the failure in the message box, or let Gambit send it back automatically, up to three times. With **Full access** the check runs by itself. Otherwise Gambit asks first, because the check runs code the assistant may have just changed. See [Check after edits](#check-after-edits).
 
@@ -241,6 +243,16 @@ Click the branch button again to see the files and commits on the branch:
 | **Discard** | Deletes the branch folder and the branch, including unmerged work. |
 
 Nothing is pushed. A chat with a branch cannot change folders or be deleted until you merge, keep or discard it.
+
+### Compare assistants
+
+To see how different assistants handle the same change, click the compare button beside the branch button, or type `/compare` followed by the task. Choose two or three assistants. Gambit creates a chat for each on its own `gambit/…` branch from your current commit, sends them the task at the same time and leaves your current chat open. A notice above the message box shows their progress.
+
+- Each assistant gets the same access as the chat you started from, which must be **Project edits** or **Full access**. Compare never raises access. API assistants need project tools turned on in **Settings**.
+- If the folder has a [check after edits](#check-after-edits), it runs on every branch. Automatic fix rounds run in the background for comparison chats.
+- The comparison shows each result side by side: the check, the files and lines changed, the reply, and **Changes** for the full diff including uncommitted work. **Open chat** continues with one assistant on its branch.
+- **Keep this one** commits that assistant’s work on its branch with your git name and hooks, merges it into the branch checked out in your project folder if git finds no conflicts, then deletes every comparison branch. **Discard all** deletes them without merging. The chats stay in your history.
+- Each assistant uses its own quota or API credit, so a comparison of three costs about three times as much.
 
 Stopping a request cannot reverse actions already taken outside the project folder. Gambit keeps your draft after a failed or interrupted send and never retries a billable call automatically. If a task stops, ask the agent to check the files and finish only the remaining work.
 

@@ -323,6 +323,7 @@ function composer() {
     (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
     (projectCapable(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^gambit\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
+    (projectCapable(id)&&c.folder&&!c.worktree?btn('compareNew','compare','','folder branchBtn','Compare · send one task to two or three assistants, each on its own branch'):'')+
     (projectCapable(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
     '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open interactive CLI'):'')+
     (running?btn('stop','stop','','send stop','Stop reply'):btn('send','up','','send primary','Send message'));
@@ -360,6 +361,7 @@ function notices() {
     }
   }
   if(swarmActive())html='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running</span>'+btn('swarm','','View tasks')+'</div>';
+  html+=compareUI.notice();
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
   if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Gambit updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
     (state.updated.items.length?btn('whatsNew','book','What’s new'):'')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
@@ -923,6 +925,12 @@ async function prepareMessage(confirmed,asChat){
     if(/project$/i.test(text.trim()))return colabUI.project();
     return extensionUI.action('ext:colab');
   }
+  const comparing=/^\/compare(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  if(!confirmed&&comparing){
+    box.value='';resize();await saveDraft();
+    if(uuid!==state.chat.uuid)return;
+    return compareUI.open(comparing[1]||'');
+  }
   if(!confirmed&&/^\/compact$/i.test(text.trim())){
     box.value='';resize();await saveDraft();
     if(uuid!==state.chat.uuid)return;
@@ -1140,6 +1148,7 @@ async function act(op,arg='') {
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
+    case 'compareNew':case 'compareStart':case 'compare':case 'compareRefresh':case 'compareDiff':case 'compareKeep':case 'compareKeepConfirm':case 'compareDiscard':case 'compareDiscardConfirm': return compareUI.act(op,arg);
     case 'telegram': return telegramUI.panel();
     case 'schedules':case 'scheduleNew':case 'scheduleEdit':case 'scheduleSave':case 'scheduleOpen':case 'scheduleDelete':case 'scheduleDeleteConfirm':case 'scheduleRun': return scheduleUI.act(op,arg);
     case 'telegramFind': return telegramUI.find();
@@ -1435,8 +1444,12 @@ window.relay.onEvent((key,value)=>{
     draw(value,true);
     return;
   }
+  if(key==='refresh'){
+    if(state)call('view').then(next=>{chatProgress(next,{});compareUI.finished();}).catch(()=>{});
+    return;
+  }
   if(key==='chatFinished'){
-    call('view').then(next=>chatProgress(next,value)).catch(e=>say(e.message));
+    call('view').then(next=>{chatProgress(next,value);compareUI.finished();}).catch(e=>say(e.message));
     return;
   }
   if(key==='connections'){if(state){state.connections=value;inspector();notices();drawSelectors();}return;}

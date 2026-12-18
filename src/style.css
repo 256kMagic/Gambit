@@ -390,3 +390,15 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .checkBad summary,.checkBad{color:var(--bad)}
 .checkBad pre{color:var(--text);max-height:260px;overflow:auto}
 .checkBad summary{cursor:pointer}
+/* Compare (0.32) */
+.compareGrid{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:10px;margin:10px 0}
+.compareCol{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.compareCol h3{margin:0;font-size:14px}
+.compareCol p{margin:2px 0}
+.compareReply{max-height:240px;overflow:auto;font-size:12.5px}
+.compareActs{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.compareChoices{border:0;padding:0;margin:8px 0;display:flex;flex-wrap:wrap;gap:4px 14px}
+.comparePatch{max-height:60vh;overflow:auto;font-size:12px;background:var(--well);padding:10px;border-radius:9px}
+.comparePatch .add{color:var(--good)}
+.comparePatch .del{color:var(--bad)}
+.comparePatch .meta{opacity:.7}

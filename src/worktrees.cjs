@@ -192,4 +192,4 @@ async function plan(items) {
   return rows;
 }
 
-module.exports = { hasCommits, plan, branchConflicts, inspect, create, status, merge, remove, valid, conflicts, commitAll, slug, same, PREFIX };
+module.exports = { hasCommits, plan, branchConflicts, pendingCommit: pending, inspect, create, status, merge, remove, valid, conflicts, commitAll, slug, same, PREFIX };

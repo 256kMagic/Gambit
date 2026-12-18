@@ -25,6 +25,7 @@ const reviewAgents = ['claude', 'antigravity'];
 const projectTools = require('./project-tools.cjs');
 const instructions = require('./instructions.cjs');
 const projectChecks = require('./project-checks.cjs');
+const compare = require('./compare.cjs');
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
@@ -84,6 +85,7 @@ class Host {
     try { this.db.prefs.prices = costs.checkOverrides(this.db.prefs.prices); } catch { delete this.db.prefs.prices; }
     for (const t of this.db.threads) if (t.worktree !== undefined && !(t.folder && worktrees.valid(t.worktree))) delete t.worktree;
     swarm.recover(this.db);
+    compare.restore(this.db);
     schedules.restore(this.db);
     for(const u of this.db.usage)if(u.planning&&u.state==='pending')u.state='interrupted';
     this.clis = {};
@@ -283,7 +285,7 @@ class Host {
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
-      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(), projectCheck: projectChecks.rule(this.db, rawChat.folder),
+      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(), projectCheck: projectChecks.rule(this.db, rawChat.folder), compares: compare.summary(this.db, rawChat),
       telegram: { token: !!secrets.telegram } };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
@@ -451,7 +453,8 @@ class Host {
         }
         if(toolbox&&!agent)toolbox=projectTools.textResults(toolbox);
       }
-      finally { this.push('started',this.view()); }
+      // Background starts (Compare) refresh the list without opening the chat.
+      finally { if(this.quietStart)this.push('refresh',{uuid});else this.push('started',this.view()); }
       // Record the project before the agent can change it. Undo is optional: a
       // snapshot failure never blocks the reply.
       if(undo){
@@ -564,12 +567,22 @@ class Host {
   async autoFix(uuid){
     const chat=this.db.threads.find(t=>t.uuid===uuid);
     const result=chat?.turns.at(-1)?.check;
-    if(!result||result.ok||result.declined||result.error||uuid!==this.db.active||this.jobs.has(uuid)||this.active||this.lock||chat.pending)return false;
+    // Compare chats fix their own branches in the background.
+    const background=!!chat?.compare&&chat.compare.kept===undefined&&uuid!==this.db.active;
+    if(!result||result.ok||result.declined||result.error||(uuid!==this.db.active&&!background)||this.jobs.has(uuid)||
+      (background?this.exclusive:this.active)||this.lock||chat.pending)return false;
     const r=projectChecks.rule(this.db,chat.folder);
     if(!r||(chat.fixRound||0)>=r.fix)return false;
     const text=projectChecks.fixPrompt(result);
-    const p=this.preview(text);
-    await this.run({text,signature:p.signature,uuid},false,false,true);
+    const was=this.db.active;
+    let reply;
+    this.db.active=uuid;
+    this.quietStart=background;
+    try{
+      const p=this.preview(text);
+      reply=this.run({text,signature:p.signature,uuid},false,false,true);
+    }finally{this.quietStart=false;if(this.db.threads.some(t=>t.uuid===was))this.db.active=was;}
+    await reply;
     return true;
   }
   // Branch folders change git state, so they run one at a time, never while
@@ -765,6 +778,11 @@ class Host {
       catch (error) { return { worktree: chat.worktree, error: error.message }; }
     }
     if (op === 'branchCreate' || op === 'branchMerge' || op === 'branchKeep' || op === 'branchDiscard') return this.branchCommand(op, data);
+    if (op === 'compareStart') { const r = await compare.start(this, data); return { ...r, view: this.view() }; }
+    if (op === 'compareView') return compare.view(this, data);
+    if (op === 'compareDiff') return compare.diff(this, data);
+    if (op === 'compareKeep') return compare.keep(this, data);
+    if (op === 'compareDiscard') return compare.discard(this, data);
     if (op === 'checkpointDiff' || op === 'checkpointRevert' || op === 'checkpointCommit') {
       check(data.uuid === chat.uuid, 'Chat changed.');
       const cp = data.turn === 'failed' ? chat.failedCheckpoint
