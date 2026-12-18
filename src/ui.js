@@ -761,9 +761,11 @@ async function preview(ready=false,contextOnly=false) {
   const c=state.chat;
   const compact=p.skipped+p.compacted;
   const attached=c.files.length,pictures=p.images?.length||0;
-  modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${pictures?pictures+' picture'+(pictures===1?'':'s')+' · ':''}${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters</b>
+  modal('Handoff to '+p.destination,`<div class="summary">${logo(c.id,32)}<div><b>${p.count} completed turn${p.count===1?'':'s'} · ${attached} file${attached===1?'':'s'} · ${pictures?pictures+' picture'+(pictures===1?'':'s')+' · ':''}${p.prompt.length.toLocaleString()} / ${(p.cap||64000).toLocaleString()} characters · about ${(p.tokens||0).toLocaleString()} tokens</b>
     <p>${p.native?.resume?'Continuing '+esc(p.destination)+'’s own session. Only your new message is sent.':p.last?'Last used on turn '+p.last+'. '+p.since+' newer turn(s).':'First handoff to this assistant.'}</p></div></div>
-    ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Pin essential details before continuing.</div>':''}
+    ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Choose <b>Summarize earlier turns</b> to send a summary instead, or pin essential details. '+(c.turns.length>=4?btn('compactChat','sync','Summarize earlier turns','outline','',c.uuid):'')+'</div>':''}
+    ${p.summarized?'<details class="extHint"><summary>Turns 1 to '+p.summarized+' are sent as a summary by '+esc(metalabel(c.summary?.by||c.id))+'</summary><pre class="paper">'+esc(c.summary?.text||'')+'</pre>'+btn('compactClear','close','Remove summary','outline','',c.uuid)+'</details>':''}
+    ${p.instructions?'<div class="notice">Includes project instructions from '+esc(p.instructions)+'.</div>':''}
     <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:p.projectTools?'Project tools · '+esc(c.folder)+' · '+accessLabel[p.projectTools]:'Text only'}</p>
     ${p.accessLevel==='full'&&c.id==='antigravity'?'<div class="notice warn">Antigravity can run commands with your Windows permissions outside this folder.</div>':''}
     ${p.commandReview?'<div class="notice">Per-command review is enabled. Gambit will pause and ask in chat before running any project command.</div>':''}
@@ -800,6 +802,13 @@ async function updates(refresh=true){
     (u.ready?btn('updateInstall','up','Close and update','primary'):f?.newer?btn('updateDownload','import','Download '+esc(f.version),'primary'):btn('dismiss','','Done','primary')),true);
   $('#updSource').onchange=e=>{$('#updGithub').hidden=e.target.value!=='github';$('#updFolder').hidden=e.target.value==='github';};
 }
+// Summarize the earlier turns of a long chat with its own assistant.
+async function compactChat(uuid){
+  if(dlg.open)closeDialog(false);
+  say('Summarizing earlier turns… Stop cancels it.');
+  draw(await call('compactChat',{uuid}));
+  say('Earlier turns summarized. The next handoff sends the summary and the last two turns.');
+}
 async function saveUpdates(){
   updateInfo=await call('updateSettings',{source:$('#updSource').value,repo:$('#updRepo').value.trim(),folder:$('#updPath').value.trim(),
     token:$('#updToken').value.trim(),removeToken:!!$('#updRemove')?.checked,auto:$('#updAuto').checked});
@@ -820,6 +829,8 @@ function preferences() {
       <option value="128000" ${capValue===128000?'selected':''}>Extended · 128,000 characters (~32k tokens)</option>
       <option value="256000" ${capValue===256000?'selected':''}>Large · 256,000 characters (~64k tokens)</option>
     </select></label>
+    <label>Local model context window (tokens)<input id="localContext" type="number" min="2048" max="262144" step="1024" value="${p.localContext||8192}"></label>
+    <p>Local servers often run a small context window and silently drop the start of a longer prompt. Gambit sizes handoffs to local models to fit, leaving room for the reply. Match the window your server uses, such as Ollama’s num_ctx.</p>
     <label>Warn when usage reaches (%)<input type="number" id="threshold" min="1" max="100" value="${p.threshold}"></label>
     <label class="toggle"><input id="logs" type="checkbox" ${p.readLogs?'checked':''}> Read recent Codex and Claude usage from this PC</label>
     <p>Gambit scans portions of recent session files for usage numbers and discards message text. Set daily budgets in Connections.</p>
@@ -896,6 +907,11 @@ async function prepareMessage(confirmed,asChat){
     if(/usage$/i.test(text.trim()))return colabUI.panel();
     if(/project$/i.test(text.trim()))return colabUI.project();
     return extensionUI.action('ext:colab');
+  }
+  if(!confirmed&&/^\/compact$/i.test(text.trim())){
+    box.value='';resize();await saveDraft();
+    if(uuid!==state.chat.uuid)return;
+    return compactChat(uuid);
   }
   const picker=/^\/(plugins?|mcp|skills?)$/i.exec(box.value.trim());
   if(picker&&!confirmed){
@@ -1098,7 +1114,9 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked});
+    case 'compactChat': return compactChat(arg);
+    case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,localContext:Number($('#localContext').value)});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();

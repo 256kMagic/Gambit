@@ -1,5 +1,5 @@
 'use strict';
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const labels = {
   codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity', nyquest: 'Nyquest',
   openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Gambit Swarm'
@@ -10,7 +10,36 @@ const cap = 64000;
 const contextCaps = [64000, 128000, 256000];
 const day = 86400000;
 function resolveCap(limit) {
-  return contextCaps.includes(limit) ? limit : cap;
+  return contextCaps.includes(limit) || Number.isInteger(limit) && limit >= 6000 && limit <= 256000 ? limit : cap;
+}
+// Local servers often run a small context window and silently drop the start
+// of a longer prompt. Size their handoff to the window set in Settings, with
+// about 3 characters per token, leaving the rest for the reply.
+const localContextDefault = 8192;
+function localContext(prefs = {}) {
+  const t = prefs.localContext;
+  return Number.isInteger(t) && t >= 2048 && t <= 262144 ? t : localContextDefault;
+}
+function capFor(prefs = {}, id) {
+  const base = resolveCap(prefs.contextCap);
+  return id === 'local' ? Math.min(base, Math.max(6000, localContext(prefs) * 3)) : base;
+}
+// A rough token count: about 4 characters per token for ASCII text and fewer
+// for other scripts. For display and sizing only.
+function estimateTokens(text) {
+  let ascii = 0, other = 0;
+  for (const ch of String(text)) ch.charCodeAt(0) < 128 ? ascii++ : other++;
+  return Math.ceil(ascii / 4 + other / 1.5);
+}
+// A summary replaces the turns it covers only while they are unchanged.
+function turnsKey(turns) {
+  return createHash('sha256').update(JSON.stringify(turns.map(t => [t.at, t.id, String(t.question || '').length, String(t.answer || '').length]))).digest('hex');
+}
+function validSummary(chat) {
+  const s = chat.summary;
+  if (!s || typeof s !== 'object' || typeof s.text !== 'string' || !s.text.trim() || s.text.length > 24000) return null;
+  if (!Number.isInteger(s.through) || s.through < 1 || s.through > chat.turns.length) return null;
+  return s.key === turnsKey(chat.turns.slice(0, s.through)) ? s : null;
 }
 
 function thread(id = 'codex') {
@@ -51,6 +80,9 @@ function pictures(t) {
   const names = Array.isArray(t.images) ? t.images.map(i => i?.name).filter(n => typeof n === 'string') : [];
   return names.length ? '\n[Pictures attached: ' + names.slice(0, 6).join(', ') + ']' : '';
 }
+function summaryText(s) {
+  return 'Summary of turns 1 to ' + s.through + ', written by ' + (labels[s.by] || 'an assistant') + ' to shorten this conversation. It may leave out details.\n' + s.text.trim() + '\nEnd of summary';
+}
 function describe(t, i, compact = false) {
   const q = (compact ? brief(t.question, 230) : t.question) + pictures(t);
   const a = compact ? brief(t.answer, 420) : t.answer;
@@ -63,6 +95,8 @@ function describe(t, i, compact = false) {
 function packet(chat, input, limit = cap) {
   const maxCap = resolveCap(limit);
   const history = chat.turns;
+  const summary = validSummary(chat), offset = summary ? summary.through : 0;
+  const turns = history.slice(offset);
   const last = history.findLastIndex(t => t.id === chat.id);
   const other = history.at(-1)?.id;
   const switched = !!other && other !== chat.id;
@@ -78,26 +112,26 @@ function packet(chat, input, limit = cap) {
     let left = room;
     const recent = [];
     const recentTurns = [];
-    const fits = history.reduce((n, t, i) => n + describe(t, i).length + 2, 0) <= room;
-    for (let i = history.length - 1; i >= 0; i--) {
-      const entry = describe(history[i], i);
+    const fits = turns.reduce((n, t, i) => n + describe(t, i + offset).length + 2, 0) <= room;
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const entry = describe(turns[i], i + offset);
       const reserve = !fits && i > 0 ? Math.min(10000, Math.floor(room * 0.25)) : 0;
       if (entry.length + 2 > left - reserve) break;
       recent.unshift(entry);
-      recentTurns.unshift(history[i]);
+      recentTurns.unshift(turns[i]);
       left -= entry.length + 2;
     }
-    const clipped = history.length - recent.length;
+    const clipped = turns.length - recent.length;
     const earlier = [];
     // Preserve the original goal and favor the most recent work, including the latest answer.
     if (clipped) {
-      const goal = describe(history[0], 0, true);
+      const goal = describe(turns[0], offset, true);
       if (goal.length + 2 <= left) {
         earlier.push(goal);
         left -= goal.length + 2;
       }
       for (let i = clipped - 1; i > 0; i--) {
-        const entry = describe(history[i], i, true);
+        const entry = describe(turns[i], i + offset, true);
         if (entry.length + 2 > left) break;
         earlier.splice(1, 0, entry);
         left -= entry.length + 2;
@@ -106,11 +140,12 @@ function packet(chat, input, limit = cap) {
       skipped = clipped - compacted;
     }
     const sections = [base];
+    if (summary) sections.push(summaryText(summary));
     if (clipped) sections.push('Excerpts of earlier turns (incomplete, ' + skipped + ' omitted)\n' + earlier.join('\n\n'));
     if (recent.length) sections.push('Conversation so far\n' + recent.join('\n\n'));
     prompt = sections.join('\n\n') + end;
     if (recentTurns.length) {
-      const lead = [base, ...(clipped ? ['Excerpts of earlier turns (incomplete, ' + skipped + ' omitted)\n' + earlier.join('\n\n')] : [])].join('\n\n');
+      const lead = [base, ...(summary ? [summaryText(summary)] : []), ...(clipped ? ['Excerpts of earlier turns (incomplete, ' + skipped + ' omitted)\n' + earlier.join('\n\n')] : [])].join('\n\n');
       messages = [];
       for (let i = 0; i < recentTurns.length; i++) {
         const t = recentTurns[i];
@@ -128,10 +163,10 @@ function packet(chat, input, limit = cap) {
     throw Error('Shorten the request or remove a file to leave room for conversation history.');
   }
   return { prompt, ...(messages && { messages }), cap: maxCap, count: history.length, since, switched, last: last + 1, from: other,
-    compacted, skipped, bytes: Buffer.byteLength(prompt), destination: labels[chat.id] };
+    compacted, skipped, bytes: Buffer.byteLength(prompt), tokens: estimateTokens(prompt), destination: labels[chat.id], summarized: offset };
 }
 
-function start(db, question, now = Date.now(), limit = db.prefs?.contextCap) {
+function start(db, question, now = Date.now(), limit = capFor(db.prefs, current(db).id)) {
   const chat = current(db);
   if (chat.pending) throw Error('A reply is already in progress.');
   const q = question.trim();
@@ -188,6 +223,8 @@ function restore(db) {
   if (db.prefs.nativeSessions !== undefined && typeof db.prefs.nativeSessions !== 'boolean') delete db.prefs.nativeSessions;
   if (db.prefs.checkpoints !== undefined && typeof db.prefs.checkpoints !== 'boolean') delete db.prefs.checkpoints;
   if (db.prefs.notifications !== undefined && typeof db.prefs.notifications !== 'boolean') delete db.prefs.notifications;
+  if (db.prefs.apiProjectTools !== undefined && typeof db.prefs.apiProjectTools !== 'boolean') delete db.prefs.apiProjectTools;
+  if (db.prefs.localContext !== undefined && localContext(db.prefs) !== db.prefs.localContext) delete db.prefs.localContext;
   if (db.prefs.lastVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(db.prefs.lastVersion)) delete db.prefs.lastVersion;
   for (const c of db.threads) {
     const n = c.native;
@@ -229,4 +266,4 @@ function markdown(chat) {
   for (const f of chat.files) parts.push('## File snapshot · ' + f.name + '\n\n' + f.text);
   return parts.join('\n\n') + '\n';
 }
-module.exports = { labels, providers, agents, contextCaps, thread, initial, current, packet, start, finish, restore, summarize, markdown };
+module.exports = { labels, providers, agents, contextCaps, capFor, localContext, estimateTokens, turnsKey, validSummary, describe, thread, initial, current, packet, start, finish, restore, summarize, markdown };

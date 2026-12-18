@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
-const { labels, providers, agents, contextCaps, initial, current, thread, start, finish, restore, packet, summarize, markdown } = require('./core.cjs');
+const { labels, providers, agents, contextCaps, capFor, estimateTokens, initial, current, thread, start, finish, restore, packet, summarize, markdown } = require('./core.cjs');
 const workspace = require('./workspace.cjs');
 const swarm = require('./swarm.cjs');
 const studio = require('./studio.cjs');
@@ -23,6 +23,7 @@ const bridgeHost = require('./bridge-host.cjs');
 // prompts. Both can request one reviewed command at a time instead.
 const reviewAgents = ['claude', 'antigravity'];
 const projectTools = require('./project-tools.cjs');
+const instructions = require('./instructions.cjs');
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
@@ -304,7 +305,7 @@ class Host {
       require('./api.cjs').validateTool(chat.id, tool, this.config(chat.id).model || defaults[chat.id].model);
     }
     const projected = workspace.shared(this,chat);
-    const report = packet(projected.chat, field(input, 32000), this.db.prefs.contextCap);
+    const report = packet(projected.chat, field(input, 32000), capFor(this.db.prefs, chat.id));
     report.contextOnly=contextOnly;
     // buildCopy is supplied internally by the isolated reader build only.
     report.accessLevel=contextOnly?'read':buildCopy&&chat.formatBuild&&chat.folder&&chat.id==='codex'?'edit':workspace.access(this).accessLevel;
@@ -327,9 +328,18 @@ class Host {
       // The CLI already holds the conversation. Send only the new request.
       if(resume)Object.assign(report,{prompt:field(input,32000).trim(),compacted:0,skipped:0,bytes:Buffer.byteLength(field(input,32000).trim())});
     }
-    if(report.projectTools){
-      report.prompt=projectTools.NOTE(report.projectTools)+'\n\n'+report.prompt;
-      if(report.messages?.length)report.messages=report.messages.map((m,i)=>i===0?{...m,content:projectTools.NOTE(report.projectTools)+'\n\n'+m.content}:m);
+    // Tell API assistants about their project tools, and give each assistant
+    // the project instruction file it would not read itself.
+    const lead=[];
+    if(report.projectTools)lead.push(projectTools.NOTE(report.projectTools));
+    if(!contextOnly&&chat.folder&&!report.native?.resume){
+      const rules=instructions.forChat(this.workFolder(chat)||chat.folder,chat.id,!!report.projectTools);
+      if(rules){lead.push(rules);report.instructions=/from (\S+)/.exec(rules)[1];}
+    }
+    if(lead.length){
+      const text=lead.join('\n\n');
+      report.prompt=text+'\n\n'+report.prompt;
+      if(report.messages?.length)report.messages=report.messages.map((m,i)=>i===0?{...m,content:text+'\n\n'+m.content}:m);
       report.bytes=Buffer.byteLength(report.prompt);
     }
     if(chat.worktree&&chat.folder&&(agents.includes(chat.id)||report.projectTools)&&!contextOnly&&!report.native?.resume){
@@ -337,6 +347,7 @@ class Host {
       report.bytes=Buffer.byteLength(report.prompt);
     }
     if(chat.worktree)report.branch=chat.worktree.branch;
+    report.tokens=estimateTokens(report.prompt);
     return { ...report, tool, signature: keyFor(chat, report, this.config(chat.id), tool) };
   }
   // Where an agent works for this chat: its own branch folder when it has one.
@@ -677,6 +688,7 @@ class Host {
     if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
       'Wait for replies from '+labels[id]+' before changing this connection.');
     if(op==='checkChat')return require('./chat-check.cjs').checkChat(this,data);
+    if (op === 'compactChat') { await require('./compact.cjs').compact(this, data); return this.view(); }
     if (op === 'planPreview')return require('./planning.cjs').preview(this,data);
     if (op === 'planTasks')return require('./planning.cjs').plan(this,data);
     if (op === 'swarmPreview') return swarm.preview(this,data);
@@ -843,6 +855,7 @@ class Host {
           case 'mediaSettings': studio.settings(this,data); break;
           case 'colabSettings': colabUsage.settings(db,data); break;
           case 'scheduleSave': this.scheduler.save(data); break;
+          case 'compactClear': check(data.uuid === chat.uuid, 'Chat changed.'); delete chat.summary; break;
           case 'scheduleDelete': this.scheduler.remove(data.task); break;
           case 'telegramSettings': {
             const token = typeof data.token === 'string' && data.token.trim() ? telegram.checkToken(data.token) : '';
@@ -926,6 +939,10 @@ class Host {
             if(typeof data.checkpoints==='boolean')db.prefs.checkpoints=data.checkpoints;
             if(typeof data.toolBridge==='boolean')db.prefs.toolBridge=data.toolBridge;
             if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
+            if(data.localContext!==undefined){
+              check(Number.isInteger(data.localContext)&&data.localContext>=2048&&data.localContext<=262144,'Enter the local model’s context size in tokens, from 2,048 to 262,144.');
+              db.prefs.localContext=data.localContext;
+            }
             if(typeof data.notifications==='boolean')db.prefs.notifications=data.notifications;
             if(data.contextCap!==undefined){
               check(contextCaps.includes(data.contextCap),'Choose a supported handoff context limit.');

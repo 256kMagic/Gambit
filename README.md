@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.29.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.30.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.30.0** — **Long chats stay sharp.** When a handoff has to shorten earlier turns, **Preview handoff** offers **Summarize earlier turns**, or type `/compact`. The chat’s assistant summarizes all but the last two turns once, and later handoffs send that summary instead of excerpts. Gambit also adds `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` from the project for assistants that would not read it themselves, sizes handoffs to local models to fit the context window set in **Settings**, and shows an estimate of the tokens each handoff uses. See [What goes with a handoff](#what-goes-with-a-handoff).
 
 **New in 0.29.0** — **Every assistant can work on your project.** OpenAI, Anthropic, Grok, Nyquest and local models now get project tools for a chat’s linked folder, like Codex, Claude Code and Antigravity. At **Read only** they can list, read and search files. With **Project edits** they can also create and change files, and Gambit saves an undo snapshot first, so **Review and undo** works for their replies too. With command review on, they can ask to run a project command, approved one at a time. Paths stay inside the folder, and files such as `.env` and keys are never shared. Turn it off in **Settings**. See [API assistants](#api-assistants).
 
@@ -168,9 +170,13 @@ API connections use saved keys or `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `NYQUES
 | Chat input and pinned notes | 32,000 and 8,000 characters respectively |
 | Attached snapshots | Up to 12 reviewed text excerpts totaling 40,000 characters |
 | Chat imports | 32 MiB per file. Supported structured imports select visible text and exclude tool payloads. Plain text is included verbatim. |
-| Outgoing text | Up to 64,000 characters. The provider may have a different token limit. |
+| Outgoing text | 64,000, 128,000 or 256,000 characters, chosen in **Settings**. Local models get less, to fit the context window set in **Settings** (8,192 tokens unless you change it). The preview shows an estimate of the tokens. |
 
 When history grows, Gambit prioritizes notes, attached files, the original goal and recent turns. It labels excerpts and reports the number of omitted turns before sending. The original transcript remains local. Pin a missing decision before continuing. A repeated long history can increase provider token usage.
+
+**Summarize earlier turns** in the preview, or `/compact` in the message box, asks the chat’s current assistant to summarize everything except the last two turns, with no tools and no project access. The request counts toward usage and spending like a reply. Later handoffs send the summary in place of those turns. The preview shows the summary and can remove it. Gambit stops using a summary if any turn it covers changes.
+
+If the project folder has `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in its root, Gambit adds it to the handoff for an assistant that would not read it itself: Claude Code gets `AGENTS.md` when there is no `CLAUDE.md`, Codex gets `CLAUDE.md` when there is no `AGENTS.md`, and API assistants with project tools get the first file found. Up to 32 KB is included, marked as instructions that grant no permissions. Antigravity keeps its own rules.
 
 ## Agent access
 
