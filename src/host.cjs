@@ -288,7 +288,8 @@ class Host {
     const f = this.update?.found;
     return { ...updater.settings(this.db.prefs), current: version, token: !!this.db.secrets.github,
       found: f ? { version: f.version, newer: f.newer, title: f.title, notes: f.notes, size: f.size, source: f.source } : null,
-      ready: this.update?.ready ? { version: this.update.ready.version } : null };
+      ready: this.update?.ready ? { version: this.update.ready.version } : null,
+      copy: updater.copyKind(), copyFolder: path.dirname(process.execPath) };
   }
   options(id) {
     const c = this.config(id);

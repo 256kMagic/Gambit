@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.28.0': 'Setup asks before replacing shortcuts to a portable Gambit. ',
   '0.27.0': 'Grok joins Gambit as an API connection. ',
   '0.26.1':'Install and sign in to Claude Code and Antigravity from Connections. ',
   '0.26.0':'Codex and Claude Code reach reviewed tools directly, up to 50 calls per reply. ',

@@ -209,4 +209,13 @@ function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, ex
   });
 }
 
-module.exports = { compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };
+// Setup installs Gambit in %LOCALAPPDATA%\Programs\Gambit and updates only
+// that copy. A portable folder or a source checkout can still download Setup,
+// but Setup installs a separate copy, so say so before it runs.
+function copyKind(exe = process.execPath, env = process.env) {
+  if (/^electron(\.exe)?$/i.test(path.basename(exe))) return 'source';
+  const installed = env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs', 'Gambit', 'app', 'Gambit.exe');
+  return installed && path.resolve(exe).toLowerCase() === path.resolve(installed).toLowerCase() ? 'installed' : 'portable';
+}
+
+module.exports = { copyKind, compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };

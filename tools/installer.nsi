@@ -79,6 +79,20 @@ Section "Gambit"
   StrCpy $previous "${version}"
   Goto prepare
 known:
+  ; From 0.28.0, Setup records the hashes of the files it installed, so an
+  ; unmodified install of any later version is recognised without a list.
+  ClearErrors
+  ReadRegStr $3 HKCU "${key}" "AppHash"
+  ReadRegStr $4 HKCU "${key}" "AsarHash"
+  ReadRegStr $5 HKCU "${key}" "DisplayVersion"
+  IfErrors listed
+  StrCmp $3 "" listed
+  StrCmp $5 "" listed
+  StrCmp $2 $3 0 listed
+  StrCmp $1 $4 0 listed
+  StrCpy $previous $5
+  Goto prepare
+listed:
   StrCmp $2 "648CDADAF8E89824DDEFD717DEF4BA57B4DFC9D84D90D7784BA44C8FE8EFD214" 0 version173
   StrCmp $1 "2B760C9D39F41DE164775591AC6F56E981F2019A3940486207DD6B5598FCA855" 0 occupied
   StrCpy $previous "0.17.2"
@@ -156,17 +170,26 @@ version260:
   StrCpy $previous "0.26.0"
   Goto prepare
 version261:
-  StrCmp $2 "40948C111B9367425A8710CE6F67842D22E8F8734884A22AB2438EB9F88273E8" 0 occupied
+  StrCmp $2 "40948C111B9367425A8710CE6F67842D22E8F8734884A22AB2438EB9F88273E8" 0 version270
   StrCmp $1 "3AFE4604AC9162A670394C5348A12399172833B86EC2D3C8B1C80FB846323574" 0 occupied
   StrCpy $previous "0.26.1"
   Goto prepare
+version270:
+  StrCmp $2 "769190CF69C18FB95D5940DD6EA77246A7E6131C973B94CC9AF8EE9D65A066CE" 0 occupied
+  StrCmp $1 "20D077A4E2E9CB32116CB2FCAB1C056B83DA2E8619B61F6F875981198A9AA870" 0 occupied
+  StrCpy $previous "0.27.0"
+  Goto prepare
 checkFresh:
   IfFileExists "$INSTDIR\*.*" occupied
-  IfFileExists "$DESKTOP\Gambit.lnk" occupied
-  IfFileExists "$SMPROGRAMS\Gambit.lnk" occupied
   ClearErrors
   ReadRegStr $0 HKCU "${key}" "UninstallString"
-  IfErrors prepare occupied
+  IfErrors 0 occupied
+  ; Shortcuts without an installed Gambit usually open a portable copy.
+  IfFileExists "$DESKTOP\Gambit.lnk" askLinks
+  IfFileExists "$SMPROGRAMS\Gambit.lnk" askLinks prepare
+askLinks:
+  MessageBox MB_YESNO|MB_ICONQUESTION "Gambit shortcuts already exist on your desktop or Start menu, probably for a portable copy of Gambit.$\r$\n$\r$\nReplace them with shortcuts to the installed Gambit? Chats and settings are shared, and the portable copy is not changed." /SD IDNO IDYES prepare
+  Goto occupied
 
 prepare:
   nsProcess::_FindProcess "Gambit.exe"
@@ -208,6 +231,8 @@ reserved:
   Rename "$PLUGINSDIR\Uninstall.exe" "$INSTDIR\Uninstall.exe"
   IfErrors retractApp
   WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
+  WriteRegStr HKCU "${key}" "AppHash" "${targetExe}"
+  WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"
   IfErrors retractBoth
   WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
   Goto finished
@@ -238,6 +263,8 @@ fresh:
   WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
   WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
   WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${key}" "AppHash" "${targetExe}"
+  WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"
   WriteRegStr HKCU "${key}" "DisplayIcon" '"${app}",0'
   WriteRegStr HKCU "${key}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${key}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'

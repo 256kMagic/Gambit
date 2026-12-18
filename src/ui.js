@@ -781,7 +781,9 @@ async function updates(refresh=true){
   const u=updateInfo,f=u.found,github=u.source==='github';
   const result=f?(f.newer?'<div class="notice"><b>'+esc(f.title||'Gambit '+f.version)+' is available.</b> You have '+esc(u.current)+'.</div>'+
       (f.notes?'<pre class="paper">'+esc(f.notes)+'</pre>':''):'<div class="notice">You have the latest version, '+esc(u.current)+'.</div>'):'';
-  modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>
+  const copy=u.copy==='portable'?'<div class="notice"><b>This Gambit runs from '+esc(u.copyFolder||'a folder')+', not from an installed copy.</b> Setup installs Gambit in your Programs folder, and that copy is the one that updates. Chats and settings are shared between them. If Gambit shortcuts already exist, Setup asks before replacing them. Open Gambit from the new shortcut afterwards.</div>'
+    :u.copy==='source'?'<div class="notice">This Gambit runs from source. Setup installs a separate copy in your Programs folder.</div>':'';
+  modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>${copy}
     <label>Get updates from<select id="updSource"><option value="github" ${github?'selected':''}>GitHub Releases</option><option value="folder" ${github?'':'selected'}>A folder, such as a network share or OneDrive</option></select></label>
     <div id="updGithub" ${github?'':'hidden'}><label>Repository<input id="updRepo" maxlength="140" value="${esc(u.repo)}"></label>
     <label>GitHub token (optional)<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'Not needed. Gambit uses this PC’s git sign-in'}"></label>

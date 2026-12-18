@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.27.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.28.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.28.0** — **Updates that explain themselves.** Settings → Updates says when Gambit runs from a portable folder or from source, because Setup installs and updates a separate copy in your Programs folder. Setup now asks before replacing Gambit shortcuts that open a portable copy, instead of refusing. Setup also records the files it installed, so later updates recognise any unmodified install without a hand-kept list. Tests run on GitHub for every change.
 
 **New in 0.27.0** — **Grok.** **Connections → Grok API** takes an [xAI API key](https://docs.x.ai/developers/api-reference) and lists the Grok models it can use. Grok can then take part in shared chats, handoffs, Swarm, reviews and scheduled tasks like the other API connections. Usage is billed per token by xAI. Grok Build, xAI's coding CLI, is planned as a coding assistant next to Codex, Claude Code and Antigravity.
 
@@ -281,6 +283,8 @@ Open **Settings → Updates**. Gambit shows the installed version and checks one
 - **A folder**, such as a network share or OneDrive, that holds `Gambit-Setup-x.y.z-x64.exe` and its `.sha256` file. Gambit uses the newest version in the folder.
 
 Choose **Check now**, then **Download**. Gambit installs only a download that matches its checksum. **Close and update** closes Gambit and starts Setup, which backs up the current version first. Gambit checks once at startup and shows a notice when an update is available. Turn that off in the same window. Builds before 0.18.1 have no updater, so install 0.18.1 by running its Setup once.
+
+Setup installs Gambit in `%LOCALAPPDATA%\Programs\Gambit` and updates only that copy. If you run Gambit from a portable folder or from source, **Settings → Updates** says so: Setup then installs a separate copy, which shares your chats and settings because both use the same profile. If Gambit shortcuts already exist without an installed copy, Setup asks before replacing them. Run silently, it refuses instead. Setup checks that the installed files are unmodified before updating them. From 0.28.0 it records their hashes in the uninstall entry for this check.
 
 ## Storage and privacy
 
