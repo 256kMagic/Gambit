@@ -292,6 +292,9 @@ function accessDialog(c){
     ${!agents.includes(c.id)?'<p>'+esc(metalabel(c.id))+' uses Gambit’s project tools: it can list, read and search files, and with Project edits also change them. Gambit saves an undo snapshot first. Files such as .env and keys are never shared.</p>':''}
     ${c.id==='antigravity'||c.id==='claude'||!agents.includes(c.id)?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Let ${metalabel(c.id)} request commands, approved one at a time in chat (Project edits mode)</label>`:''}
     ${count>1?`<label class="toggle"><input type="checkbox" id="accessProject">Apply to all ${count} chats in this folder</label>`:''}
+    <label>Check after edits<input id="checkCommand" maxlength="2000" spellcheck="false" placeholder="Optional, such as npm test" value="${esc(state.projectCheck?.command||'')}"></label>
+    <label>When the check fails<select id="checkFix">${[0,1,2,3].map(n=>`<option value="${n}" ${(state.projectCheck?.fix||0)===n?'selected':''}>${n?'Send it back to fix, up to '+n+' time'+(n>1?'s':''):'Show the result and let me decide'}</option>`).join('')}</select></label>
+    <p>When a reply changes files in this folder, Gambit runs the check and shows the result under the reply. With Full access it runs by itself. Otherwise Gambit asks first, because the check runs code the assistant may have just changed.</p>
     <label>New chats in this folder<select id="accessDefault">
     <option value="keep">Keep current default · ${accessLabel[state.projectAccessDefault]||'Read only'}</option>
     <option value="set">Use the selected level</option>
@@ -432,6 +435,18 @@ function activityTrace(a) {
 }
 // Changes saved by an undo snapshot. Review a reply's diff and revert all, a file or one part.
 const changeCount=cp=>cp.files.length+' file'+(cp.files.length===1?'':'s')+' (+'+cp.added+' −'+cp.removed+')';
+// The check that ran after this reply's edits.
+function checkChip(t,n){
+  const c=t.check;
+  if(!c)return '';
+  const cmd='<code>'+esc(c.command)+'</code>';
+  if(c.ok)return '<div class="extTrace checkOk">'+icon('check',14)+' Check passed · '+cmd+'</div>';
+  if(c.declined)return '<div class="extTrace">Check not run · '+cmd+'</div>';
+  if(c.error)return '<div class="extTrace checkBad">Check could not finish · '+cmd+' · '+esc(c.error)+'</div>';
+  const last=n===state.chat.turns.length-1&&!state.running;
+  return '<details class="extTrace checkBad"><summary>'+icon('close',14)+' Check failed'+(c.timedOut?' (timed out)':' (exit '+esc(String(c.exitCode))+')')+' · '+cmd+'</summary><pre class="paper">'+esc(c.output||'(no output)')+'</pre>'+
+    (last?btn('checkFix','edit','Ask '+esc(metalabel(t.id))+' to fix','outline'):'')+'</details>';
+}
 function changesButton(cp,n){
   if(!cp?.files?.length)return '';
   return '<div class="extTrace">'+btn('diffOpen','code','<span class="add">+'+cp.added+'</span> <span class="del">−'+cp.removed+'</span> · '+
@@ -570,7 +585,7 @@ function renderTurnHtml(c,t,n,prevId) {
     ${t.verification?'<div class="extTrace">'+icon(t.verification.proof&&t.verification.skill?'check':'info',15)+
       (t.verification.proof?'MCP code matched':t.verification.called?'MCP ran · Code missing or incorrect':'MCP code missing')+' · '+(t.verification.skill?'Skill followed':'Skill marker missing')+'</div>':''}
     ${t.mcp?.length?'<div class="extTrace">'+icon('plug',15)+esc(t.mcp.map(x=>x.title).join(' · '))+'</div>':''}
-    ${changesButton(t.checkpoint,n)}${activityTrace(t.activity)}
+    ${changesButton(t.checkpoint,n)}${checkChip(t,n)}${activityTrace(t.activity)}
     <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
@@ -1114,6 +1129,11 @@ async function act(op,arg='') {
       $('#search').oninput=()=>findChats().catch(e=>say(e.message));await findChats();break;
     case 'guide': return guide();
     case 'prefs': return preferences();
+    case 'checkFix':{
+      const {text}=await call('checkFixText');
+      box.value=text;resize();box.focus();
+      return say('The check output is in the message box. Review it, then send.');
+    }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
     case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,localContext:Number($('#localContext').value)});
@@ -1169,6 +1189,9 @@ async function act(op,arg='') {
     case 'edits':return accessDialog(c);
     case 'saveAccess':{
       const defaults=$('#accessDefault');
+      const checkCommand=$('#checkCommand').value.trim();
+      if(checkCommand!==(state.projectCheck?.command||'')||Number($('#checkFix').value)!==(state.projectCheck?.fix||0))
+        await call('projectCheck',{folder:defaults.dataset.folder,command:checkCommand,fix:Number($('#checkFix').value)});
       const reviewBox=$('#accessReviewCommands');
       return change('edits',{uuid:arg,folder:defaults.dataset.folder,level:$('input[name=accessLevel]:checked').value,
         applyProject:!!$('#accessProject')?.checked,...(reviewBox?{reviewCommands:reviewBox.checked}:{}),...(defaults.value==='keep'?{}:{rememberProject:defaults.value==='set'})});

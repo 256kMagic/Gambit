@@ -386,3 +386,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .scheduleRow .unit span{display:grid;min-width:0}
 .scheduleRow .row{justify-content:flex-end;gap:4px}
 #schDays{flex-wrap:wrap;gap:4px 12px}
+.checkOk{color:var(--good)}
+.checkBad summary,.checkBad{color:var(--bad)}
+.checkBad pre{color:var(--text);max-height:260px;overflow:auto}
+.checkBad summary{cursor:pointer}

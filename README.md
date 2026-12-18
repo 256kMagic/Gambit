@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.30.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.31.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.31.0** — **Check after edits.** Set a check command for a project, such as `npm test`, in the access window. When a reply changes files, Gambit runs it and shows the result under the reply, with the output. **Ask … to fix** puts the failure in the message box, or let Gambit send it back automatically, up to three times. With **Full access** the check runs by itself. Otherwise Gambit asks first, because the check runs code the assistant may have just changed. See [Check after edits](#check-after-edits).
 
 **New in 0.30.0** — **Long chats stay sharp.** When a handoff has to shorten earlier turns, **Preview handoff** offers **Summarize earlier turns**, or type `/compact`. The chat’s assistant summarizes all but the last two turns once, and later handoffs send that summary instead of excerpts. Gambit also adds `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` from the project for assistants that would not read it themselves, sizes handoffs to local models to fit the context window set in **Settings**, and shows an estimate of the tokens each handoff uses. See [What goes with a handoff](#what-goes-with-a-handoff).
 
@@ -191,6 +193,15 @@ Choose a trusted local folder in **Projects**, select an assistant, then click t
 To set the same level across a project, wait for active replies to finish and check **Apply to all … chats in this folder** when multiple chats share the folder. To use the level for future chats too, choose **New chats in this folder → Use the selected level**. Click **Save access**. Changing the default alone leaves other existing chats as they were. To reduce access, choose **Read only** and update both settings as needed.
 
 With **Full access**, Codex gets search and network access in its workspace-write sandbox. Claude Code gets shell and web tools in automatic permission mode. Antigravity can run commands without prompting, even when the Windows sandbox is unavailable. These commands can reach files outside your project and the network with your Windows account’s permissions. Only use Full access for trusted projects. Antigravity’s built-in URL reader can read eligible HTTPS hosts you include in the current prompt. Provider rules can still block actions. Websites, API connections, terminals and swarms have separate controls. [MCP tools](EXTENSIONS.md#saved-tool-selections) require review at every level and can act outside the project. [Colab](EXTENSIONS.md#google-colab) also requires browser consent.
+
+### Check after edits
+
+Click the access level beside the message box and enter **Check after edits**, such as `npm test` or `dotnet test`. It is saved for that folder. When a reply changes files there, Gambit runs the check in the chat’s working folder (its branch folder when it has one), for up to 10 minutes, and shows **Check passed** or **Check failed** under the reply, with the last 4,000 characters of output.
+
+- With **Full access**, the check runs by itself. With **Project edits**, Gambit asks first on the usual approval card, which Telegram can answer, because the check runs code the assistant may have just changed, such as a test file.
+- **When the check fails** can show the result and let you decide, or send the failure back to the same assistant up to three times. Automatic rounds happen only while the chat is open, and start again when you write. **Ask … to fix** puts the failure in the message box for you to review and send.
+- **Stop** during a check ends the check and keeps the reply.
+- The check never runs for a reply that changed nothing.
 
 ### API assistants
 

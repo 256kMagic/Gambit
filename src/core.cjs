@@ -223,6 +223,7 @@ function restore(db) {
   if (db.prefs.nativeSessions !== undefined && typeof db.prefs.nativeSessions !== 'boolean') delete db.prefs.nativeSessions;
   if (db.prefs.checkpoints !== undefined && typeof db.prefs.checkpoints !== 'boolean') delete db.prefs.checkpoints;
   if (db.prefs.notifications !== undefined && typeof db.prefs.notifications !== 'boolean') delete db.prefs.notifications;
+  if (db.projectChecks !== undefined && (!db.projectChecks || typeof db.projectChecks !== 'object' || Array.isArray(db.projectChecks))) delete db.projectChecks;
   if (db.prefs.apiProjectTools !== undefined && typeof db.prefs.apiProjectTools !== 'boolean') delete db.prefs.apiProjectTools;
   if (db.prefs.localContext !== undefined && localContext(db.prefs) !== db.prefs.localContext) delete db.prefs.localContext;
   if (db.prefs.lastVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(db.prefs.lastVersion)) delete db.prefs.lastVersion;

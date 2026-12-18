@@ -24,6 +24,7 @@ const bridgeHost = require('./bridge-host.cjs');
 const reviewAgents = ['claude', 'antigravity'];
 const projectTools = require('./project-tools.cjs');
 const instructions = require('./instructions.cjs');
+const projectChecks = require('./project-checks.cjs');
 const { Diagnostics, classifyFailure } = require('./diagnostics.cjs');
 const { ProfileStore } = require('./storage.cjs');
 const images = require('./images.cjs');
@@ -282,7 +283,7 @@ class Host {
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
-      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(),
+      spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(), projectCheck: projectChecks.rule(this.db, rawChat.folder),
       telegram: { token: !!secrets.telegram } };
   }
   // Update settings and the last check. URLs and tokens stay in this process.
@@ -358,7 +359,7 @@ class Host {
     const cwd=path.join(this.blank,chat.uuid);
     return contextOnly?path.join(cwd,'context'):cwd;
   }
-  async run({ text, signature, tool='',uuid=this.db.active, contextOnly=false }, formatSearch=false, buildCopy=false) {
+  async run({ text, signature, tool='',uuid=this.db.active, contextOnly=false }, formatSearch=false, buildCopy=false, fixing=false) {
     const chat = current(this.db), id = chat.id;
     check(chat.uuid===uuid,'Chat changed. Preview again before sending.');
     check(!this.active,'Finish or stop the current request first.');
@@ -395,6 +396,8 @@ class Host {
     const before = structuredClone(this.db);
     delete chat.failedCheckpoint;
     const {entry:usageEntry}=start(this.db, text);
+    // Count automatic fix rounds until the user writes again.
+    if(fixing)chat.fixRound=(chat.fixRound||0)+1;else delete chat.fixRound;
     if(options.model)usageEntry.model=String(options.model).slice(0,200);
     delete chat.failureCode;
     this.rememberModel(chat);
@@ -493,6 +496,19 @@ class Host {
       tokens: response?.usage || failedUsage,
       mcpCount: history.length
     });
+    // Check after edits. Stop now ends the check, not the finished reply.
+    let checked=null;
+    const checkRule=!failure&&!controller.signal.aborted&&!contextOnly&&allowEdits&&chat.folder?projectChecks.rule(this.db,chat.folder):null;
+    if(checkRule&&projectChecks.changed(saved,response,history)){
+      const checkController=new AbortController();
+      job.controller=checkController;
+      try{
+        checked=await projectChecks.run({host:this,chat,accessLevel,cwd,command:checkRule.command,signal:checkController.signal,
+          request:token.request,onStatus:s=>progress('status',s)});
+      }catch(e){
+        checked={command:checkRule.command,ok:false,error:checkController.signal.aborted?'Stopped before it finished.':String(e?.message||e).slice(0,300),at:Date.now()};
+      }finally{job.controller=controller;}
+    }
     while(this.transaction)await this.transaction.promise;
     try {
       // Re-resolve by both IDs. A failed command in another tab may have
@@ -523,6 +539,8 @@ class Host {
         this.extensions.skills.delete(skillScope);
       }
       if(!failure&&history.length)target.turns.at(-1).mcp=history;
+      if(!failure&&checked)target.turns.at(-1).check=checked;
+      if(!failure&&fixing)target.turns.at(-1).autoFix=target.fixRound||1;
       if(saved){if(failure)target.failedCheckpoint=saved;else target.turns.at(-1).checkpoint=saved;}
       else if(!failure&&snapshotError)target.turns.at(-1).checkpointError='Undo is unavailable for this reply.';
       if(!failure&&pictures.length){
@@ -538,7 +556,21 @@ class Host {
       this.push('chatFinished',token);
       if(!controller.signal.aborted)this.remote.finished(labels[id],failure?'failed':'finished');
     }
+    if(checked&&!checked.ok&&!checked.declined&&!checked.error&&checkRule.fix)setImmediate(()=>this.autoFix(uuid).catch(()=>{}));
     return this.view();
+  }
+  // Send a failed check back to the assistant, while the chat is open and
+  // automatic rounds remain. Otherwise the reply offers Ask to fix.
+  async autoFix(uuid){
+    const chat=this.db.threads.find(t=>t.uuid===uuid);
+    const result=chat?.turns.at(-1)?.check;
+    if(!result||result.ok||result.declined||result.error||uuid!==this.db.active||this.jobs.has(uuid)||this.active||this.lock||chat.pending)return false;
+    const r=projectChecks.rule(this.db,chat.folder);
+    if(!r||(chat.fixRound||0)>=r.fix)return false;
+    const text=projectChecks.fixPrompt(result);
+    const p=this.preview(text);
+    await this.run({text,signature:p.signature,uuid},false,false,true);
+    return true;
   }
   // Branch folders change git state, so they run one at a time, never while
   // this chat or anything editing the same repository is replying.
@@ -688,6 +720,7 @@ class Host {
     if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
       'Wait for replies from '+labels[id]+' before changing this connection.');
     if(op==='checkChat')return require('./chat-check.cjs').checkChat(this,data);
+    if (op === 'checkFixText') { const t = current(this.db).turns.at(-1)?.check; check(t && !t.ok, 'The last reply has no failed check.'); return { text: projectChecks.fixPrompt(t) }; }
     if (op === 'compactChat') { await require('./compact.cjs').compact(this, data); return this.view(); }
     if (op === 'planPreview')return require('./planning.cjs').preview(this,data);
     if (op === 'planTasks')return require('./planning.cjs').plan(this,data);
@@ -855,6 +888,7 @@ class Host {
           case 'mediaSettings': studio.settings(this,data); break;
           case 'colabSettings': colabUsage.settings(db,data); break;
           case 'scheduleSave': this.scheduler.save(data); break;
+          case 'projectCheck': projectChecks.save(this, chat, data); break;
           case 'compactClear': check(data.uuid === chat.uuid, 'Chat changed.'); delete chat.summary; break;
           case 'scheduleDelete': this.scheduler.remove(data.task); break;
           case 'telegramSettings': {
