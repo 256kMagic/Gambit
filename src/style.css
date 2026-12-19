@@ -405,6 +405,27 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 /* Continue on another assistant (0.34) */
 .fallbackRow{display:flex;gap:8px;flex-wrap:wrap}
 .fallbackRow select{flex:1;min-width:140px}
+/* Code highlighting (0.37). Colours follow the theme. */
+.code-lang{margin-right:auto;font-size:11px;color:var(--muted);text-transform:lowercase}
+.hljs-comment,.hljs-quote{color:var(--muted);font-style:italic}
+.hljs-keyword,.hljs-selector-tag,.hljs-meta .hljs-keyword,.hljs-doctag,.hljs-section{color:var(--accent)}
+.hljs-string,.hljs-regexp,.hljs-addition,.hljs-template-tag,.hljs-meta .hljs-string{color:var(--good)}
+.hljs-number,.hljs-literal,.hljs-symbol,.hljs-bullet,.hljs-variable.language_,.hljs-selector-attr{color:var(--warn)}
+.hljs-title,.hljs-title.function_,.hljs-title.class_,.hljs-name,.hljs-selector-id,.hljs-selector-class{color:var(--accent2);font-weight:600}
+.hljs-built_in,.hljs-type,.hljs-attr,.hljs-attribute,.hljs-property,.hljs-params{color:var(--sub)}
+.hljs-deletion,.hljs-meta{color:var(--bad)}
+.hljs-emphasis{font-style:italic}.hljs-strong{font-weight:700}
+pre.codeFile code{font:inherit;white-space:inherit}
+/* Command palette (0.37) */
+#popup.palette{width:min(640px,92vw)}
+#popup.palette .dlgbody{padding-top:4px}
+#palette{width:100%;font-size:15px;padding:10px 12px}
+.palList{display:flex;flex-direction:column;gap:2px;margin-top:8px;max-height:min(60vh,520px);overflow:auto}
+.palRow{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:none;border-radius:8px;padding:7px 10px;min-width:0;color:var(--text)}
+.palRow>span{flex:1;min-width:0}
+.palRow small{color:var(--muted);max-width:40%}
+.palRow .palGroup{flex:none;font-size:11px;opacity:.8}
+.palRow.selected,.palRow:hover{background:var(--soft)}
 /* Send next and Stop & send (0.34.1) */
 #tools .followUp{white-space:nowrap}
 #tools .followUp:disabled{opacity:.45}

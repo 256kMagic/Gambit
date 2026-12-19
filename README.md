@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.36.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.37.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.37.0** — **Ctrl + K and coloured code.** **Ctrl + K** (or **Search** in the sidebar) opens one search box over your chats and their message text, actions such as New chat, Compare, Inbox and Updates, assistants, models for the current assistant, individual settings and projects. Use the arrow keys and **Enter**. Code in replies is now highlighted, with its language shown above the block, and code files in **Open files** are highlighted by their extension. Highlighting only colours the text; nothing in a code block ever runs or becomes markup.
 
 **New in 0.36.0** — **Grok Build joins as a coding assistant.** xAI's `grok` CLI now works like Codex, Claude Code and Antigravity: project access levels, review and undo, its own continuing session, Swarm, Compare, handoffs and scheduled tasks. **Connections → Grok Build → Install and sign in** sets it up. See [Connect the services](#connect-the-services).
 
@@ -132,7 +134,7 @@ Feature availability varies with provider version, region, account and organizat
 ## Get started
 
 1. For a source checkout, follow [Windows setup](SETUP.md) first. Run `dist\Gambit\Gambit.exe` and keep `dist\Gambit` and `dist\tools` together. Open **Connections** to check the providers you use.
-2. Pick an assistant at right and type a message. Press **Enter** to send or **Shift + Enter** for a line break. Use **Ctrl + N** for a new chat. **Ctrl + K** searches titles, pinned notes and the text of messages.
+2. Pick an assistant at right and type a message. Press **Enter** to send or **Shift + Enter** for a line break. Use **Ctrl + N** for a new chat. **Ctrl + K** opens search and commands: chats and the text of their messages, actions, assistants, models, settings and projects. Use the arrow keys and **Enter**; **Esc** closes it.
 3. To continue elsewhere, wait for this chat's reply and click a different assistant in the same conversation. The draft, completed replies, project folder, notes and attached text remain in place. The first send across providers opens a review. Check the text, then choose **Send to** the new assistant. Switch back the same way.
 4. To resume existing work, choose **Import chat**. Use an unzipped ChatGPT or Claude JSON export, one Codex or Claude Code JSONL session, a JSON message array or UTF-8 TXT or Markdown. Choose a conversation and check the visible text. Importing never sends it. Use the title menu for rename, favorite, Markdown export or deletion.
 

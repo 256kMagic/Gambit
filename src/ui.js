@@ -237,7 +237,7 @@ function sidebar() {
   $('#nav').innerHTML=btn('new','plus','New chat <kbd>Ctrl N</kbd>','primary')+
     btn('inbox','inbox','Inbox'+(state.inbox?'<small id="inboxBadge">'+state.inbox+'</small>':''),state.inbox?'selected':'')+
     btn('files','folder','Open files <kbd>Ctrl O</kbd>')+
-    btn('search','search','Search chats <kbd>Ctrl K</kbd>')+
+    btn('palette','search','Search <kbd>Ctrl K</kbd>')+
     btn('projects','folders','Projects'+(state.project?'<small class="ell">'+esc(state.project.name)+'</small>':'<kbd>Ctrl P</kbd>'))+
     btn('swarm','swarm','Swarm'+(swarmActive()?'<small id="swarmBadge">Live</small>':'<kbd>Ctrl G</kbd>'),swarmActive()?'selected':'')+btn('studio','spark','Create')+btn('library','grid','Tool library <kbd>Ctrl J</kbd>')+btn('schedules','clock','Scheduled')+btn('usage','usage','Usage')+
     btn('extensions','box','Plugins &amp; MCP <kbd>Ctrl Shift M</kbd>')+
@@ -375,6 +375,7 @@ function notices() {
   $('#notices').innerHTML=html;
 }
 function rich(text) {
+  const langs=codeColors.fences(text);
   const html=DOMPurify.sanitize(marked.parse(text,{breaks:true}),{
     ALLOWED_TAGS:['p','strong','em','pre','code','ol','ul','li','br','h1','h2','h3','h4','h5','h6','blockquote','table','thead','tbody','tr','td','th','hr','del','s','b','i','a'],
     ALLOWED_ATTR:['href'],ALLOW_DATA_ATTR:false,ALLOW_ARIA_ATTR:false
@@ -389,7 +390,11 @@ function rich(text) {
       link.title=url.href;
     } catch {link.replaceWith(document.createTextNode(link.textContent));}
   }
+  let fence=0;
   for(const pre of tmp.content.querySelectorAll('pre')) {
+    // Colour the block from its own text. The fence names the language.
+    const code=pre.querySelector(':scope > code'), lang=codeColors.fenced(langs[fence++]);
+    if(code)codeColors.paint(code,lang);
     const wrap=document.createElement('div');
     wrap.className='code-block';
     const bar=document.createElement('div');
@@ -400,6 +405,7 @@ function rich(text) {
     copy.dataset.do='copyCode';
     copy.setAttribute('aria-label','Copy code block');
     copy.textContent='Copy';
+    if(lang){const name=document.createElement('span');name.className='code-lang';name.textContent=lang;bar.append(name);}
     bar.append(copy);
     pre.replaceWith(wrap);
     wrap.append(bar,pre);
@@ -1048,7 +1054,7 @@ async function act(op,arg='') {
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
   const waits=['folder','setFolder','clearFolder','edits','saveAccess','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
-  const appWide=['prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
+  const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect'];
@@ -1181,6 +1187,8 @@ async function act(op,arg='') {
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
     case 'inbox': return inboxUI.open();
+    case 'palette': return paletteUI.open();
+    case 'paletteGo': return paletteUI.go(arg);
     case 'inboxRead': await change('inboxRead'); return inboxUI.open();
     case 'compareNew':case 'compareStart':case 'compare':case 'compareRefresh':case 'compareDiff':case 'compareKeep':case 'compareKeepConfirm':case 'compareDiscard':case 'compareDiscardConfirm': return compareUI.act(op,arg);
     case 'telegram': return telegramUI.panel();
@@ -1372,7 +1380,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='o'){e.preventDefault();invoke('files');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='g'){e.preventDefault();invoke('swarm');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();invoke('library');return;}
-  if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'search':'new');}
+  if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'palette':'new');}
   if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke(state?.running&&!state.exclusive&&!swarmActive()?'queueSend':'send');}
 });
 box.addEventListener('input',()=>{clearTimeout(timer);resize();timer=setTimeout(saveDraft,600);});

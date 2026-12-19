@@ -1,0 +1,147 @@
+'use strict';
+// Desktop exercise for 0.37: the Ctrl+K palette, code highlighting in replies and in code files. No provider requests.
+const { app, safeStorage } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const assert = require('node:assert/strict');
+const { setTimeout: wait } = require('node:timers/promises');
+const root = path.resolve(__dirname,'..');
+const profile = fs.mkdtempSync(path.join(os.tmpdir(),'relay-ui-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(),'relay-palette-'));
+app.setPath('userData',profile);
+const src = process.argv.includes('--archive')?path.join(root,'dist','Gambit','resources/app.asar/src'):path.join(root,'src');
+const { Host } = require(path.join(src,'host.cjs'));
+const { createWindow } = require(path.join(src,'window.cjs'));
+const cli = require(path.join(src,'cli.cjs'));
+const codeFile = path.join(work,'tool.ps1');
+fs.writeFileSync(codeFile,'# Lists big files\nGet-ChildItem -Recurse | Where-Object { $_.Length -gt 1MB }\n');
+let release = null;
+cli.listModels = async ({id}) => cli.fallbackModels(id).map((item,i)=>({...item,isDefault:id==='codex'&&i===0}));
+cli.runCli = async options => {
+  if (/slow/.test(options.prompt)) await new Promise(r => { release = r; options.signal.addEventListener('abort', r); });
+  return { text: 'Here is the fix for the zebra parser:\n\n```js\nconst greet = name => `hi ${name}`; // <img src=x onerror=alert(1)>\n```\n\n```\n<script>alert(2)</script>\n```' };
+};
+async function smoke() {
+  const host=new Host({dir:profile,vault:safeStorage,cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),
+    dialog:{directory:async()=>work,files:async()=>[codeFile]}});
+  await host.scan();
+  const win=await createWindow(host,false);
+  const web=win.webContents, errors=[];
+  web.on('console-message',event=>{if(event.level==='error'){errors.push(event.message);console.log('UI',event.message?.slice(0,170));}});
+  web.setBackgroundThrottling(false);
+  const run=code=>web.executeJavaScript(code);
+  const click=(action,arg)=>run('document.querySelector('+JSON.stringify('[data-do="'+action+'"]'+(arg?'[data-arg="'+arg+'"]':''))+').click()');
+  const key=(k,extra={})=>web.sendInputEvent({type:'keyDown',keyCode:k,...extra});
+  const type=async text=>{await run('(()=>{const i=document.querySelector("#palette");i.value='+JSON.stringify(text)+';i.dispatchEvent(new Event("input"));})()');};
+  const until=async code=>{
+    for(let i=0;i<160;i++){if(await run('!!('+code+')'))return;await wait(50);}
+    throw Error('Timed out '+code+' '+await run('document.body.innerText.slice(-500)'));
+  };
+  await until('typeof state!=="undefined"&&state&&document.querySelector("[data-do=send]")');
+
+  // A reply with code: coloured spans only inside pre code, and nothing from the text becomes markup.
+  await run('document.querySelector("#message").value="Fix the parser";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  await click('send');
+  if(await run('!!document.querySelector("[data-do=confirm]")'))await click('confirm');
+  await until('document.querySelector(".answer pre code.hljs")');
+  const blocks=await run(`[...document.querySelectorAll('.answer .code-block')].map(b=>({lang:b.querySelector('.code-lang')?.textContent||'',hl:b.querySelector('code').classList.contains('hljs'),
+    spans:b.querySelectorAll('code span').length,text:b.querySelector('code').textContent}))`);
+  assert.equal(blocks.length,2);
+  assert.equal(blocks[0].lang,'js');
+  assert.ok(blocks[0].hl&&blocks[0].spans>=3);
+  assert.match(blocks[0].text,/<img src=x onerror=alert\(1\)>/);
+  assert.equal(blocks[1].text.trim(),'<script>alert(2)</script>');
+  assert.equal(await run('document.querySelectorAll(".answer img,.answer script,.answer [onerror],.answer code [style]").length'),0);
+  assert.equal(await run('[...document.querySelectorAll(".answer code *")].every(n=>n.tagName==="SPAN"&&[...n.attributes].every(a=>a.name==="class"))'),true);
+  assert.equal(await run('codeColors.html("x".repeat(200000),"js")'),'');
+  console.log('PASS · reply code is highlighted from its text only; markup in code stays text');
+
+  // Ctrl+K opens the palette. Typing filters; Enter runs the first result.
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  assert.equal(await run('document.activeElement.id'),'palette');
+  assert.ok(await run('document.querySelectorAll(".palRow").length>5'));
+  await type('them');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Themes")');
+  await key('Return');
+  await until('!document.querySelector("#palette")&&document.querySelector("#popup[open]")');
+  assert.match(await run('document.querySelector("#popup h2").textContent'),/Theme/i);
+  await click('dismiss');
+  console.log('PASS · Ctrl+K filters actions and Enter opens the first');
+
+  // Arrow keys move; a settings entry opens Settings at that field.
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('usage warning');
+  await until('[...document.querySelectorAll(".palRow")].some(r=>r.textContent.includes("Settings · Usage warning"))');
+  const rows=await run('[...document.querySelectorAll(".palRow")].map(r=>r.textContent)');
+  const target=rows.findIndex(r=>r.includes('Settings · Usage warning'));
+  for(let i=0;i<target;i++)await key('Down');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Settings · Usage warning")');
+  await key('Return');
+  await until('document.activeElement?.id==="threshold"');
+  await click('dismiss');
+  console.log('PASS · arrow keys select and a setting opens Settings at its field');
+
+  // Message text is searched too; the result opens that chat.
+  const first=await run('state.chat.uuid');
+  await host.command('new',{id:'claude'});
+  await run('call("view").then(v=>draw(v,true))');
+  await until('state.chat.uuid!=='+JSON.stringify(first));
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('zebra parser');
+  await until('[...document.querySelectorAll(".palRow")].some(r=>r.textContent.includes("In messages"))');
+  const hit=await run('[...document.querySelectorAll(".palRow")].find(r=>r.textContent.includes("In messages")).dataset.arg');
+  await click('paletteGo',hit);
+  await until('state.chat.uuid==='+JSON.stringify(first));
+  console.log('PASS · message text is searched and the result opens its chat');
+
+  // A model chosen from the palette is saved for this chat.
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('model');
+  await until('document.querySelectorAll(".palRow").length>1');
+  const models=await run('[...document.querySelectorAll(".palRow")].filter(r=>r.textContent.includes("Model ·")&&!r.textContent.includes("current")).map(r=>r.dataset.arg)');
+  assert.ok(models.length);
+  await click('paletteGo',models[0]);
+  await until('!document.querySelector("#palette")');
+  const chosen=host.db.threads.find(t=>t.uuid===first).selections.codex.model;
+  assert.ok(chosen);
+  assert.equal(await run('activeChoice("codex")?.id'),chosen);
+  console.log('PASS · a model from the palette is saved for the chat');
+
+  // While a reply runs, Settings still open from the palette and folder changes still wait.
+  await run('document.querySelector("#message").value="slow task";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  await click('send');
+  if(await run('!!document.querySelector("[data-do=confirm]")'))await click('confirm');
+  await until('state.running');
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('choose project folder');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Choose project folder")');
+  await key('Return');
+  await until('document.querySelector("#toast")?.textContent.includes("Finish or stop this reply first")');
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('settings');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Settings")');
+  await key('Return');
+  await until('document.querySelector("#threshold")');
+  await click('dismiss');
+  release?.();
+  await until('!state.running');
+  console.log('PASS · during a reply the palette opens Settings and still blocks folder changes');
+
+  // Code files in the file viewer are highlighted by extension.
+  await click('files');
+  await until('document.querySelector("#readerText code.hljs")');
+  assert.equal(await run('document.querySelector("#readerText").textContent'),fs.readFileSync(codeFile,'utf8'));
+  assert.ok(await run('document.querySelectorAll("#readerText code span").length>=3'));
+  console.log('PASS · a PowerShell file opens highlighted in the file viewer');
+  assert.deepEqual(errors,[]);
+  console.log('PASS · no renderer errors');
+  win.close();
+}
+app.whenReady().then(smoke).then(()=>app.exit(0)).catch(e=>{console.error(e);app.exit(1);});

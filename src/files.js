@@ -105,7 +105,10 @@ function drawFiles(index=fileIndex){
   }
   if(f.text){
     const pre=document.createElement('pre');
-    pre.textContent=f.text;
+    // Code files are coloured by their extension. Partial previews stay plain.
+    const lang=!f.truncated&&!f.image&&codeColors.language(f.name);
+    if(lang){const code=document.createElement('code');code.textContent=f.text;codeColors.paint(code,lang);pre.append(code);pre.classList.add('codeFile');}
+    else pre.textContent=f.text;
     pre.tabIndex=0;pre.id='readerText';
     if(f.image&&!f.plain)pre.hidden=true;
     if(f.image&&f.plain){within('.readerImage').hidden=true;body.classList.remove('showPicture');}

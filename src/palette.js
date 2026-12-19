@@ -1,0 +1,120 @@
+'use strict';
+// Ctrl+K: one search box over actions, chats, assistants, models, settings
+// and projects (0.37). Every result runs through the normal action handler,
+// so the rules for a running reply apply here too.
+const paletteUI=(()=>{
+  let items=[], index=0, ticket=0, found=[];
+  const ACTIONS=[
+    ['new','plus','New chat','start conversation'],['files','folder','Open files','viewer read document pdf word excel'],
+    ['projects','folders','Projects','library brief'],['compareNew','compare','Compare assistants','branches side by side'],
+    ['swarm','swarm','Swarm','team parallel workers'],['inbox','inbox','Inbox','approvals finished replies'],
+    ['schedules','clock','Scheduled tasks','timer recurring'],['usage','usage','Usage','limits quota tokens'],
+    ['spending','usage','Spending','cost money budget dollars'],['prefs','settings','Settings','preferences options'],
+    ['themes','theme','Themes','appearance colours dark light'],['telegram','chat','Telegram','phone approvals tasks bot'],
+    ['updates','sync','Updates','new version install'],['connect','plug','Connections','api keys sign in install'],
+    ['extensions','box','Plugins & MCP','tools skills servers'],['sites','globe','Browser','websites chatgpt claude gemini'],
+    ['library','grid','Tool library','native tools'],['studio','spark','Create','media image video music'],
+    ['import','import','Import chat','export transcript'],['diagnostics','info','Diagnostics','logs errors'],
+    ['whatsNew','book',"What’s new",'release notes changes'],['guide','book','How handoffs work','help guide'],
+    ['search','search','Search messages','find text in chats']];
+  const CHAT_ACTIONS=c=>[
+    ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
+    ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],
+    ...(c.turns.length>=4?[['compactChat','sync','Summarize earlier turns','compact summary','{uuid}']]:[]),
+    ...(agents.includes(c.id)?[['terminal','terminal','Open terminal','cli interactive']]:[])];
+  const SETTINGS=[['threshold','Usage warning','threshold percent'],['fallback0','Continue on another assistant','fallback limit switch'],
+    ['apiProjectTools','API project tools','files api assistants'],['localContext','Local model context window','ollama tokens'],
+    ['contextCap','Handoff context limit','characters'],['notifications','Notifications','windows toast'],
+    ['checkpoints','Undo snapshots','review undo'],['nativeSessions','Continue assistant sessions','resume cache'],
+    ['reviewCommands','Project command reviews','approve commands']];
+  function all(){
+    const c=state.chat,list=[];
+    for(const [op,ico,label,words,arg] of [...ACTIONS,...CHAT_ACTIONS(c)])list.push({group:'Actions',ico,label,words,op,arg:arg==='{uuid}'?c.uuid:''});
+    for(const t of state.list.slice().sort((a,b)=>b.updated-a.updated))
+      list.push({group:'Chats',ico:t.running?'sync':'chat',label:t.title,words:metalabel(t.id),op:'open',arg:t.uuid,hint:metalabel(t.id)+(t.running?' · working':t.unread?' · new reply':'')});
+    for(const id of assistantList())if(id!==c.id)
+      list.push({group:'Assistants',ico:'hand',label:(state.running?'New chat with ':'Switch to ')+metalabel(id),words:'assistant provider '+id,op:'switch',arg:id});
+    for(const m of state.connections[c.id]?.choices||[])
+      list.push({group:'Models',ico:'spark',label:'Model · '+(m.label||m.id),words:'model '+m.id+' '+metalabel(c.id),model:m.id,hint:metalabel(c.id)+(activeChoice(c.id)?.id===m.id?' · current':'')});
+    for(const [focus,label,words] of SETTINGS)list.push({group:'Settings',ico:'settings',label:'Settings · '+label,words,op:'prefs',focus});
+    for(const p of state.quickProjects||[])list.push({group:'Projects',ico:p.pinned?'pin':'folder',label:p.name,words:'project',op:'openProjectQuick',arg:p.key});
+    return list;
+  }
+  // Every word must appear. Earlier and whole-word matches rank higher.
+  function score(item,words){
+    const label=item.label.toLowerCase(),text=label+' '+(item.words||'').toLowerCase()+' '+item.group.toLowerCase();
+    let s=0;
+    for(const w of words){
+      const at=text.indexOf(w);
+      if(at<0)return -1;
+      s+=label.startsWith(w)?30:new RegExp('(^|[\\s·(/-])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(label)?20:at<label.length?10:3;
+    }
+    return s+(item.group==='Actions'?2:0);
+  }
+  function filter(query){
+    const words=query.toLowerCase().split(/\s+/).filter(Boolean);
+    if(!words.length){
+      const recent=all().filter(i=>i.group==='Chats').slice(0,6);
+      return [...recent,...all().filter(i=>i.group==='Actions').slice(0,10)];
+    }
+    return all().map(i=>[score(i,words),i]).filter(([s])=>s>=0).sort((a,b)=>b[0]-a[0]).slice(0,40).map(([,i])=>i);
+  }
+  function row(i,n){
+    return '<button type="button" role="option" id="pal'+n+'" class="palRow'+(n===index?' selected':'')+'" data-do="paletteGo" data-arg="'+n+'" aria-selected="'+(n===index)+'">'+
+      icon(i.ico,16)+'<span class="ell">'+esc(i.label)+'</span>'+(i.hint?'<small class="ell">'+esc(i.hint)+'</small>':'')+'<small class="palGroup">'+esc(i.group)+'</small></button>';
+  }
+  function render(){
+    const list=$('#paletteList');
+    if(!list)return;
+    const shown=[...items,...found];
+    list.innerHTML=shown.length?shown.map(row).join(''):'<p class="hint">No matches. Press Enter to search message text.</p>';
+    $('#palette').setAttribute('aria-activedescendant',shown.length?'pal'+index:'');
+    $('#pal'+index)?.scrollIntoView({block:'nearest'});
+  }
+  // Message text needs the main process. Search it after a pause.
+  let timer=0;
+  function update(){
+    const query=$('#palette').value;
+    items=filter(query);found=[];index=0;render();
+    clearTimeout(timer);
+    if(query.trim().length<3)return;
+    const mine=++ticket;
+    timer=setTimeout(async()=>{
+      try{
+        const list=await call('search',{text:query});
+        if(mine!==ticket||!$('#palette'))return;
+        const known=new Set(items.filter(i=>i.op==='open').map(i=>i.arg));
+        found=list.filter(x=>!known.has(x.uuid)).slice(0,10).map(x=>({group:'In messages',ico:'search',label:x.title,hint:x.snippet,op:'match',arg:x.uuid+'/'+x.index}));
+        render();
+      }catch{}
+    },250);
+  }
+  function open(){
+    modal('Search and commands','<input id="palette" autofocus maxlength="200" autocomplete="off" spellcheck="false" role="combobox" aria-controls="paletteList" aria-expanded="true" placeholder="Search chats, actions, assistants, models and settings"><div id="paletteList" class="palList" role="listbox"></div>',
+      '<small class="hint">↑ ↓ to move · Enter to open · Esc to close</small>');
+    dlg.classList.add('palette');
+    const input=$('#palette');
+    input.oninput=update;
+    input.onkeydown=e=>{
+      const total=items.length+found.length;
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(total){index=(index+(e.key==='ArrowDown'?1:-1)+total)%total;render();}}
+      else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(total)go(index);else if(input.value.trim())invoke('search').then(()=>{const s=$('#search');if(s){s.value=input.value;s.dispatchEvent(new Event('input'));}});}
+    };
+    update();
+  }
+  async function go(n){
+    const i=[...items,...found][Number(n)];
+    if(!i)return;
+    closeDialog(false);
+    if(i.model){
+      const id=state.chat.id,choice=state.connections[id].choices.find(m=>m.id===i.model);
+      const effort=choice?.efforts?.includes(state.configs[id].effort)?state.configs[id].effort:'';
+      const next=await call('selection',{id,model:i.model,effort,uuid:state.chat.uuid});
+      state=next;drawSelectors();box.focus();
+      return say('Model set to '+(choice?.label||i.model)+' for '+metalabel(id));
+    }
+    await invoke(i.op,i.arg);
+    if(i.focus){const f=$('#'+i.focus);if(f){f.focus();f.scrollIntoView({block:'center'});}}
+  }
+  return {open,go,score,filter};
+})();

@@ -243,10 +243,11 @@ async function smoke() {
   await click('siteRecord');await until('document.querySelectorAll(".answer").length===4');
   assert.equal(host.view().chat.turns.at(-1).id,'chatgpt');
   assert.equal(host.view().chat.id,'codex');
-  await click('search');await until('document.querySelector("#search")');
-  await input('#search','rollback check');
-  await until('document.querySelector("#results").textContent.includes("rollback check")');
-  await click('match');await until('!document.querySelector("#popup").open');
+  // Search moved into the Ctrl+K palette in 0.37.0. Message text still matches.
+  await click('palette');await until('document.querySelector("#palette")');
+  await input('#palette','rollback check');
+  await until('[...document.querySelectorAll(".palRow")].some(r=>r.textContent.includes("In messages")&&r.textContent.includes("rollback check"))');
+  await run('[...document.querySelectorAll(".palRow")].find(r=>r.textContent.includes("In messages")).click()');await until('!document.querySelector("#popup").open');
   for(const id of ['claude','nyquest','anthropic','openai','local']) {
     await run('invoke("switch",'+JSON.stringify(id)+')');
     if(await run('document.querySelector("#popup").open'))await click('dismiss');
