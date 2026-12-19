@@ -449,3 +449,13 @@ pre.codeFile code{font:inherit;white-space:inherit}
 .diagram-view svg{max-width:100%;height:auto}
 .diagram-view.pending{color:var(--muted);font-size:12.5px;text-align:left}
 .diagram-view.diagramError{color:var(--warn);font-size:12.5px;text-align:left;border-bottom:1px solid var(--line)}
+
+/* Voice input (0.40). */
+#tools button.listening{color:var(--bad);animation:voicePulse 1.4s ease-in-out infinite}
+@keyframes voicePulse{50%{opacity:.45}}
+.voiceChip{--level:0%;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding-right:0;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 22%,transparent) var(--level),var(--soft) var(--level));transition:background .12s}
+.voiceChip>svg{color:var(--bad);flex:none}
+.voiceChip .chip-refresh{border-left:1px solid var(--line);border-right:0;border-radius:0 9px 9px 0}
+.voiceChip .chip-refresh{padding:3px 6px;background:transparent}
+@media (prefers-reduced-motion:reduce){#tools button.listening{animation:none}}

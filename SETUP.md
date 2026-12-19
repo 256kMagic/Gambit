@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.39.0 installer adds maths formulas and Mermaid diagrams in replies. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.39.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
+The local v0.40.0 installer adds voice input with Windows dictation on this PC. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.40.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
@@ -133,3 +133,12 @@ For a no-terminal check, choose **Plugins & MCP → Test in chat** in the Window
 Developers can test an isolated profile with a real, temporary stdio MCP server. Run `.\node_modules\.bin\electron.cmd test/chat-tools-live.cjs --offline --skill-source=project` for simulated model responses and all seven chat routes. Replace `--offline` with `--live --providers=codex,claude,antigravity` for the signed-in coding assistants. Use `--archive` to test the packaged application. The harness automatically approves only its own one-time verification tool with empty arguments. It does not read Gambit's saved API connections.
 
 Run only the checks for accounts you intend to contact. `test/installed.cjs --read-usage` runs under Electron and queries signed-in providers for limits and models. `node .\test\live-probe.cjs --send-test` sends three synthetic CLI requests. `node .\test\live-selectors.cjs --send-test codex claude antigravity` sends a request per named provider. Real model requests can consume quota. Keep account data and private project content out of the test prompts.
+
+## Voice input
+
+Click the microphone next to the message box or press **Ctrl + Shift + Space**, then speak and pause. Gambit uses Windows' built-in offline speech recognition (System.Speech), so it needs no download or account and no audio leaves your PC.
+
+- **No recognizer for your language:** add a speech language in Windows **Settings → Time & language → Speech** (or **Language & region**), then try again. Gambit uses the recognizer for your Windows language, or the first one installed.
+- **No microphone, or it is blocked:** check Windows **Settings → Privacy & security → Microphone** and turn on **Let desktop apps access your microphone**.
+- **Accuracy:** this recognizer is the older Windows desktop engine. Speak clearly in short phrases. For better accuracy, use Windows voice typing (**Win + H**) in the message box, which can use Microsoft's online speech service if you allow it in Windows settings.
+- Say "comma", "question mark", "exclamation point", "full stop", "new line" or "new paragraph" for punctuation.

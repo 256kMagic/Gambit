@@ -17,6 +17,7 @@ const paths = {
  bolt:'M14 2L4 14h7l-1 8 10-13h-7Z',
  external:'M10 5H4v15h15v-6M13 4h7v7M9 15L20 4',
  plus:'M12 5v14M5 12h14', down:'m6 9 6 6 6-6',right:'m9 6 6 6-6 6',up:'M12 20V4m-7 7 7-7 7 7',
+ mic:'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
  chat:'M20 15a3 3 0 0 1-3 3H9l-6 3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3Z',
  close:'M6 6l12 12M6 18 18 6',small:'M4 12h16',max:'M5 5h14v14H5Z',

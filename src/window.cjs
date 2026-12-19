@@ -44,6 +44,8 @@ async function createWindow(host, show = true) {
   attachTextMenu(win, web);
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
+  // Voice input (0.40): Windows dictation on this PC; text comes back as 'voice' events.
+  host.voice ||= require('./voice.cjs').createVoice({emit:event=>host.push?.('voice',event)});
   const previews=require('./preview.cjs').createPreviews({host,parent:win,openViewer:require('./web-viewer.cjs').openViewer});
   host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
   const send = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
@@ -79,6 +81,8 @@ async function createWindow(host, show = true) {
         }
         case 'desktopApp': await openDesktop(data); break;
         // Local dev servers open in a preview window tied to the chat.
+        case 'voiceStart': return { value:host.voice.start() };
+        case 'voiceStop': return { value:host.voice.stop() };
         case 'previewOpen': return { value:previews.open(data?.uuid,data?.url) };
         case 'previewReload': if(!previews.reload(data?.uuid))throw Error('Open a preview first.'); break;
         case 'previewShot': { const picture=await previews.shot(data?.uuid); return { value:picture.images }; }
@@ -132,11 +136,11 @@ async function createWindow(host, show = true) {
     else if(host.stopAll)host.stopAll();
     else host.active?.abort();
   });
-  win.on('closed', () => { ipcMain.removeHandler('relay');host.extensions?.close(); });
+  win.on('closed', () => { ipcMain.removeHandler('relay');host.extensions?.close();host.voice?.close?.(); });
   require('./native.cjs').attachNative(win, host);
   host.mountGemini = require('./sites.cjs').attachSites(win,host);
   web.on('render-process-gone',()=>{host.webJob?.abort();host.extensions?.close();});
-  web.on('did-start-navigation',event=>{if(event.isMainFrame&&!event.isSameDocument)host.webJob?.abort();});
+  web.on('did-start-navigation',event=>{if(event.isMainFrame&&!event.isSameDocument){host.webJob?.abort();if(host.voice?.active?.())host.voice.close();}});
   await win.loadFile(path.join(__dirname,'index.html'));
   if (show) win.show();
   return win;

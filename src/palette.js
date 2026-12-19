@@ -16,7 +16,7 @@ const paletteUI=(()=>{
     ['library','grid','Tool library','native tools'],['studio','spark','Create','media image video music'],
     ['import','import','Import chat','export transcript'],['diagnostics','info','Diagnostics','logs errors'],
     ['whatsNew','book',"What’s new",'release notes changes'],['guide','book','How handoffs work','help guide'],
-    ['search','search','Search messages','find text in chats']];
+    ['search','search','Search messages','find text in chats'],['voice','mic','Voice input','dictation speech microphone talk speak']];
   const CHAT_ACTIONS=c=>[
     ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
     ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],

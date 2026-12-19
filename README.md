@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.39.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.40.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.40.0** — **Voice input.** Click the microphone next to the message box, or press **Ctrl + Shift + Space**, and speak. Windows' own speech recognition turns your words into text on this PC: no audio leaves it, and nothing is recorded or saved. A chip shows what it is hearing; the text goes in where your cursor is, and you can say "comma", "question mark" or "new line". It also works while a reply runs, so you can dictate an update and choose **Send next** or **Stop & send**. Press the shortcut again or click **×** to stop; it also stops after 90 seconds of silence. For higher accuracy, Windows voice typing (**Win + H**) also works in the message box. See [Voice input](SETUP.md#voice-input).
 
 **New in 0.39.0** — **Maths and diagrams.** Formulas in replies written as `$…$`, `$$…$$`, `\(…\)` or `\[…\]` are typeset with KaTeX, while amounts such as $5 and $10 stay as text. ```` ```mermaid ```` blocks are drawn as diagrams (flowcharts, sequence diagrams, Gantt charts and more); **Code** shows the source and **Copy** copies it. Both are drawn from the text only: links, pictures and HTML in a formula or diagram are not kept, and nothing in them runs. Diagrams follow a light or dark theme.
 

@@ -21,6 +21,25 @@ function localLinks(text){
 }
 // host:port, plus the path when it is not the site root.
 const linkHost=u=>{try{const x=new URL(u),p=(x.pathname+x.search).replace(/^\/$/,'');return x.host+(p.length>40?p.slice(0,39)+'…':p);}catch{return u;}};
+// Voice input (0.40): dictation state from the main process.
+const voice={on:false,starting:false,partial:''};
+function voiceInsert(text){
+  const box=$('#message');
+  if(!box||!text)return;
+  if(box.disabled){say('Heard: '+text);return;}
+  const s=box.selectionStart??box.value.length,e=box.selectionEnd??s,before=box.value.slice(0,s);
+  // Mid-sentence, the recognizer's capital letter is dropped (but not for I or acronyms).
+  if(before.trim()&&!/[.!?\n]\s*$/.test(before)&&/^[A-Z][a-z]/.test(text)&&!/^I\b/.test(text))text=text[0].toLowerCase()+text.slice(1);
+  const gap=before&&!/\s$/.test(before)&&!/^[\s.,!?;:]/.test(text)?' ':'';
+  const after=box.value.slice(e),tail=after&&!/^[\s.,!?;:]/.test(after)&&!/\s$/.test(text)?' ':'';
+  box.setRangeText(gap+text+tail,s,e,'end');
+  box.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function voiceChip(){
+  if(!voice.on)return '';
+  return '<span class="chip voiceChip">'+icon('mic',14)+'<span class="ell" id="voiceHeard">'+esc(voice.partial||(voice.starting?'Starting the microphone…':'Listening… speak, then pause'))+'</span>'+
+    btn('voice','close','','chip-refresh','Stop voice input')+'</span>';
+}
 const pictureSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 const agents = ['codex','claude','antigravity','grok'];
 const all = [...agents,'nyquest','openai','anthropic','xai','local'];
@@ -329,7 +348,7 @@ function composer() {
   const skill=state.mcp?.skill,tools=state.mcp?.names||[],shared=state.mcp?.sharedNames||[];
   const sharedChip=shared.length?'<small class="exShared">'+icon('branch',13)+shared.length+' shared</small>':'';
   const detach=shared.length?'Detach tools for '+metalabel(id)+' and stop sharing with Codex, Claude and Antigravity in this chat':'Detach tools';
-  $('#chips').innerHTML=apiChip()+
+  $('#chips').innerHTML=voiceChip()+apiChip()+
     (skill?btn('clearSkill','book','<span class="ell">'+esc(skill)+' · next reply</span>'+icon('close',13),'chip','Remove '+skill):'')+
     (tools.length?btn('clearTools','plug','<span class="ell">'+esc(tools.length===1?tools[0]:tools.length+' MCP tools')+'</span>'+sharedChip+icon('close',13),'chip',detach+' · '+tools.join(', ')):'')+
     c.files.map(f=>f.refreshable
@@ -339,6 +358,7 @@ function composer() {
       btn('previewShot','image','<span class="ell">Screenshot · '+esc(p.host)+'</span>','chip','Attach a screenshot of the preview to your next message')+'</span>').join('')+
     (c.images||[]).map(i=>btn('imageRemove','image','<span class="ell">'+esc(i.name)+'</span><small>'+pictureSize(i.size)+'</small>'+icon('close',13),'chip','Remove picture '+i.name,i.id)).join('');
   $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
+    btn('voice','mic','','mini'+(voice.on?' listening':''),voice.on?'Stop voice input · Ctrl + Shift + Space':'Voice input · Ctrl + Shift + Space. Speech is recognized on this PC and never saved. Windows voice typing (Win + H) also works.')+
     mini('imagePick','image',id==='antigravity'?'Attach pictures · Antigravity cannot read pictures':'Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
     (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
@@ -1083,7 +1103,7 @@ async function act(op,arg='') {
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot'];
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
   if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
@@ -1285,6 +1305,12 @@ async function act(op,arg='') {
     case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':return updateAction(op);
     case 'diffRevert':keepComments();return revertDiff(arg);
     case 'diffComment':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
+    case 'voice':{
+      if(voice.on){voice.on=false;voice.partial='';composer();return call('voiceStop');}
+      voice.on=voice.starting=true;voice.partial='';composer();$('#message')?.focus();
+      try{await call('voiceStart');}catch(e){voice.on=voice.starting=false;composer();throw e;}
+      return;
+    }
     case 'imagePick':return change('imagePick',{uuid:c.uuid});
     case 'previewOpen':state.previews=await call('previewOpen',{uuid:c.uuid,url:arg});return composer();
     case 'previewReload':await call('previewReload',{uuid:c.uuid});return say('Reloading the preview');
@@ -1408,6 +1434,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='p'){e.preventDefault();invoke('projects');return;}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='b'){e.preventDefault();invoke('sites');return;}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();invoke('extensions');return;}
+  if(e.ctrlKey&&e.shiftKey&&e.code==='Space'){e.preventDefault();invoke('voice');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='o'){e.preventDefault();invoke('files');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='g'){e.preventDefault();invoke('swarm');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();invoke('library');return;}
@@ -1516,6 +1543,14 @@ window.relay.onEvent((key,value)=>{
       dispatching=null;sending=false;
     }
     draw(value,true);
+    return;
+  }
+  if(key==='voice'){
+    if(value?.type==='state'){voice.on=!!value.listening;voice.starting=!!value.starting;if(!voice.on)voice.partial='';if(state)composer();}
+    else if(value?.type==='text'){voice.partial='';voiceInsert(value.text);const h=$('#voiceHeard');if(h)h.textContent='Listening… speak, then pause';}
+    else if(value?.type==='partial'){voice.partial=value.text;const h=$('#voiceHeard');if(h)h.textContent=value.text;}
+    else if(value?.type==='level'){$('.voiceChip')?.style.setProperty('--level',value.level+'%');}
+    else if(value?.type==='error')say(value.message);
     return;
   }
   if(key==='previews'){

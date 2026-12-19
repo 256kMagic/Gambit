@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.40.0': 'Voice input with Windows dictation on this PC. ',
   '0.39.0': 'Maths formulas and Mermaid diagrams in replies. ',
   '0.38.0': 'Preview local dev servers and attach screenshots. ',
   '0.37.0': 'Ctrl + K search and commands, and code highlighting. ',
