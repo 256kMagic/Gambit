@@ -28,6 +28,16 @@ The Gambit viewer is a separate window for PDFs, local web pages and links.
 - Only web links open in it. A local file opens only when you choose it in the file viewer, and local HTML and SVG pages never run scripts.
 - The **Page** menu has Back, Forward, Reload, Print and **Open in your browser** (or **Open with its default app** for a file). **View** zooms.
 
+## Preview local dev servers
+
+When a reply or a check after edits mentions a local address such as `http://localhost:3000`, `127.0.0.1:8000` or `http://[::1]:5173`, **Preview** appears under the reply. Clicking a local link in a reply does the same.
+
+- Each chat has one preview window. It runs the page's scripts, like a browser, in its own temporary session, separate from Gambit, the Gambit viewer and your browser. Permission requests are refused.
+- The page only moves between local addresses. A link to another site opens in the normal Gambit viewer.
+- **Screenshot** next to the message box, **Attach screenshot** in the preview's menu bar or **Ctrl + Shift + S** attaches the page to the chat's next message, like a pasted picture (up to 6 pictures per message). The window title confirms it.
+- After a reply changes files, the preview reloads. Press **F5** or use the reload button next to **Screenshot** at any time.
+- **Ctrl + K** lists Preview, Reload preview and Attach preview screenshot.
+
 ## When a reader is missing
 
 1. Check the proposed format label and choose **Review research request**. If you choose **Not now**, no research starts.

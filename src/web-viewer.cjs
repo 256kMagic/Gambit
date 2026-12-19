@@ -4,12 +4,16 @@
 // no Node access, uses its own in-memory session that is cleared when Gambit
 // closes, denies every permission request, and only moves between web pages.
 // A local file opens only when the user chose it in Gambit's file viewer.
+// A preview window (mode 'preview') shows a local dev server: it runs scripts,
+// uses its own session, and its page only moves between loopback addresses.
 const { BrowserWindow, Menu, clipboard, session, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { loopbackUrl } = require('./preview.cjs');
 
 const PARTITION = 'gambit-viewer';
-let prepared = false;
+const PREVIEW_PARTITION = 'gambit-preview';
+const prepared = new Set();
 
 function webUrl(value) {
   let url;
@@ -18,10 +22,10 @@ function webUrl(value) {
   return url.href;
 }
 
-function prepare() {
-  if (prepared) return;
-  prepared = true;
-  const ses = session.fromPartition(PARTITION);
+function prepare(partition) {
+  if (prepared.has(partition)) return;
+  prepared.add(partition);
+  const ses = session.fromPartition(partition);
   ses.setPermissionRequestHandler((_web, _permission, done) => done(false));
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler?.(() => false);
@@ -32,6 +36,11 @@ function prepare() {
 
 function title(win, mode, name) {
   const web = win.webContents;
+  if (mode === 'preview') {
+    let host = '';
+    try { host = new URL(web.getURL()).host; } catch {}
+    return (web.getTitle() && web.getTitle() !== web.getURL() ? web.getTitle() + ' · ' : '') + (host || 'Local page') + ' · Gambit preview';
+  }
   if (mode !== 'web') return name + ' · Gambit viewer';
   let host = '';
   try { host = new URL(web.getURL()).host; } catch {}
@@ -39,18 +48,21 @@ function title(win, mode, name) {
   return (page && page !== web.getURL() ? page + ' · ' : '') + (host || 'Web page') + ' · Gambit viewer';
 }
 
-// mode: 'web' for a link, 'pdf' for a chosen PDF, 'page' for a chosen HTML or SVG file.
-function openViewer({ url, file, mode = 'web', name = '', parent }) {
-  prepare();
+// mode: 'web' for a link, 'pdf' for a chosen PDF, 'page' for a chosen HTML or SVG file,
+// 'preview' for a local dev server (chat names the chat and shot() attaches a screenshot).
+function openViewer({ url, file, mode = 'web', name = '', parent, chat, shot }) {
+  const preview = mode === 'preview';
+  prepare(preview ? PREVIEW_PARTITION : PARTITION);
   let start = '';
   if (mode === 'web') start = webUrl(url);
+  else if (preview) start = loopbackUrl(url);
   else if (file && path.isAbsolute(file) && ['pdf', 'page'].includes(mode)) start = pathToFileURL(file).href;
   if (!start) throw Error('Gambit can open web links and the files you choose.');
   const win = new BrowserWindow({
     width: 1100, height: 820, minWidth: 480, minHeight: 360, show: false, autoHideMenuBar: false,
     backgroundColor: '#ffffff', title: 'Gambit viewer', icon: parent?.getIcon?.(),
     webPreferences: {
-      partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false,
+      partition: preview ? PREVIEW_PARTITION : PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false,
       webviewTag: false, spellcheck: false, safeDialogs: true, navigateOnDragDrop: false,
       // Chromium's PDF viewer needs plugins; local pages never run scripts.
       plugins: mode === 'pdf', javascript: mode !== 'page'
@@ -58,6 +70,7 @@ function openViewer({ url, file, mode = 'web', name = '', parent }) {
   });
   const web = win.webContents;
   const allowed = target => {
+    if (preview) return !!loopbackUrl(target);
     if (target === start && mode !== 'web') return true;
     // A PDF viewer reloads itself with a fragment such as #page=2.
     if (mode === 'pdf' && target.split('#')[0] === start) return true;
@@ -76,11 +89,12 @@ function openViewer({ url, file, mode = 'web', name = '', parent }) {
   web.on('will-frame-navigate', event => {
     if (event.isMainFrame) return;
     const frame = event.url;
-    if (!(mode === 'web' && webUrl(frame)) && !(mode === 'pdf' && frame.startsWith('chrome-extension://')) && frame !== 'about:blank') event.preventDefault();
+    if (!((mode === 'web' || preview) && webUrl(frame)) && !(mode === 'pdf' && frame.startsWith('chrome-extension://')) && frame !== 'about:blank') event.preventDefault();
   });
   web.on('will-attach-webview', event => event.preventDefault());
   web.setWindowOpenHandler(({ url: target }) => {
-    if (mode === 'web' && webUrl(target)) web.loadURL(webUrl(target));
+    if (preview && loopbackUrl(target)) web.loadURL(loopbackUrl(target));
+    else if (mode === 'web' && webUrl(target)) web.loadURL(webUrl(target));
     else elsewhere(target);
     return { action: 'deny' };
   });
@@ -89,7 +103,9 @@ function openViewer({ url, file, mode = 'web', name = '', parent }) {
   web.on('did-navigate', refresh);
   web.on('did-navigate-in-page', refresh);
   web.on('did-fail-load', (_e, code, description, failed, main) => {
-    if (main && code !== -3 && !win.isDestroyed()) win.setTitle('Could not load ' + (webUrl(failed) ? new URL(failed).host : name) + ' · Gambit viewer');
+    if (!main || code === -3 || win.isDestroyed()) return;
+    if (preview) win.setTitle((webUrl(failed) ? new URL(failed).host : 'The local server') + ' is not responding. Start it, then press F5 · Gambit preview');
+    else win.setTitle('Could not load ' + (webUrl(failed) ? new URL(failed).host : name) + ' · Gambit viewer');
   });
 
   const current = () => web.getURL();
@@ -98,14 +114,23 @@ function openViewer({ url, file, mode = 'web', name = '', parent }) {
     if (link) shell.openExternal(link);
     else if (file) shell.openPath(file);
   };
+  // Attach screenshot reports back in the title for a moment.
+  const capture = async () => {
+    const result = await shot();
+    if (win.isDestroyed()) return;
+    win.setTitle(result instanceof Error ? result.message + ' · Gambit preview' : 'Screenshot attached to ' + (chat?.() || 'the chat') + ' · Gambit preview');
+    setTimeout(refresh, 2500);
+  };
+  const attach = { label: 'Attach screenshot to chat', accelerator: 'Ctrl+Shift+S', click: () => { capture(); } };
   win.setMenu(Menu.buildFromTemplate([
     { label: 'Page', submenu: [
       { label: 'Back', accelerator: 'Alt+Left', click: () => web.navigationHistory.canGoBack() && web.navigationHistory.goBack() },
       { label: 'Forward', accelerator: 'Alt+Right', click: () => web.navigationHistory.canGoForward() && web.navigationHistory.goForward() },
       { label: 'Reload', accelerator: 'F5', click: () => web.reload() },
       { type: 'separator' },
-      { label: mode === 'web' ? 'Open in your browser' : 'Open with its default app', accelerator: 'Ctrl+Shift+O', click: external },
-      ...(mode === 'web' ? [{ label: 'Copy address', accelerator: 'Ctrl+Shift+C', click: () => clipboard.writeText(webUrl(current())) }] : []),
+      ...(preview ? [attach, { type: 'separator' }] : []),
+      { label: mode === 'web' || preview ? 'Open in your browser' : 'Open with its default app', accelerator: 'Ctrl+Shift+O', click: external },
+      ...(mode === 'web' || preview ? [{ label: 'Copy address', accelerator: 'Ctrl+Shift+C', click: () => clipboard.writeText(webUrl(current())) }] : []),
       { label: 'Print…', accelerator: 'Ctrl+P', click: () => web.print() },
       { type: 'separator' },
       { label: 'Close', accelerator: 'Ctrl+W', click: () => win.close() }
@@ -114,7 +139,8 @@ function openViewer({ url, file, mode = 'web', name = '', parent }) {
       { label: 'Zoom in', accelerator: 'Ctrl+=', click: () => web.setZoomLevel(web.getZoomLevel() + 0.5) },
       { label: 'Zoom out', accelerator: 'Ctrl+-', click: () => web.setZoomLevel(web.getZoomLevel() - 0.5) },
       { label: 'Actual size', accelerator: 'Ctrl+0', click: () => web.setZoomLevel(0) }
-    ] }
+    ] },
+    ...(preview ? [{ label: 'Attach screenshot', click: () => { capture(); } }] : [])
   ]));
   win.once('ready-to-show', () => win.show());
   refresh();
@@ -122,4 +148,4 @@ function openViewer({ url, file, mode = 'web', name = '', parent }) {
   return win;
 }
 
-module.exports = { openViewer, webUrl, PARTITION };
+module.exports = { openViewer, webUrl, PARTITION, PREVIEW_PARTITION };

@@ -296,7 +296,7 @@ class Host {
     const pictures=this.images.get(rawChat.uuid), refreshable=rawChat.files?.some(f=>f.sourcePath);
     const chat=pictures||refreshable ? {...rawChat, ...(pictures && {images:images.summary(pictures)}),
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
-    return { ...workspace.view(this),version,prefs, configs, list, connections, chat, ...access, edits: access.accessLevel!=='read',
+    return { ...workspace.view(this),version,prefs, configs, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
@@ -594,6 +594,9 @@ class Host {
       this.push('chatFinished',token);
       if(!controller.signal.aborted&&!job.remote)this.remote.finished(labels[id],failure?'failed':'finished');
     }
+    // An open preview reloads after a reply that changed files.
+    const finished=failure?null:this.db.threads.find(t=>t.uuid===uuid)?.turns.at(-1);
+    if(finished&&(finished.checkpoint?.files?.length||finished.activity?.files?.length||finished.activity?.edits))this.previewReload?.(uuid);
     const next=this.nextMessage(uuid,!!failure||controller.signal.aborted,limited);
     if(!next&&checked&&!checked.ok&&!checked.declined&&!checked.error&&checkRule.fix)setImmediate(()=>this.autoFix(uuid).catch(()=>{}));
     if(limited){
@@ -601,6 +604,14 @@ class Host {
       this.followUps.set(uuid,next);
     }
     return this.view();
+  }
+  // A picture from Gambit itself, such as a preview screenshot, for a chat's next message.
+  attachPicture(uuid,bytes,name){
+    const chat=this.db.threads.find(t=>t.uuid===uuid);
+    check(chat,'Chat not found.');
+    const next=images.addImages(this.images.get(uuid)||[],[images.checkImage(bytes,name)]);
+    this.images.set(uuid,next);
+    return {title:chat.title,images:images.summary(next)};
   }
   // Messages written while a reply runs. Send next waits for the reply; Stop
   // and send stops it and sends the update with what the reply had done.

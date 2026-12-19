@@ -44,6 +44,7 @@ async function createWindow(host, show = true) {
   attachTextMenu(win, web);
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
+  const previews=require('./preview.cjs').createPreviews({host,parent:win,openViewer:require('./web-viewer.cjs').openViewer});
   host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
   const send = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
   // Off-screen windows, such as test runs, never notify or flash the taskbar.
@@ -77,7 +78,13 @@ async function createWindow(host, show = true) {
           return { value };
         }
         case 'desktopApp': await openDesktop(data); break;
+        // Local dev servers open in a preview window tied to the chat.
+        case 'previewOpen': return { value:previews.open(data?.uuid,data?.url) };
+        case 'previewReload': if(!previews.reload(data?.uuid))throw Error('Open a preview first.'); break;
+        case 'previewShot': { const picture=await previews.shot(data?.uuid); return { value:picture.images }; }
         case 'openLink': {
+          const local=require('./preview.cjs').loopbackUrl(data);
+          if(local)return { value:previews.open(host.db.active,local) };
           // Ask each time unless the user chose to remember Gambit's viewer or their browser.
           const url=webLink(data);
           let target=host.db.prefs.linkTarget||'ask';

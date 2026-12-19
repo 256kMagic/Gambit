@@ -5,6 +5,22 @@ const call = window.relay.call;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn = (act, ico, label='', cls='', info='', arg='') => `<button type="button" data-do="${act}" data-arg="${esc(arg)}" class="${cls}" ${info?'title="'+esc(info)+'" aria-label="'+esc(info)+'"':''}>${ico?icon(ico):''}${label}</button>`;
 const mini = (op,i,title,arg) => btn(op,i,'','mini',title,arg);
+// Local dev server addresses in a reply or check (the host checks them again).
+const LOCAL_LINK=/(?:\bhttps?:\/\/|(?<![\w./@-]))(?:localhost|127(?:\.\d{1,3}){3}|\[::1\]|0\.0\.0\.0)(?![\w-]|\.\w)(?::\d{1,5})?(?:[/?#][^\s<>"'`()[\]{}|\\^]*)?/gi;
+function localLinks(text){
+  const found=[];
+  for(const m of String(text||'').slice(0,200000).matchAll(LOCAL_LINK)){
+    let raw=m[0].replace(/[.,;:!?*_~]+$/,'');
+    if(!/^https?:/i.test(raw)){if(!/:\d/.test(raw))continue;raw='http://'+raw;}
+    let url;try{url=new URL(raw);}catch{continue;}
+    if(url.hostname==='0.0.0.0')url.hostname='127.0.0.1';
+    if(!found.includes(url.href))found.push(url.href);
+    if(found.length===3)break;
+  }
+  return found;
+}
+// host:port, plus the path when it is not the site root.
+const linkHost=u=>{try{const x=new URL(u),p=(x.pathname+x.search).replace(/^\/$/,'');return x.host+(p.length>40?p.slice(0,39)+'…':p);}catch{return u;}};
 const pictureSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 const agents = ['codex','claude','antigravity','grok'];
 const all = [...agents,'nyquest','openai','anthropic','xai','local'];
@@ -319,6 +335,8 @@ function composer() {
     c.files.map(f=>f.refreshable
       ?'<span class="chip-group">'+btn('refreshSnapshot','sync','','chip-refresh','Refresh '+f.name+' from disk',f.uuid)+btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)+'</span>'
       :btn('detach','note','<span class="ell">'+esc(f.name)+'</span>'+icon('close',13),'chip','Remove snapshot of '+f.name,f.uuid)).join('')+
+    (state.previews||[]).map(p=>'<span class="chip-group">'+btn('previewReload','sync','','chip-refresh','Reload the preview of '+p.host)+
+      btn('previewShot','image','<span class="ell">Screenshot · '+esc(p.host)+'</span>','chip','Attach a screenshot of the preview to your next message')+'</span>').join('')+
     (c.images||[]).map(i=>btn('imageRemove','image','<span class="ell">'+esc(i.name)+'</span><small>'+pictureSize(i.size)+'</small>'+icon('close',13),'chip','Remove picture '+i.name,i.id)).join('');
   $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
     mini('imagePick','image',id==='antigravity'?'Attach pictures · Antigravity cannot read pictures':'Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
@@ -385,9 +403,11 @@ function rich(text) {
   for(const link of tmp.content.querySelectorAll('a')) {
     try {
       const url=new URL(link.getAttribute('href'));
-      if(url.protocol!=='https:'||url.port||url.username||url.password)throw Error();
+      // Local dev server links open in a preview window (0.38).
+      const local=/^https?:$/.test(url.protocol)&&!url.username&&!url.password&&/^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i.test(url.hostname);
+      if(!local&&(url.protocol!=='https:'||url.port||url.username||url.password))throw Error();
       link.replaceChildren(document.createTextNode(link.textContent.trim()||url.hostname));
-      link.title=url.href;
+      link.title=(local?'Preview ':'')+url.href;
     } catch {link.replaceWith(document.createTextNode(link.textContent));}
   }
   let fence=0;
@@ -603,6 +623,7 @@ function renderTurnHtml(c,t,n,prevId) {
     ${changesButton(t.checkpoint,n)}${checkChip(t,n)}${activityTrace(t.activity)}
     <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
+      localLinks((t.answer||'')+'\n'+(t.check?.output||'')).map(u=>btn('previewOpen','eye','Preview '+esc(linkHost(u)),'link','Open '+u+' in a Gambit preview window',u)).join('')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
       (t.usage?'<small>'+Number(t.usage.input+t.usage.output).toLocaleString()+' tokens</small>':'')}</div>
     </article>`;
@@ -1057,7 +1078,7 @@ async function act(op,arg='') {
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect'];
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
   if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
@@ -1260,6 +1281,9 @@ async function act(op,arg='') {
     case 'diffRevert':keepComments();return revertDiff(arg);
     case 'diffComment':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
     case 'imagePick':return change('imagePick',{uuid:c.uuid});
+    case 'previewOpen':state.previews=await call('previewOpen',{uuid:c.uuid,url:arg});return composer();
+    case 'previewReload':await call('previewReload',{uuid:c.uuid});return say('Reloading the preview');
+    case 'previewShot':c.images=await call('previewShot',{uuid:c.uuid});return composer();
     case 'imageRemove':return change('imageRemove',{uuid:c.uuid,image:arg});
     case 'refreshSnapshot':return change('refreshSnapshot',{uuid:arg}).then(()=>say('Snapshot refreshed from disk'));
     case 'notes':return notes();
@@ -1485,6 +1509,15 @@ window.relay.onEvent((key,value)=>{
       dispatching=null;sending=false;
     }
     draw(value,true);
+    return;
+  }
+  if(key==='previews'){
+    if(state&&value?.uuid===state.chat.uuid){
+      state.previews=value.previews||[];
+      if(value.images)state.chat.images=value.images;
+      composer();
+    }
+    if(value?.message)say(value.message);
     return;
   }
   if(key==='refresh'){

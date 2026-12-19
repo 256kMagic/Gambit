@@ -21,7 +21,9 @@ const paletteUI=(()=>{
     ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
     ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],
     ...(c.turns.length>=4?[['compactChat','sync','Summarize earlier turns','compact summary','{uuid}']]:[]),
-    ...(agents.includes(c.id)?[['terminal','terminal','Open terminal','cli interactive']]:[])];
+    ...(agents.includes(c.id)?[['terminal','terminal','Open terminal','cli interactive']]:[]),
+    ...(state.previews?.length?[['previewShot','image','Attach preview screenshot','screenshot picture localhost dev server'],['previewReload','sync','Reload preview','refresh localhost dev server']]:[]),
+    ...localLinks(c.turns.slice(-3).map(t=>(t.answer||'')+'\n'+(t.check?.output||'')).join('\n')).map(u=>['previewOpen','eye','Preview '+linkHost(u),'localhost dev server local site',u])];
   const SETTINGS=[['threshold','Usage warning','threshold percent'],['fallback0','Continue on another assistant','fallback limit switch'],
     ['apiProjectTools','API project tools','files api assistants'],['localContext','Local model context window','ollama tokens'],
     ['contextCap','Handoff context limit','characters'],['notifications','Notifications','windows toast'],
@@ -29,7 +31,7 @@ const paletteUI=(()=>{
     ['reviewCommands','Project command reviews','approve commands']];
   function all(){
     const c=state.chat,list=[];
-    for(const [op,ico,label,words,arg] of [...ACTIONS,...CHAT_ACTIONS(c)])list.push({group:'Actions',ico,label,words,op,arg:arg==='{uuid}'?c.uuid:''});
+    for(const [op,ico,label,words,arg] of [...ACTIONS,...CHAT_ACTIONS(c)])list.push({group:'Actions',ico,label,words,op,arg:arg==='{uuid}'?c.uuid:arg||''});
     for(const t of state.list.slice().sort((a,b)=>b.updated-a.updated))
       list.push({group:'Chats',ico:t.running?'sync':'chat',label:t.title,words:metalabel(t.id),op:'open',arg:t.uuid,hint:metalabel(t.id)+(t.running?' · working':t.unread?' · new reply':'')});
     for(const id of assistantList())if(id!==c.id)

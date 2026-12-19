@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.38.0': 'Preview local dev servers and attach screenshots. ',
   '0.37.0': 'Ctrl + K search and commands, and code highlighting. ',
   '0.36.0': 'Grok Build joins as a coding assistant. ',
   '0.35.0': 'Open Office, Markdown, CSV and PDF files without extra tools, and the Gambit viewer for links. ',

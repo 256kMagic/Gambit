@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.37.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.38.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.38.0** — **Preview your app.** When a reply or a check after edits mentions a local address such as `http://localhost:5173`, choose **Preview** under the reply. The page opens in a Gambit preview window that runs its scripts but only moves between local addresses; other sites open in the normal viewer. **Screenshot** next to the message box (or **Ctrl + Shift + S** in the preview) attaches the page to your next message so the assistant can see it, and the preview reloads after a reply changes files. See [Preview](FILES.md#preview-local-dev-servers).
 
 **New in 0.37.0** — **Ctrl + K and coloured code.** **Ctrl + K** (or **Search** in the sidebar) opens one search box over your chats and their message text, actions such as New chat, Compare, Inbox and Updates, assistants, models for the current assistant, individual settings and projects. Use the arrow keys and **Enter**. Code in replies is now highlighted, with its language shown above the block, and code files in **Open files** are highlighted by their extension. Highlighting only colours the text; nothing in a code block ever runs or becomes markup.
 
