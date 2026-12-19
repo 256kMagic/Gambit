@@ -393,6 +393,7 @@ function notices() {
   $('#notices').innerHTML=html;
 }
 function rich(text) {
+  text=richExtras.clean(text);
   const langs=codeColors.fences(text);
   const html=DOMPurify.sanitize(marked.parse(text,{breaks:true}),{
     ALLOWED_TAGS:['p','strong','em','pre','code','ol','ul','li','br','h1','h2','h3','h4','h5','h6','blockquote','table','thead','tbody','tr','td','th','hr','del','s','b','i','a'],
@@ -410,10 +411,13 @@ function rich(text) {
       link.title=(local?'Preview ':'')+url.href;
     } catch {link.replaceWith(document.createTextNode(link.textContent));}
   }
+  // Maths (0.39) from the marked TeX, before code blocks are wrapped.
+  richExtras.drawMath(tmp.content);
   let fence=0;
   for(const pre of tmp.content.querySelectorAll('pre')) {
     // Colour the block from its own text. The fence names the language.
-    const code=pre.querySelector(':scope > code'), lang=codeColors.fenced(langs[fence++]);
+    const raw=String(langs[fence]||'').trim().split(/\s+/)[0].toLowerCase();
+    const code=pre.querySelector(':scope > code'), lang=codeColors.fenced(langs[fence++])||(raw==='mermaid'?'mermaid':'');
     if(code)codeColors.paint(code,lang);
     const wrap=document.createElement('div');
     wrap.className='code-block';
@@ -429,6 +433,7 @@ function rich(text) {
     bar.append(copy);
     pre.replaceWith(wrap);
     wrap.append(bar,pre);
+    if(raw==='mermaid')richExtras.diagramBlock(wrap,bar,pre);
   }
   return tmp.innerHTML;
 }
@@ -1367,6 +1372,8 @@ document.addEventListener('contextmenu',async e=>{
 document.addEventListener('click',e=>{
   const link=e.target.closest('.answer a');
   if(link){e.preventDefault();call('openLink',link.href).catch(e=>say(e.message));return;}
+  const diagram=e.target.closest('button[data-do="diagramToggle"]');
+  if(diagram){richExtras.toggle(diagram);return;}
   const copyCode=e.target.closest('button[data-do="copyCode"]');
   if(copyCode){
     const code=codeBlockText(copyCode)??'';

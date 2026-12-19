@@ -436,3 +436,16 @@ pre.codeFile code{font:inherit;white-space:inherit}
 .inboxRow>span{display:grid;min-width:0;flex:1}
 .inboxRow small{color:var(--muted)}
 .inboxRow.warn small{color:var(--bad)}
+
+/* Maths and Mermaid diagrams (0.39). */
+.math{color:inherit}
+.math-block{margin:10px 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.math .katex{font-size:1.08em}
+.code-block.diagram pre{display:none}
+.code-block.diagram.showCode pre,.code-block.diagram:has(.diagramError) pre,#streaming .code-block.diagram pre{display:block}
+.code-block.diagram.showCode .diagram-view,#streaming .diagram-view{display:none}
+.code-block.diagram:not(.drawn) [data-do="diagramToggle"]{display:none}
+.diagram-view{padding:14px;overflow:auto;max-height:640px;text-align:center;background:var(--bg)}
+.diagram-view svg{max-width:100%;height:auto}
+.diagram-view.pending{color:var(--muted);font-size:12.5px;text-align:left}
+.diagram-view.diagramError{color:var(--warn);font-size:12.5px;text-align:left;border-bottom:1px solid var(--line)}

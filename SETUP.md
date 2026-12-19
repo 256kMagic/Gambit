@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.38.0 installer adds Preview for local dev servers and screenshots for the next message. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.38.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
+The local v0.39.0 installer adds maths formulas and Mermaid diagrams in replies. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.39.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

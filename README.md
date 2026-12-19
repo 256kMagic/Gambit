@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.38.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.39.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.39.0** — **Maths and diagrams.** Formulas in replies written as `$…$`, `$$…$$`, `\(…\)` or `\[…\]` are typeset with KaTeX, while amounts such as $5 and $10 stay as text. ```` ```mermaid ```` blocks are drawn as diagrams (flowcharts, sequence diagrams, Gantt charts and more); **Code** shows the source and **Copy** copies it. Both are drawn from the text only: links, pictures and HTML in a formula or diagram are not kept, and nothing in them runs. Diagrams follow a light or dark theme.
 
 **New in 0.38.0** — **Preview your app.** When a reply or a check after edits mentions a local address such as `http://localhost:5173`, choose **Preview** under the reply. The page opens in a Gambit preview window that runs its scripts but only moves between local addresses; other sites open in the normal viewer. **Screenshot** next to the message box (or **Ctrl + Shift + S** in the preview) attaches the page to your next message so the assistant can see it, and the preview reloads after a reply changes files. See [Preview](FILES.md#preview-local-dev-servers).
 
