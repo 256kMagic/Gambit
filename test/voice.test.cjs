@@ -113,7 +113,8 @@ test('Stop asks the helper to finish its phrase and ends it if it does not', asy
 // where Windows has no recognizer or voice (such as Windows Server).
 test('Windows dictation recognizes a spoken sentence on this PC', { skip: process.platform !== 'win32' }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-voice-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // The speech helper can hold the WAV a moment after it exits; retry, and never fail the test on cleanup.
+  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {} });
   const wav = path.join(dir, 'speech.wav');
   try {
     execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),

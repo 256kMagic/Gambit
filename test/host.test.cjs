@@ -776,3 +776,53 @@ test('Assistant options are saved per chat, shown in the preview and sent with t
   await cmd('switch', { id: 'local' });
   await assert.rejects(cmd('agentOptions', { uuid: (await cmd('view')).chat.uuid, options: { web: true } }), /coding assistant chat/);
 });
+
+test('a branch from the latest reply forks the native session; an earlier branch starts afresh (0.51)', async t => {
+  const { cmd, send, calls, backend } = fixture(t);
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  let next = 0;
+  backend.reply = async args => ({ text: 'ok', usage: { input: 1, output: 1 }, ...(args.session && { session: args.session.mode === 'new' || args.session.fork ? ids[next++] : args.session.id }) });
+  await cmd('scan');
+  await cmd('folder');
+  await send('First');
+  assert.deepEqual(calls.at(-1).session, { mode: 'new' });
+  await send('Second');
+  assert.deepEqual(calls.at(-1).session, { mode: 'resume', id: ids[0] });
+  await cmd('branch', { index: 1 });
+  assert.equal((await cmd('preview', { text: 'Third' })).native.fork, true);
+  await send('Third');
+  assert.deepEqual(calls.at(-1).session, { mode: 'resume', id: ids[0], fork: true });
+  const view = await cmd('view');
+  assert.equal(view.chat.native.session, ids[1]);
+  assert.equal(view.chat.native.fork, undefined);
+  await send('Fourth');
+  assert.deepEqual(calls.at(-1).session, { mode: 'resume', id: ids[1] });
+  await cmd('branch', { index: 0 });
+  await send('Other way');
+  assert.deepEqual(calls.at(-1).session, { mode: 'new' });
+});
+
+test('Codex review collects the folder changes and runs read only without a session or tools (0.51)', async t => {
+  const { cmd, calls, dir, file } = fixture(t);
+  const { execFileSync } = require('node:child_process');
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd: dir, encoding: 'utf8' });
+  git('init', '-q'); file('calc.js', 'exports.add = (a, b) => a + b;\n'); git('add', '.'); git('commit', '-q', '-m', 'first');
+  file('calc.js', 'exports.add = (a, b) => a - b;\n');
+  await cmd('scan');
+  await cmd('folder');
+  const uuid = (await cmd('view')).chat.uuid;
+  await cmd('agentOptions', { uuid, options: { web: true } });
+  await assert.rejects(cmd('codexReview', { uuid, review: { target: 'commit', commit: 'zz' } }), /commit hash/);
+  const view = await cmd('codexReview', { uuid, review: { target: 'uncommitted', instructions: 'arithmetic' } });
+  const sent = calls.at(-1);
+  assert.equal(sent.review, true);
+  assert.equal(sent.accessLevel, 'read');
+  assert.equal(sent.session, undefined);
+  assert.equal(sent.agentOptions, undefined);
+  assert.match(sent.prompt, /^Review the uncommitted changes in this repository/);
+  assert.match(sent.prompt, /\+exports\.add = \(a, b\) => a - b;/);
+  assert.match(sent.prompt, /focus on: arithmetic/);
+  assert.equal(view.chat.turns.at(-1).question, 'Codex review · uncommitted changes\narithmetic');
+  await cmd('switch', { id: 'local' });
+  await assert.rejects(cmd('codexReview', { uuid: (await cmd('view')).chat.uuid, review: { target: 'uncommitted' } }), /Open a Codex chat/);
+});

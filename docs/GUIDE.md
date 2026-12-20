@@ -113,6 +113,10 @@ The ✦ button beside the access level holds switches for features of the coding
 | **Subagents** | Codex, Claude Code, Grok Build | The assistant may start helper agents for parts of the task. Needs Project edits; Grok Build needs Full access. Uses more of your plan. |
 | **Grok memory** | Grok Build | Grok Build keeps and recalls its own notes across sessions on this PC. Nyquest Maxwell's project memory works either way. |
 
+**Codex review.** In a Codex chat with a project folder, choose **Codex review…** in the options, or **Ctrl + K** → *Codex review*. Pick uncommitted changes, changes against a branch, or one commit, and optionally what to focus on. Codex reviews them in its own review mode and lists findings by priority ([P1] first). Nyquest Maxwell collects the changes from the folder, leaves out files that usually hold secrets, and nothing is edited.
+
+**Branch keeps the session.** In a project chat with Codex, Claude Code or Grok Build, **Branch** on the latest reply continues a copy of the assistant's own session, so it keeps its full context without the conversation being sent again. A branch from an earlier reply starts a new session from the transcript.
+
 Antigravity reads web pages at every level except chat-only, so it has no Web search switch. [Platform parity](PLATFORM-PARITY.md) lists every feature of each assistant and when Nyquest Maxwell adds it.
 
 ### Check after edits

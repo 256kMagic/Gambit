@@ -66,7 +66,8 @@ function keyFor(chat, p, model, tool) {
 // A CLI's own session only stays in step with the Nyquest Maxwell transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
 // Any other change, a turn from another provider, a pasted reply, a failure
-// or a branch starts a new session from the full transcript.
+// or a branch from an earlier reply starts a new session from the full transcript.
+// A branch from the latest reply forks the session instead (0.51).
 function nativeKey(chat, projected, cwd, accessLevel, contextOnly, commandReview, model) {
   return createHash('sha256').update(JSON.stringify([chat.id, cwd, accessLevel, contextOnly, commandReview, model,
     projected.notes, projected.files.map(f => [f.name, f.text])])).digest('hex');
@@ -350,7 +351,7 @@ class Host {
       const key=nativeKey(chat,projected.chat,this.agentCwd(chat,contextOnly),report.accessLevel,contextOnly,report.commandReview,this.config(chat.id).model);
       const n=chat.native,last=chat.turns.at(-1);
       const resume=n?.provider===chat.id&&n.key===key&&n.turns===chat.turns.length&&last?.at===n.at&&last.id===chat.id&&!last.manual;
-      report.native={key,resume:resume?n.session:''};
+      report.native={key,resume:resume?n.session:'',...(resume&&n.fork&&{fork:true})};
       // The CLI already holds the conversation. Send only the new request.
       if(resume)Object.assign(report,{prompt:field(input,32000).trim(),compacted:0,skipped:0,bytes:Buffer.byteLength(field(input,32000).trim())});
     }
@@ -398,12 +399,19 @@ class Host {
     const cwd=path.join(this.blank,chat.uuid);
     return contextOnly?path.join(cwd,'context'):cwd;
   }
-  async run({ text, signature, tool='',uuid=this.db.active, contextOnly=false }, formatSearch=false, buildCopy=false, fixing=false) {
+  // review: an internal Codex review turn (0.51) with the collected changes as its prompt.
+  async run({ text, signature, tool='',uuid=this.db.active, contextOnly=false }, formatSearch=false, buildCopy=false, fixing=false, review=null) {
     const chat = current(this.db), id = chat.id;
     check(chat.uuid===uuid,'Chat changed. Preview again before sending.');
     check(!this.active,'Finish or stop the current request first.');
     const p = this.preview(text,tool,contextOnly,buildCopy);
     check(signature === p.signature, 'The conversation changed. Preview again before sending.');
+    if(review){
+      // A review sends only the changes, read only, with no tools, skills, pictures or session.
+      check(id==='codex'&&!tool&&!contextOnly,'Codex review runs in a Codex chat.');
+      Object.assign(p,{prompt:review.prompt,accessLevel:'read',images:[],review:true});
+      for(const k of ['native','agentOptions','skill','commandReview'])delete p[k];
+    }
     check(this.view().connections[id].available, 'Open Connections to set up ' + labels[id] + '.');
     const agent = agents.includes(id);
     const pictures = (this.images.get(uuid)||[]).filter(i => p.images.some(x => x.id === i.id));
@@ -459,7 +467,7 @@ class Host {
     const history=[];
     // Codex and Claude Code get reviewed tools as a per-reply MCP server (bridge-host.cjs)
     // instead of the text protocol, so one CLI run can make many reviewed calls.
-    const bridgeable=agent&&(id==='codex'||id==='claude')&&this.db.prefs.toolBridge!==false;
+    const bridgeable=agent&&(id==='codex'||id==='claude')&&this.db.prefs.toolBridge!==false&&!review;
     let bridge;
     try {
       const send = agent ? this.cli.runCli : this.api.runApi;
@@ -473,11 +481,12 @@ class Host {
         ...(id==='antigravity'&&accessLevel==='full'&&{question:text.trim()}),
         ...(id==='antigravity' && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
         ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
-        ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
+        ...(p.review && {review:true}),
+        ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume,...(p.native.fork&&{fork:true})}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
       let toolbox;
       try {
-        if(!contextOnly)toolbox=this.extensions.toolbox(controller.signal,history,request.onStatus,bridgeable?bridgeHost.MAX_CALLS:undefined);
+        if(!contextOnly&&!review)toolbox=this.extensions.toolbox(controller.signal,history,request.onStatus,bridgeable?bridgeHost.MAX_CALLS:undefined);
         if(p.commandReview){
           const cmdToolbox=createCommandToolbox({
             host:this,cwd,signal:controller.signal,history,onStatus:request.onStatus,
@@ -872,6 +881,19 @@ class Host {
     if (op === 'swarmPreview') return swarm.preview(this,data);
     if (op === 'swarmStart') return swarm.run(this,data);
     if (op === 'send') return this.run(data);
+    // Codex's own review mode over changes Nyquest Maxwell collects from the folder (0.51).
+    if (op === 'codexReview') {
+      const chat = current(db);
+      check(chat.id === 'codex' && data?.uuid === chat.uuid, 'Open a Codex chat to use Codex review.');
+      check(chat.folder, 'Choose a project folder first.');
+      check(!this.active && !this.jobs.has(chat.uuid), 'Finish or stop the current request first.');
+      const nativeReview = require('./native-review.cjs');
+      const target = nativeReview.target(data.review);
+      const changes = await nativeReview.changes(this.workFolder(chat) || chat.folder, target);
+      const question = nativeReview.question(target);
+      return this.run({ text: question, signature: this.preview(question).signature, uuid: chat.uuid }, false, false, false,
+        { prompt: nativeReview.prompt(target, changes) });
+    }
     if (op === 'mediaMake') return studio.make(this,data);
     if (op === 'webGenerate') return require('./web-job.cjs').generate(this,data);
     if (op === 'mediaAsset') {
@@ -1155,6 +1177,12 @@ class Host {
             fresh.notes=chat.notes;
             fresh.selections=structuredClone(chat.selections||{});
             fresh.draft=retry?chat.turns[n].question.slice(0,32000):'';
+            // A branch from the latest reply continues a fork of the CLI's own session (0.51),
+            // so the assistant keeps its context without the handoff being sent again. Only in a
+            // project folder: a chat without one has its own scratch folder, where the session is not.
+            const own=chat.native;
+            if(!retry&&chat.folder&&n===chat.turns.length-1&&own&&['codex','claude','grok'].includes(own.provider)&&own.provider===chat.id&&
+               own.turns===chat.turns.length&&own.at===chat.turns.at(-1).at)fresh.native={...own,fork:true};
             db.threads.unshift(fresh);
             db.active=fresh.uuid;
             break;

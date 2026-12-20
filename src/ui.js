@@ -343,7 +343,18 @@ function agentOptionsDialog(c){
   const keys=AGENT_OPTIONS[c.id]||[];
   modal(metalabel(c.id)+' options','<p>Features of '+esc(metalabel(c.id))+' itself, for this chat. None of them goes beyond the chat’s access level.</p>'+
     keys.map(k=>'<label class="toggle"><input type="checkbox" data-option="'+k+'" '+(c.agentOptions?.[k]?'checked':'')+'><span>'+esc(OPTION_TEXT[k][0])+'<small>'+esc(OPTION_TEXT[k][1])+'</small></span></label>').join(''),
-    btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
+    (c.id==='codex'&&c.folder?btn('codexReview','eye','Codex review…','outline'):'')+btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
+}
+// Codex review (0.51): Codex's own review mode over changes collected from the folder.
+function codexReviewDialog(c){
+  if(c.id!=='codex'||!c.folder)throw Error('Open a Codex chat with a project folder to use Codex review.');
+  const choice=(v,label,extra='')=>'<label class="accessChoice"><input type="radio" name="reviewTarget" value="'+v+'" '+(v==='uncommitted'?'checked':'')+'><span>'+label+extra+'</span></label>';
+  modal('Codex review','<p>Codex reviews the changes in its own review mode and lists findings by priority. Nyquest Maxwell collects the changes from '+esc(leaf(c.folder))+'; files that usually hold secrets are left out. Nothing is edited.</p>'+
+    '<div role="radiogroup" aria-label="What to review">'+choice('uncommitted','Uncommitted changes<small>Staged, unstaged and new files</small>')+
+    choice('base','Changes against a branch','<input id="reviewBase" maxlength="200" spellcheck="false" value="main" aria-label="Base branch">')+
+    choice('commit','One commit','<input id="reviewCommit" maxlength="64" spellcheck="false" placeholder="Commit hash" aria-label="Commit hash">')+'</div>'+
+    '<label>Focus · optional<textarea id="reviewFocus" rows="3" maxlength="4000" placeholder="Such as security, error handling or the new API"></textarea></label>',
+    btn('dismiss','','Cancel','outline')+btn('runCodexReview','eye','Review','primary','',c.uuid));
 }
 // API assistants use Nyquest Maxwell's project tools for a linked folder unless turned off in Settings.
 const projectCapable=id=>agents.includes(id)||state.prefs.apiProjectTools!==false;
@@ -1209,7 +1220,7 @@ async function act(op,arg='') {
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
-  const waits=['folder','setFolder','clearFolder','edits','saveAccess','saveAgentOptions','choose','remove','delete','compactChat','compactClear',
+  const waits=['folder','setFolder','clearFolder','edits','saveAccess','saveAgentOptions','runCodexReview','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
@@ -1398,6 +1409,13 @@ async function act(op,arg='') {
     case 'clearFolder':return change('folder',{clear:true});
     case 'edits':return accessDialog(c);
     case 'agentOptions':return agentOptionsDialog(c);
+    case 'codexReview':return codexReviewDialog(c);
+    case 'runCodexReview':{
+      const target=$('input[name=reviewTarget]:checked').value;
+      const review={target,base:$('#reviewBase').value.trim(),commit:$('#reviewCommit').value.trim(),instructions:$('#reviewFocus').value};
+      closeDialog(false);
+      return dispatchChat('codexReview',{uuid:arg,review});
+    }
     case 'saveAgentOptions':{
       const options=Object.fromEntries([...document.querySelectorAll('[data-option]')].map(b=>[b.dataset.option,b.checked]));
       await change('agentOptions',{uuid:arg,options});
