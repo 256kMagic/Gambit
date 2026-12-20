@@ -1106,11 +1106,29 @@ function agyModels(body) {
 }
 
 // `grok models` lists one model per line: "  * grok-4.6 (default)" or "  - grok-4.5".
-function grokModels(body) {
+// Grok Build caches each model's effort menu in ~/.grok/models_cache.json (0.52).
+// Use it when present; otherwise offer the common three.
+function grokEffortMenu(file = path.join(os.homedir(), '.grok', 'models_cache.json')) {
+  try {
+    const cache = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+    const menu = new Map();
+    for (const [id, entry] of Object.entries(cache?.models || {})) {
+      const info = entry?.info;
+      if (!info || typeof id !== 'string') continue;
+      const efforts = info.supports_reasoning_effort === false ? [] : LEVELS.grok.filter(level => (info.reasoning_efforts || []).some(e => e?.value === level));
+      const fallback = (info.reasoning_efforts || []).find(e => e?.default)?.value || info.reasoning_effort;
+      menu.set(id, { efforts, ...(efforts.includes(fallback) && { defaultEffort: fallback }) });
+    }
+    return menu;
+  } catch { return new Map(); }
+}
+function grokModels(body, menu = grokEffortMenu()) {
   const list = [];
   for (const m of String(body).matchAll(/^\s*([*-])\s+([a-z\d][a-z\d_.:@/+\-]{0,199})(\s*\(default\))?\s*$/gim)) {
     if (list.some(x => x.id === m[2])) continue;
-    list.push({ id: m[2], label: m[2].replace(/^grok-/i, 'Grok '), efforts: [...GROK_EFFORTS], ...((m[1] === '*' || m[3]) && { isDefault: true }) });
+    const known = menu.get(m[2]);
+    list.push({ id: m[2], label: m[2].replace(/^grok-/i, 'Grok '), efforts: known ? [...known.efforts] : [...GROK_EFFORTS],
+      ...(known?.defaultEffort && { defaultEffort: known.defaultEffort }), ...((m[1] === '*' || m[3]) && { isDefault: true }) });
   }
   return list.slice(0, 50);
 }
@@ -1146,5 +1164,5 @@ async function listModels({ id, cwd, signal }) {
   return models;
 }
 
-module.exports = { discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
+module.exports = { grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
   listModels, fallbackModels, cliModelArgs, mergeActivity, missingFlags, REQUIRED_FLAGS, invocation };

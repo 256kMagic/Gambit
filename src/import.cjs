@@ -2,11 +2,11 @@
 
 // Parse only explicitly selected, text-based files. Never stringify unknown
 // records: exports also contain system context, tool results and hidden branches.
-const unsupported = () => { throw Error('Unrecognized chat format. Choose a conversations export, session JSONL or plain transcript.'); };
+const unsupported = () => { throw Error('Unrecognized chat format. Choose a conversations export, session JSONL (Codex, Claude Code or Grok Build) or plain transcript.'); };
 const record = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const string = v => typeof v === 'string' ? v : '';
 const zeroId = /^00000000-0000-[04]000-[08]000-000000000000$/i;
-const providers = ['openai', 'claude', 'codex', 'antigravity', 'nyquest'];
+const providers = ['openai', 'claude', 'codex', 'antigravity', 'grok', 'nyquest'];
 
 function parseJson(text) {
   try { return JSON.parse(text); }
@@ -155,6 +155,24 @@ function codexLine(row) {
   if (text.trim()) return { role: user ? 'user' : 'assistant', text, at: row.timestamp, id: 'codex' };
 }
 
+// Grok Build keeps each session in ~/.grok/sessions/<folder>/<id>/chat_history.jsonl
+// (0.52). Real prompts carry prompt_index and sit in <user_query>; rows with
+// synthetic_reason, system text, reasoning and tool calls are not conversation.
+function grokLine(row) {
+  if (row.message !== undefined || row.synthetic_reason !== undefined) return;
+  if (row.type === 'user') {
+    if (row.prompt_index === undefined) return;
+    let text = contentText(row.content);
+    const query = /<user_query>\n?([\s\S]*?)\n?<\/user_query>/.exec(text);
+    if (query) text = query[1];
+    return text.trim() ? { role: 'user', text, id: 'grok' } : undefined;
+  }
+  if (row.type === 'assistant') {
+    const text = contentText(row.content);
+    return text.trim() ? { role: 'assistant', text, id: 'grok' } : undefined;
+  }
+}
+
 function session(text) {
   const messages = [];
   let previousKind, sessionId, provider;
@@ -164,7 +182,9 @@ function session(text) {
     if (!record(row)) unsupported();
     if (row.type === 'session_meta' && row.payload?.source?.subagent) throw Error('Select the main Codex session.');
     let message;
-    if (row.type === 'user' || row.type === 'assistant') {
+    if ((row.type === 'user' || row.type === 'assistant') && row.message === undefined && 'content' in row) {
+      message = grokLine(row);
+    } else if (row.type === 'user' || row.type === 'assistant') {
       message = claudeLine(row);
     } else if (row.type === 'event_msg') {
       if (row.payload?.type === 'thread_rolled_back') {

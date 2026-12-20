@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.52.0** — **Grok Build sessions and effort levels.** **Import chat** reads a Grok Build session (`chat_history.jsonl` under `%USERPROFILE%\\.grok\\sessions`), keeping your prompts and Grok's replies and leaving out system text, reasoning and tool calls. The model picker shows each Grok model's own effort levels from Grok Build's model cache, such as Extra High. Third phase of [platform parity](PLATFORM-PARITY.md).
+
 **New in 0.51.0** — **Codex review and session forks.** In a Codex chat with a project folder, **Ctrl + K** → *Codex review* (or **Codex review…** in the ✦ options) checks uncommitted changes, changes against a branch, or one commit in Codex's own review mode, with findings by priority. Nyquest Maxwell collects the changes and leaves out files that usually hold secrets. **Branch** on the latest reply in a project chat now continues a fork of the assistant's own session (Codex, Claude Code, Grok Build). Second phase of [platform parity](PLATFORM-PARITY.md).
 
 **New in 0.50.0** — **Assistant options.** The ✦ button beside the access level (or **Ctrl + K** → *Assistant options*) turns on features of the coding assistant itself for one chat: **Plan mode** (all four; a numbered plan, nothing edited), **Web search** below Full access (Codex, Claude Code, Grok Build), **Subagents** (Codex, Claude Code, Grok Build) and **Grok memory**. None goes beyond the chat's access level. Grok Build also gets **reasoning effort** (low, medium, high). First phase of [platform parity](PLATFORM-PARITY.md).

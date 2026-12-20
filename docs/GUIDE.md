@@ -21,7 +21,7 @@ Feature availability varies with provider version, region, account and organizat
 1. For a source checkout, follow [Windows setup](../SETUP.md) first. Run `dist\Gambit\Gambit.exe` and keep `dist\Gambit` and `dist\tools` together. Open **Connections** to check the providers you use.
 2. Pick an assistant at right and type a message. Press **Enter** to send or **Shift + Enter** for a line break. Use **Ctrl + N** for a new chat. **Ctrl + K** opens search and commands: chats and the text of their messages, actions, assistants, models, settings and projects. Use the arrow keys and **Enter**; **Esc** closes it.
 3. To continue elsewhere, wait for this chat's reply and click a different assistant in the same conversation. The draft, completed replies, project folder, notes and attached text remain in place. The first send across providers opens a review. Check the text, then choose **Send to** the new assistant. Switch back the same way.
-4. To resume existing work, choose **Import chat**. Use an unzipped ChatGPT or Claude JSON export, one Codex or Claude Code JSONL session, a JSON message array or UTF-8 TXT or Markdown. Choose a conversation and check the visible text. Importing never sends it. Use the title menu for rename, favorite, Markdown export or deletion.
+4. To resume existing work, choose **Import chat**. Use an unzipped ChatGPT or Claude JSON export, one Codex, Claude Code or Grok Build JSONL session (Grok Build keeps them as `chat_history.jsonl` under `%USERPROFILE%\.grok\sessions`), a JSON message array or UTF-8 TXT or Markdown. Choose a conversation and check the visible text. Importing never sends it. Use the title menu for rename, favorite, Markdown export or deletion.
 
 ## Run multiple chats
 

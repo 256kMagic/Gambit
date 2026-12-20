@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.52.0': 'Grok Build session import and its own effort levels. ',
   '0.51.0': 'Codex review, and branches that keep the assistant session. ',
   '0.50.0': 'Assistant options: Plan mode, Web search, Subagents and Grok memory. ',
   '0.49.0': 'Ctrl + K forgives typos, and Colab reminds you about idle runtimes. ',
