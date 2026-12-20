@@ -129,6 +129,10 @@ async function run() {
   // PDF: the viewer button works with or without the optional page tools.
   await choose(5);
   await until('document.querySelector("[data-file=view]")', 'PDF viewer button');
+  // 0.41: its text comes from the built-in PDF.js reader and can be attached.
+  await until('document.querySelector("#readerBody")?.textContent.includes("Viewer fixture page")&&document.querySelector("[data-file=attach]")', 'PDF text');
+  assert.match(await js('document.querySelector(".readerInfo").textContent'), /Text layer from 1 PDF page/);
+  console.log('PASS PDF text without the Python tools, ready to attach');
   await press('view');
   for (let i = 0; i < 100 && !opened().length; i++) await wait(50);
   const reader = opened()[0];

@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.40.0 installer adds voice input with Windows dictation on this PC. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.40.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
+The local v0.41.0 installer adds PDF text in Open files without extra tools. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.41.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
@@ -46,7 +46,7 @@ Gambit checks known local installation folders and the Windows executable search
 
 ## File previews
 
-Text, image, archive and media previews and file attachments need no Python. Gambit checks the drive type with Windows PowerShell before reading the file and verifies the resolved path. PDF and Office previews need Python 3.12 and the document helpers. You can set `GAMBIT_READER_PYTHON` to the absolute path of a local x64 Python 3.12 executable before launching Gambit. Without an override, Gambit looks for the following Codex runtime.
+Text, image, archive and media previews and file attachments need no Python. Gambit checks the drive type with Windows PowerShell before reading the file and verifies the resolved path. PDF text, Word, Excel, PowerPoint and CSV previews are built in. PDF page pictures and older Office formats need Python 3.12 and the document helpers. You can set `GAMBIT_READER_PYTHON` to the absolute path of a local x64 Python 3.12 executable before launching Gambit. Without an override, Gambit looks for the following Codex runtime.
 
 ~~~powershell
 $readerPython = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'

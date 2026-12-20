@@ -1,6 +1,6 @@
 # Gambit plan
 
-**Windows x64 · public on GitHub · current release 0.40.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.41.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
 The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
 
@@ -48,7 +48,9 @@ Both PCs run 0.36.0. Continue with Stage 4, in this order, one release each so u
 
 **0.40.0 · Voice input** — done. `src/voice.cjs` runs Windows' offline System.Speech dictation in a Windows PowerShell child (fixed script passed as `-Command`, no double quotes; environment limited to system paths and `GAMBIT_CULTURE`), reading JSON lines: partial text, recognized text, audio level, errors (`NO_RECOGNIZER`, `NO_MIC`, `NO_SPEECH`). A byte on stdin (or the pipe closing) finishes the current phrase; `[Console]::In.ReadLineAsync()` blocks on .NET Framework, so the script reads the raw stdin stream. Stops after 90 s without speech or 10 minutes. The renderer inserts text at the cursor with spacing and mid-sentence lower-casing; the button, chip and Ctrl+Shift+Space work during replies. Tested by `test/voice.test.cjs` (including live recognition of a sentence spoken by Windows' synthesizer, skipped where Windows has no recognizer) and `test/voice-smoke.cjs`. Not done: the WinRT online recognizer (needs Windows' online speech setting; Win + H covers it).
 
-**Then:** PDF text to attach without Python (vendored PDF.js text layer), pictures inside Word files, per-project memory, Grok Build pictures (`--prompt-json`) and effort levels once Grok lists them, Colab phases A and B, and code signing once a certificate or Azure Trusted Signing is chosen.
+**0.41.0 · PDF text without Python** — done. `src/pdf-text.cjs` runs vendored PDF.js 6.5.438 (legacy build, which Node needs; `vendor/pdfjs` with cmaps) in a child Gambit.exe with `ELECTRON_RUN_AS_NODE=1`, `--max-old-space-size=768`, a 60 s limit and an environment of only the file path and SystemRoot; `isEvalSupported: false`, no font faces, no XFA. Up to 500 pages and 200,000 characters, `[Page n]` markers like the Python reader. `src/file-reader.cjs` uses it first and the Python reader only as a fallback for text; page pictures still come from Python. Verified that the packaged Gambit.exe loads PDF.js from inside `app.asar`. Tested by `test/pdf-text.test.cjs` (fixtures from `test/pdf-fixture.cjs`) and `test/viewer-smoke.cjs`.
+
+**Then:** pictures inside Word files, per-project memory, Grok Build pictures (`--prompt-json`) and effort levels once Grok lists them, Colab phases A and B, and code signing once a certificate or Azure Trusted Signing is chosen.
 
 **Open questions for Mike:** code-signing route (certificate or Azure Trusted Signing); whether the 0.36.0 xAI key was rotated (it was pasted in a chat).
 

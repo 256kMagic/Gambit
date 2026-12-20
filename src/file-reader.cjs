@@ -1,4 +1,5 @@
 'use strict';
+const pdfText=require('./pdf-text.cjs');
 const fs = require('node:fs');
 const fsp = fs.promises;
 const os = require('node:os');
@@ -226,11 +227,23 @@ function reader() {
             catch{throw e;}
           }
         }else if(kind.format==='pdf'){
-          const result=await Promise.allSettled([worker(r,undefined,r.controller.signal),worker(r,1,r.controller.signal)]);
-          if(result[0].status==='fulfilled')Object.assign(item,result[0].value);
+          // Text from the built-in PDF.js reader (0.41); page pictures from the optional Python tools.
+          ensure(same(await local(file,drives),r.stat));
+          const result=await Promise.allSettled([pdfText.extract(file,{signal:r.controller.signal}),worker(r,1,r.controller.signal)]);
+          ensure(epoch===generation);
+          let text=null;
+          if(result[0].status==='fulfilled'&&!result[0].value.empty){
+            const t=result[0].value;
+            text={text:t.text,truncated:t.truncated,detail:'Text layer from '+t.pages+' PDF page'+(t.pages===1?'':'s')+', without OCR'+(t.truncated?'. Preview truncated at a safety limit.':'')};
+          }else{
+            // The Python reader as a fallback when it is installed.
+            const py=await worker(r,undefined,r.controller.signal).catch(()=>null);
+            if(py?.text)text=py;
+          }
           if(result[1].status==='fulfilled')Object.assign(item,result[1].value,{page:1});
-          // Without the Python tools, the PDF viewer window still shows every page.
-          if(!item.image&&!item.text)item.detail='Open in the PDF viewer to read, zoom, search and print';
+          if(text)Object.assign(item,{text:text.text,truncated:!!text.truncated,detail:text.detail});
+          // Without text or page pictures, the PDF viewer window still shows every page.
+          if(!item.image&&!item.text)item.detail=result[0].status==='rejected'?result[0].reason.message:'No selectable text (scanned pages need OCR). Open in the PDF viewer to read, zoom, search and print';
           else if(!item.text)item.detail='Page view · no selectable text';
         }else Object.assign(item,await worker(r,undefined,r.controller.signal));
       }else if(kind.kind==='capture')Object.assign(item,previewCapture(head,item.size));

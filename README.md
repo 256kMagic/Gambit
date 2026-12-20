@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.40.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.41.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.41.0** — **PDF text without extra tools.** **Open files** now shows the text of a PDF page by page, so you can select part of it and **Attach excerpt…** to a message. It is read by a built-in copy of Mozilla's PDF.js in a separate, time-limited process; nothing is sent anywhere. Scanned pages have no text layer and still open in the PDF viewer. The optional Python document tools are now only needed for page pictures and older Office formats.
 
 **New in 0.40.0** — **Voice input.** Click the microphone next to the message box, or press **Ctrl + Shift + Space**, and speak. Windows' own speech recognition turns your words into text on this PC: no audio leaves it, and nothing is recorded or saved. A chip shows what it is hearing; the text goes in where your cursor is, and you can say "comma", "question mark" or "new line". It also works while a reply runs, so you can dictate an update and choose **Send next** or **Stop & send**. Press the shortcut again or click **×** to stop; it also stops after 90 seconds of silence. For higher accuracy, Windows voice typing (**Win + H**) also works in the message box. See [Voice input](SETUP.md#voice-input).
 
