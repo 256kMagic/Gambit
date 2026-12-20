@@ -131,6 +131,29 @@ if (!startHere.includes('v' + pkg.version)) {
   errors.push(`Version mismatch: package.json is ${pkg.version}, but START-HERE.txt does not reference "v${pkg.version}".`);
 }
 
+// Open-source readiness: Apache-2.0 text, notices for every vendored library, a security policy.
+if (pkg.license !== 'Apache-2.0') errors.push('package.json must declare "license": "Apache-2.0".');
+for (const name of ['LICENSE', 'NOTICE', 'SECURITY.md']) {
+  if (!fs.existsSync(path.join(root, name))) errors.push('Missing ' + name + '.');
+}
+if (fs.existsSync(path.join(root, 'LICENSE'))) {
+  const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+  if (!/^\s*Apache License\s+Version 2\.0, January 2004/.test(license) || !license.includes('END OF TERMS AND CONDITIONS')) {
+    errors.push('LICENSE is not the full Apache License 2.0 text.');
+  }
+}
+if (fs.existsSync(path.join(root, 'NOTICE'))) {
+  const notice = fs.readFileSync(path.join(root, 'NOTICE'), 'utf8');
+  for (const entry of fs.readdirSync(path.join(root, 'vendor'))) {
+    if (/license|notice/i.test(entry)) continue;
+    const ref = 'vendor/' + entry + (fs.statSync(path.join(root, 'vendor', entry)).isDirectory() ? '/' : '');
+    if (!notice.includes(ref)) errors.push('NOTICE does not list ' + ref + '.');
+  }
+}
+if (!/^## Code signing policy$/m.test(readme) || !/^### Privacy statement$/m.test(readme)) {
+  errors.push('README.md needs the "Code signing policy" and "Privacy statement" sections.');
+}
+
 // Verify jsconfig.json & renderer.d.ts.
 try {
   JSON.parse(fs.readFileSync(path.join(root, 'jsconfig.json'), 'utf8'));

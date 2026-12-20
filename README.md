@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.44.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.45.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.45.0** — **Open source.** Gambit is now licensed under the [Apache License 2.0](LICENSE); [NOTICE](NOTICE) lists the libraries it includes. See the [privacy statement](#privacy-statement) for every connection Gambit makes, the [code signing policy](#code-signing-policy), and [SECURITY.md](SECURITY.md) to report a security problem privately. For contributors, `npm run smoke:all` runs every packaged UI test in one go.
 
 **New in 0.44.0** — **Grok Build reads pictures.** Pictures you attach or paste now reach Grok Build too, like Claude Code, Codex and the API assistants. Gambit writes the message and its pictures to a private temporary prompt file for Grok Build (`--prompt-file`) and deletes it when the reply ends. A Grok Build version without that option says to update it.
 
@@ -395,8 +397,35 @@ Setup installs Gambit in `%LOCALAPPDATA%\Programs\Gambit` and updates only that 
 
 The Windows app and chat history are local. Hosted providers process submitted content remotely. Review notes, imports and snapshots for secrets before sharing. The Windows-encrypted profile is `%APPDATA%\RelayWorkspace\relay-v1.bin`. It holds shared chats, settings, keys and recent usage events. Each launch keeps the three previous copies beside it as `relay-v1.bin.bak1` to `.bak3`. If the profile is unreadable or missing, Gambit opens the newest readable copy, tells you, and keeps the unreadable file as `relay-v1.bin.damaged-…`. Backups contain the same chats and keys, so delete them too when removing a profile. Website partitions, vendor CLIs, downloaded files and provider histories follow their own storage rules. Markdown exports include notes and snapshots. Exports and clipboard copies are plain text. Deleting a Gambit chat leaves independent usage records and any provider-side records untouched.
 
+### Privacy statement
+
+Gambit sends no telemetry, analytics or crash reports to its authors. It transfers information to other networked systems only when you ask it to:
+
+- Messages, attached files and pictures go to the provider you choose for that chat: a coding CLI (Codex, Claude Code, Antigravity, Grok Build) or an API service you connected. Their privacy policies apply to what they receive.
+- Services you set up yourself: usage and model lists from connected providers, Telegram approvals, Google Colab, scheduled tasks and websites you open in Gambit.
+- Installs you start: WinGet packages and optional tools.
+- **One exception:** by default Gambit asks GitHub (`api.github.com`) once at startup whether a newer release exists. That request carries no chat content, keys or account data. Turn it off in **Settings → Updates**.
+
 ## Build and test
 
 Use [SETUP.md](SETUP.md) for a clean checkout, optional document and media tools, tests and upgrade instructions. The source includes the theme icons, browser libraries and their notices. Install Electron and the separate terminal runtime from the two lockfiles. The repository excludes builds, provider executables, local previews, project files and account profiles.
 
-The app has no automatic updater or code-signing certificate. Keep browser library licenses in `vendor`, the packaged runtime notices and the notices for any tools you install.
+Run `npm run smoke:all` after `npm run build` to run every packaged UI test in one go; `npm run smoke:all -- --filter swarm` runs a subset. Keep browser library licenses in `vendor`, the packaged runtime notices and the notices for any tools you install.
+
+## Code signing policy
+
+Gambit releases are not code-signed yet, so Windows SmartScreen may warn when you run Setup. Check each download against the `.sha256` file published with it. Signing is planned through the SignPath Foundation's free program for open-source projects; this section will name the certificate once it is approved.
+
+Every release is built from this repository's source with `npm run build` and `tools/prepare-installer.cjs`.
+
+**Team roles**
+
+- **Authors** (may change the source without further review): [Michael Simpson (@256kMagic)](https://github.com/256kMagic)
+- **Reviewers** (review changes from anyone else): Michael Simpson
+- **Approvers** (approve each release for signing): Michael Simpson
+
+See the [privacy statement](#privacy-statement) and [SECURITY.md](SECURITY.md).
+
+## License
+
+Gambit is open source under the [Apache License 2.0](LICENSE). Copyright 2026 Michael Simpson. Third-party libraries in `vendor` keep their own licenses; see [NOTICE](NOTICE).

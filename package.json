@@ -1,16 +1,19 @@
 {
   "name": "gambit-workspace",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "productName": "Gambit",
   "description": "One local conversation across coding assistants and chat services",
   "private": true,
+  "license": "Apache-2.0",
+  "repository": "https://github.com/256kMagic/Gambit",
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
     "test": "node --test --test-concurrency=1 test/*.test.cjs",
     "check": "node tools/check.cjs",
     "build": "node build.cjs",
-    "smoke": "electron test/smoke.cjs"
+    "smoke": "electron test/smoke.cjs",
+    "smoke:all": "node tools/run-smokes.cjs"
   },
   "devDependencies": {
     "electron": "44.9.0",

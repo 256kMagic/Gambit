@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.45.0': 'Gambit is open source under the Apache License 2.0. ',
   '0.44.0': 'Grok Build can read attached pictures. ',
   '0.43.0': 'Project memory for every assistant in a folder. ',
   '0.42.0': 'Pictures inside Word files, shown and ready to attach. ',

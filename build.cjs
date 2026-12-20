@@ -28,7 +28,8 @@ function inputs(file) {
 }
 
 async function archive(stage) {
-  const files = [packageFile, path.join(root, 'src'), path.join(root, 'vendor')].flatMap(inputs);
+  // Gambit's license and notices travel with the app (Apache-2.0 section 4).
+  const files = [packageFile, path.join(root, 'LICENSE'), path.join(root, 'NOTICE'), path.join(root, 'src'), path.join(root, 'vendor')].flatMap(inputs);
   assert.equal(manifest.main, 'src/main.cjs');
   assert(files.includes(path.join(root, manifest.main)), 'Missing Gambit main process');
   const target = path.join(stage, 'app.asar');

@@ -1,0 +1,57 @@
+Gambit
+Copyright 2026 Michael Simpson
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Gambit includes the following third-party software, unmodified, in vendor/.
+Each keeps its own license, which is included next to it.
+
+DOMPurify 3.4.15 (vendor/purify.min.js)
+  Copyright Cure53 and other contributors.
+  Apache License 2.0 or Mozilla Public License 2.0, at your option.
+  Licenses: vendor/DOMPurify-LICENSE, vendor/DOMPurify-LICENSE-MPL
+  https://github.com/cure53/DOMPurify
+
+marked 14.0.0 (vendor/marked.min.js)
+  Copyright (c) 2011-2024, Christopher Jeffrey and the marked contributors.
+  MIT License. License: vendor/marked-LICENSE.md
+  https://github.com/markedjs/marked
+
+highlight.js 11.13.0 (vendor/highlight.min.js)
+  Copyright (c) 2006, Ivan Sagalaev, Josh Goebel and other contributors.
+  BSD 3-Clause License. License: vendor/highlight-LICENSE
+  https://github.com/highlightjs/highlight.js
+
+KaTeX 0.19.1, including its fonts (vendor/katex/)
+  Copyright (c) 2013-2020 Khan Academy and other contributors.
+  MIT License. License: vendor/katex/LICENSE
+  https://github.com/KaTeX/KaTeX
+
+Mermaid 12.4.1 (vendor/mermaid.min.js)
+  Copyright (c) 2014 - 2022 Knut Sveidqvist and contributors.
+  MIT License. License: vendor/mermaid-LICENSE
+  Mermaid's own third-party notices: vendor/mermaid-THIRD_PARTY_NOTICES
+  https://github.com/mermaid-js/mermaid
+
+xterm.js and its fit addon (vendor/term/)
+  Copyright (c) 2017-2019, The xterm.js authors; (c) 2014-2016, SourceLair
+  Private Company; (c) 2012-2013, Christopher Jeffrey.
+  MIT License. Licenses: vendor/term/LICENSE-xterm, vendor/term/LICENSE-addon-fit
+  https://github.com/xtermjs/xterm.js
+
+PDF.js 6.5.438, legacy build, with its character maps (vendor/pdfjs/)
+  Copyright Mozilla Foundation and contributors.
+  Apache License 2.0. License: vendor/pdfjs/LICENSE
+  https://github.com/mozilla/pdf.js
+
+The Windows build also contains Electron and Chromium. Their notices ship with
+the build as LICENSE and LICENSES.chromium.html.
+
+Codex, ChatGPT, OpenAI, Claude, Anthropic, Google, Gemini, Antigravity, Grok,
+xAI, Telegram, Colab and other product names are trademarks of their owners.
+Gambit draws simple marks for them only to identify each service; the Apache
+License grants no rights to those names or marks.
+
+Optional tools that Gambit can install separately (document, media, terminal
+and Colab helpers) are not part of this repository; each keeps its own license
+and notices where it is installed.
