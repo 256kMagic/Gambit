@@ -5,7 +5,7 @@
 Please report security problems privately, not in a public issue:
 
 - **GitHub:** open the repository's **Security** tab and choose **Report a vulnerability**.
-- **Email:** mike@256kmagic.com, with "Nyquest Maxwell security" in the subject.
+- **Email:** mike@nyquest.ai, with "Nyquest Maxwell security" in the subject.
 
 Include the Nyquest Maxwell version (**Settings → Updates** shows it), what you did, what happened and, if you can, a small example. You should get a reply within a week. Please give us a reasonable time to release a fix before you disclose the problem publicly. Reports are credited in the release notes unless you ask otherwise.
 
