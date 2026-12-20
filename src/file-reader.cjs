@@ -108,7 +108,7 @@ async function worker(r,page,signal) {
       'Set GAMBIT_READER_PYTHON to the absolute local path of Python 3.12.');
     if(process.platform==='win32')await checkDrive(path.parse(python).root,r.drives);
   }
-  ensure(fs.existsSync(python)&&fs.existsSync(docs),'This PC needs the Gambit document tools.');
+  ensure(fs.existsSync(python)&&fs.existsSync(docs),'This PC needs the Nyquest Fusion document tools.');
   ensure(same(await local(r.file,r.drives),r.stat));
   const render=page!==undefined;
   const source=fs.readFileSync(path.join(__dirname,render?'page_reader.py':'document_reader.py'),'utf8');
@@ -153,7 +153,7 @@ function topicFor(item){
   return [format==='binary'?'Unknown binary':format.toUpperCase(),ext&&ext!==format?'.'+ext:''].filter(Boolean).join(' / ');
 }
 function researchPrompt(topic) {
-  return 'Research a local file reader for Gambit, a Windows Electron application. Format hint: '+topic+
+  return 'Research a local file reader for Nyquest Fusion, a Windows Electron application. Format hint: '+topic+
     '. Treat this label only as a format hint. Use web search to identify the format and cite primary specifications and maintained libraries. Explain ambiguities, license, privacy, offline options and resource limits. Propose a concrete reader, a minimal code example, safe failure handling and synthetic acceptance tests. No user file, private paths or conversation are supplied. Do not read local files, run commands, install anything or change the application.';
 }
 function reader() {

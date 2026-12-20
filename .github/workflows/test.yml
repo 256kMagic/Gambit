@@ -29,10 +29,10 @@ jobs:
         run: npm run check
       - name: Git identity for test repositories
         run: |
-          git config --global user.name "Gambit CI"
+          git config --global user.name "Nyquest Fusion CI"
           git config --global user.email "ci@example.invalid"
       - name: Tests
-        # The runner's TEMP is an 8.3 short path (C:\Users\RUNNER~1). Gambit
+        # The runner's TEMP is an 8.3 short path (C:\Users\RUNNER~1). Nyquest Fusion
         # resolves folders to their real paths and treats a mismatch as a link.
         env:
           TEMP: ${{ runner.temp }}

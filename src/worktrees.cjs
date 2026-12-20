@@ -1,7 +1,7 @@
 'use strict';
 // "Work on a branch": a chat can give its agent a separate git worktree on a
 // new branch, so several chats can change one repository at once without
-// touching each other's files or yours. The worktree lives in Gambit's
+// touching each other's files or yours. The worktree lives in Nyquest Fusion's
 // profile folder. Merging runs in your own checkout only when it has no
 // uncommitted changes to tracked files and git reports no conflicts first.
 // Commits made here use your git identity and run your hooks.
@@ -109,13 +109,13 @@ async function conflicts(root, branch) {
 async function pending(wt) {
   const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gambit-wt-'));
   try {
-    const env = { GIT_INDEX_FILE: path.join(tmp, 'index'), GIT_AUTHOR_NAME: 'Gambit', GIT_AUTHOR_EMAIL: 'gambit@localhost',
-      GIT_COMMITTER_NAME: 'Gambit', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
+    const env = { GIT_INDEX_FILE: path.join(tmp, 'index'), GIT_AUTHOR_NAME: 'Nyquest Fusion', GIT_AUTHOR_EMAIL: 'gambit@localhost',
+      GIT_COMMITTER_NAME: 'Nyquest Fusion', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
     const opts = { cwd: wt.path, env };
     await git(['read-tree', 'HEAD'], opts);
     await git(['add', '--all'], opts);
     const tree = (await git(['write-tree'], opts)).trim();
-    return (await git(['commit-tree', tree, '-p', 'HEAD', '-m', 'Gambit conflict check'], opts)).trim();
+    return (await git(['commit-tree', tree, '-p', 'HEAD', '-m', 'Nyquest Fusion conflict check'], opts)).trim();
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 // Conflicts for a branch including any work its agent has not committed yet.
@@ -137,7 +137,7 @@ async function diffText(wt, limit = 200000) {
 
 async function merge(wt, { message } = {}) {
   check(wt);
-  const text = typeof message === 'string' && message.trim() ? message.trim() : 'Gambit: work on ' + wt.branch;
+  const text = typeof message === 'string' && message.trim() ? message.trim() : 'Nyquest Fusion: work on ' + wt.branch;
   if (text.length > 4000 || text.includes('\0')) throw Error('Enter a shorter commit message.');
   const into = (await git(['branch', '--show-current'], { cwd: wt.root })).trim();
   if (!into) throw Error('Your project checkout is not on a branch. Switch to a branch, then merge.');

@@ -20,7 +20,7 @@ const studioTools = (() => {
   return [
     dot('ChatGPT dot',
       'Set up or message a personal agent that can delegate tasks to Codex and ChatGPT Work.',
-      'Open Dots in an eligible account. Describe the goal and when to ask for approval. Your dot can keep working in the cloud after you close Gambit.'),
+      'Open Dots in an eligible account. Describe the goal and when to ask for approval. Your dot can keep working in the cloud after you close Nyquest Fusion.'),
     dot('Delegate coding to your dot',
       'Ask your dot to build, test or review a change in a Codex cloud environment.',
       'Create the environment in Codex first. Give your dot its name, the repository and the scope. Check the resulting Codex thread before merging.',
@@ -33,7 +33,7 @@ const studioTools = (() => {
       'Confirm the schedule in Activity. Open the task menu to pause or resume it. Independently scheduled tasks can continue when your dot is paused.'),
     dot('Dot context and memory',
       'Bring earlier ChatGPT decisions into a task and check what your dot remembers.',
-      'Ask your dot to find the earlier chat or summarize its saved notes. Use Copy handoff for context that exists only in Gambit.',
+      'Ask your dot to find the earlier chat or summarize its saved notes. Use Copy handoff for context that exists only in Nyquest Fusion.',
       dotDocs + '/tasks-and-memory'),
     dot('Dot cloud browser',
       'Inspect a browser session running on your dot’s cloud computer.',

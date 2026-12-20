@@ -67,7 +67,7 @@ const browserWorkspace=(()=>{
     return snapshot.active;
   }
   async function enter(){
-    if(!state)throw Error('Gambit is still loading.');
+    if(!state)throw Error('Nyquest Fusion is still loading.');
     if(!webId) {
       await saveDraft();
       threadId=state.chat.uuid;
@@ -101,7 +101,7 @@ const browserWorkspace=(()=>{
       ${page?mini('siteNew','plus','New tab · Ctrl T'):''}
       <div class="bt-drag"></div>
       ${page?btn('siteFresh','chat','New '+providers[page.id]+' tab','bt-fresh','Open another '+providers[page.id]+' tab · Ctrl N'):''}
-      ${mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Gambit')}
+      ${mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Nyquest Fusion')}
     </div>`;
   }
   function bindStrip(){
@@ -124,7 +124,7 @@ const browserWorkspace=(()=>{
       return btn('siteTool','',logo(t.id,21)+'<span class="ell">'+name(t)+'</span>'+icon('right',14),'bt-tool','',path);
     }).join('');
     return `<div class="bt-home" id="browserHome"><div class="bt-start">
-       <div class="bt-heading">${libraryIcon('gambit',46)}<h1>Gambit Browser</h1></div>
+       <div class="bt-heading">${libraryIcon('gambit',46)}<h1>Nyquest Fusion Browser</h1></div>
        <div class="bt-search">${icon('search',20)}<input id="browserSearch" aria-label="Search supported apps and tools"
          placeholder="Search tools or enter a supported site address" autocomplete="off" maxlength="150" spellcheck="false"><kbd>Ctrl L</kbd></div>
        <div id="browserMessage" role="status" hidden></div>

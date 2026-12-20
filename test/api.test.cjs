@@ -432,7 +432,7 @@ test('Grok API uses the official xAI endpoint with a bearer key, streams Chat Co
   assert.equal(body.model, 'grok-4');
   assert.equal(body.stream, true);
   assert.deepEqual(body.messages, [{ role: 'user', content: 'Say hello' }]);
-  assert.equal(body.reasoning_effort, undefined, 'no effort Gambit is unsure of');
+  assert.equal(body.reasoning_effort, undefined, 'no effort Nyquest Fusion is unsure of');
   assert.deepEqual(apiEfforts('xai', 'grok-4'), []);
   assert.throws(() => validateTool('xai', 'webSearch', 'grok-4'), /does not support/);
   await assert.rejects(runApi({ id: 'xai', apiKey: 'xai-fixture', prompt: 'x', baseUrl: 'https://api.x.ai.evil.test/v1' }), /official endpoint/);

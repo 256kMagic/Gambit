@@ -17,7 +17,7 @@ async function openDesktop(id) {
     await promisify(execFile)(shell,['-NoProfile','-NoLogo','-NonInteractive','-Command',command],{
       env:{...process.env,GAMBIT_APPLICATION:desktopIDs[id]}, windowsHide:true,shell:false,timeout:12000
     });
-  } catch {throw Error('Windows could not open that app. Check its installation or try the Gambit browser.');}
+  } catch {throw Error('Windows could not open that app. Check its installation or try the Nyquest Fusion browser.');}
 }
 function webLink(value) {
   if(typeof value==='string'&&value.length<=4096&&/^https:\/\//i.test(value)&&!/[\\\x00-\x20]/.test(value)){

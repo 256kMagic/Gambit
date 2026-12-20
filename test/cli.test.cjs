@@ -727,7 +727,7 @@ test('a tool bridge reaches Codex and Claude Code as a per-run MCP server, never
       const config = JSON.parse(args[args.indexOf('--mcp-config') + 1]);
       assert.deepEqual(config, { mcpServers: { gambit: { type: 'stdio', ...bridge.server } } });
       assert.equal(args[args.indexOf('--allowedTools') + 1], 'mcp__gambit');
-      assert.ok(args.includes('--strict-mcp-config'), 'only the Gambit server, never the user\'s own MCP servers');
+      assert.ok(args.includes('--strict-mcp-config'), 'only the Nyquest Fusion server, never the user\'s own MCP servers');
       assert.equal(args[args.indexOf('--tools') + 1], 'Read,Glob,Grep');
       assert.equal(options.env.MCP_TOOL_TIMEOUT, '1200000');
       assert.match(input, /"gambit" MCP server/);
@@ -786,7 +786,7 @@ test('Grok Build runs headless with the prompt on stdin, its native tool list an
     assert.ok(!args.includes('--permission-mode'), 'headless Grok ignores it');
     assert.ok(!args.some(a => a.includes('a'.repeat(100))), 'the prompt stays off the command line');
     assert.ok(input.includes('a'.repeat(40_000)));
-    if (scope) assert.match(input, scope); else assert.doesNotMatch(input, /Gambit access for this reply/);
+    if (scope) assert.match(input, scope); else assert.doesNotMatch(input, /Nyquest Fusion access for this reply/);
     assert.doesNotMatch(args.join(' '), /always-approve|bypassPermissions|yolo/);
     for (const v of ['CLAUDE', 'CURSOR']) for (const c of ['AGENTS', 'HOOKS', 'MCPS', 'RULES', 'SKILLS']) assert.equal(options.env['GROK_' + v + '_' + c + '_ENABLED'], 'false');
   }
@@ -870,10 +870,10 @@ test('when Grok Build was refused an action or had no tool for it, the reply say
   const claim = []; claim.text = 'done. I created made.txt with hello.';
   installMock(t, grokRun(claim, 'permission required: Write `made.txt` was not run, as a headless run cannot ask for approval\n'));
   let reply = await runCli({ id: 'grok', prompt: 'x', cwd, allowEdits: true, accessLevel: 'edit' });
-  assert.match(reply.text, /^done\. I created made\.txt with hello\.\n\n\*Gambit note: Grok Build was not allowed to write at this access level/);
+  assert.match(reply.text, /^done\. I created made\.txt with hello\.\n\n\*Nyquest Fusion note: Grok Build was not allowed to write at this access level/);
   installMock(t, grokRun(claim));
   reply = await runCli({ id: 'grok', prompt: 'x', cwd, accessLevel: 'read' });
-  assert.match(reply.text, /Gambit note: Grok Build had Read only access, so no files were changed/);
+  assert.match(reply.text, /Nyquest Fusion note: Grok Build had Read only access, so no files were changed/);
   const honest = []; honest.text = 'I could not create made.txt because this is a read-only request.';
   installMock(t, grokRun(honest));
   reply = await runCli({ id: 'grok', prompt: 'x', cwd, accessLevel: 'read' });

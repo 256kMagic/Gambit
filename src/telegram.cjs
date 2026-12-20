@@ -1,24 +1,24 @@
 'use strict';
-// Approve or deny Gambit tool calls and project commands from Telegram.
+// Approve or deny Nyquest Fusion tool calls and project commands from Telegram.
 //
-// Off by default. You create a bot with @BotFather and give Gambit its token.
-// Gambit talks only to api.telegram.org over HTTPS and opens no port. While an
+// Off by default. You create a bot with @BotFather and give Nyquest Fusion its token.
+// Nyquest Fusion talks only to api.telegram.org over HTTPS and opens no port. While an
 // approval is open it long-polls getUpdates for button presses, then stops.
 // Telegram lets only one program read a bot's updates, so the bot must be used
-// by Gambit alone.
+// by Nyquest Fusion alone.
 //
 // A card carries only the assistant, the kind of action, the MCP server and
 // tool name, the expiry and, for a project command, its risk level. Command
 // lines are sent only if chosen; tool arguments, file paths and message text
 // never leave the PC. The chat title is included only if chosen. A High-risk
-// command can be denied from Telegram but approved only in Gambit.
-// The first answer wins: a decision in Gambit closes the Telegram card, and a
+// command can be denied from Telegram but approved only in Nyquest Fusion.
+// The first answer wins: a decision in Nyquest Fusion closes the Telegram card, and a
 // button press is accepted only from the configured private chat.
 //
-// Tasks from Telegram (0.33) are a separate opt-in. While on, Gambit keeps
+// Tasks from Telegram (0.33) are a separate opt-in. While on, Nyquest Fusion keeps
 // long-polling and passes text messages from the configured private chat to
 // the host, which runs them in its Telegram chat and sends that chat's
-// replies back. Messages from anyone else, and messages sent before Gambit
+// replies back. Messages from anyone else, and messages sent before Nyquest Fusion
 // started listening, are ignored.
 const API = 'https://api.telegram.org/bot';
 const TOKEN = /^\d{5,16}:[A-Za-z0-9_-]{30,60}$/;
@@ -62,11 +62,11 @@ function describe(status, description = '') {
   const d = String(description);
   if (status === 401 || status === 404) return failure('Telegram rejected the bot token. Copy it again from @BotFather.', 'TELEGRAM_TOKEN');
   if (status === 409) return failure(/webhook/i.test(d)
-    ? 'This bot has a webhook. Use a bot that only Gambit uses.'
-    : 'Another program is reading this bot’s updates. Create a separate bot for Gambit with @BotFather.', 'TELEGRAM_CONFLICT');
+    ? 'This bot has a webhook. Use a bot that only Nyquest Fusion uses.'
+    : 'Another program is reading this bot’s updates. Create a separate bot for Nyquest Fusion with @BotFather.', 'TELEGRAM_CONFLICT');
   if (status === 403) return failure('The bot cannot message you yet. Open your bot in Telegram and press Start.', 'TELEGRAM_BLOCKED');
   if (/chat not found/i.test(d)) return failure('Telegram cannot find that chat. Open your bot in Telegram, press Start, then try again.', 'TELEGRAM_CHAT');
-  if (status === 429) return failure('Telegram asked Gambit to slow down. Try again in a minute.', 'TELEGRAM_RATE');
+  if (status === 429) return failure('Telegram asked Nyquest Fusion to slow down. Try again in a minute.', 'TELEGRAM_RATE');
   return failure('Telegram error ' + (status || '') + (d ? ': ' + clean(d, 120) : ''), 'TELEGRAM_ERROR');
 }
 const wait = (ms, signal) => new Promise(resolve => {
@@ -102,7 +102,7 @@ class Telegram {
     } catch {
       // Network errors can include the URL, and so the token. Never pass them on.
       if (signal?.aborted) throw failure('Stopped.', 'ABORTED');
-      throw failure(timer.aborted ? 'Telegram did not answer in time.' : 'Gambit could not reach Telegram.', 'TELEGRAM_NETWORK');
+      throw failure(timer.aborted ? 'Telegram did not answer in time.' : 'Nyquest Fusion could not reach Telegram.', 'TELEGRAM_NETWORK');
     }
     let reply = null;
     try { reply = await response.json(); } catch {}
@@ -119,13 +119,13 @@ class Telegram {
     const command = review.kind !== 'command' ? [] : [
       ...(c.commands && review.command ? ['Command: ' + commandLine(review.command)] : []),
       'Risk: ' + (RISK[review.risk] || 'High') + (review.riskWhy ? ' · ' + clean(review.riskWhy, 80) : ''),
-      ...(high(review) ? ['High risk: approve in Gambit, or deny here.'] : [])];
-    return ['Gambit needs your approval', what, ...command, ...(c.title && chatTitle ? ['Chat: ' + clean(chatTitle, 80)] : []),
-      'Expires in ' + minutes + ' min. Details are in Gambit.'].join('\n');
+      ...(high(review) ? ['High risk: approve in Nyquest Fusion, or deny here.'] : [])];
+    return ['Nyquest Fusion needs your approval', what, ...command, ...(c.title && chatTitle ? ['Chat: ' + clean(chatTitle, 80)] : []),
+      'Expires in ' + minutes + ' min. Details are in Nyquest Fusion.'].join('\n');
   }
 
   // Offer a pending review on Telegram. `finish(ok)` is the same callback the
-  // Gambit approval card uses, so whichever answer comes first wins.
+  // Nyquest Fusion approval card uses, so whichever answer comes first wins.
   offer(review, finish, chatTitle) {
     if (!this.on || !TICKET.test(review.ticket || '')) return;
     const { chatId } = this.config;
@@ -190,8 +190,8 @@ class Telegram {
     }
     const ok = match[1] === 'a';
     if (ok && record.denyOnly) {
-      // An Approve press for a High-risk command, which shows no Approve button. It stays open in Gambit.
-      this.call('answerCallbackQuery', { callback_query_id: q.id, text: 'High risk: approve in Gambit.' }).catch(() => {});
+      // An Approve press for a High-risk command, which shows no Approve button. It stays open in Nyquest Fusion.
+      this.call('answerCallbackQuery', { callback_query_id: q.id, text: 'High risk: approve in Nyquest Fusion.' }).catch(() => {});
       return;
     }
     this.open.delete(record.ticket);
@@ -201,7 +201,7 @@ class Telegram {
     record.finish(ok, 'telegram');
   }
 
-  // A text message from the configured private chat, sent after Gambit
+  // A text message from the configured private chat, sent after Nyquest Fusion
   // started listening, while tasks are on.
   message(m) {
     const { chatId } = this.config;
@@ -216,7 +216,7 @@ class Telegram {
     const all = String(text ?? '').replace(/\0/g, '').toWellFormed().trim() || '(empty)';
     const parts = [];
     for (let i = 0; i < all.length && parts.length < max; i += CHUNK) parts.push(all.slice(i, i + CHUNK));
-    if (all.length > CHUNK * max) parts[max - 1] = parts[max - 1].slice(0, CHUNK - 40) + '\n… The rest is in Gambit.';
+    if (all.length > CHUNK * max) parts[max - 1] = parts[max - 1].slice(0, CHUNK - 40) + '\n… The rest is in Nyquest Fusion.';
     for (const part of parts) await this.call('sendMessage', { chat_id: chatId, text: part });
   }
 
@@ -227,12 +227,12 @@ class Telegram {
       .catch(() => {});
   }
 
-  // The review was answered in Gambit, stopped or expired.
+  // The review was answered in Nyquest Fusion, stopped or expired.
   settle(ticket, ok) {
     const record = this.open.get(ticket);
     if (!record) return;
     this.open.delete(ticket);
-    record.note = ok === true ? 'Approved in Gambit' : Date.now() >= record.expires ? 'Expired' : 'Denied or stopped in Gambit';
+    record.note = ok === true ? 'Approved in Nyquest Fusion' : Date.now() >= record.expires ? 'Expired' : 'Denied or stopped in Nyquest Fusion';
     this.close(record);
     if (!this.open.size && !this.listening) this.polling?.abort();
   }
@@ -240,7 +240,7 @@ class Telegram {
   finished(assistant, status) {
     const c = this.config;
     if (!this.on || !c.finished || !['finished', 'failed'].includes(status)) return;
-    const text = 'Gambit: ' + (clean(assistant, 40) || 'An assistant') + (status === 'failed' ? ' could not finish a reply.' : ' finished a reply.');
+    const text = 'Nyquest Fusion: ' + (clean(assistant, 40) || 'An assistant') + (status === 'failed' ? ' could not finish a reply.' : ' finished a reply.');
     this.call('sendMessage', { chat_id: c.chatId, text }).catch(error => this.log(error.code || 'TELEGRAM_ERROR'));
   }
 
@@ -250,7 +250,7 @@ class Telegram {
     const { chatId } = checkSettings({ chatId: data.chatId });
     if (!chatId) throw Error('Enter your chat ID, or use Find my chat.');
     const me = await this.call('getMe', {}, { token });
-    await this.call('sendMessage', { chat_id: chatId, text: 'Gambit is connected. Approval requests will appear here.' }, { token });
+    await this.call('sendMessage', { chat_id: chatId, text: 'Nyquest Fusion is connected. Approval requests will appear here.' }, { token });
     return { ok: true, name: me?.username ? '@' + clean(me.username, 40) : '' };
   }
 

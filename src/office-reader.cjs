@@ -292,7 +292,7 @@ function slides(zip) {
 function supports(format) { return Object.hasOwn(FORMATS, format); }
 
 async function readOffice(file, format) {
-  check(supports(format), 'Gambit reads Word, Excel and PowerPoint files saved in the current format.');
+  check(supports(format), 'Nyquest Fusion reads Word, Excel and PowerPoint files saved in the current format.');
   const handle = await fs.open(file, 'r');
   try {
     const { size } = await handle.stat();

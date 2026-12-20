@@ -128,7 +128,7 @@ test('reviewed tool rounds resume the session and send only the new result', asy
   for (const later of sent.slice(1)) {
     assert.deepEqual(later.session, { mode: 'resume', id: ID });
     assert.doesNotMatch(later.prompt, /Original request|Available tools/);
-    assert.match(later.prompt, /Gambit already executed this reviewed tool/);
+    assert.match(later.prompt, /Nyquest Fusion already executed this reviewed tool/);
   }
 });
 

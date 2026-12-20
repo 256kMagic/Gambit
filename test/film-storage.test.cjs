@@ -40,7 +40,7 @@ test('film preflight precedes both originals, then the local MP4 reopens from De
   const turn = commitFilm(host, ticket, result);
   assert.equal(chat.turns.length, 3);
   assert.equal(chat.turns[2], turn);
-  assert.equal(turn.model, 'Gambit · Local mix');
+  assert.equal(turn.model, 'Nyquest Fusion · Local mix');
   assert.equal(turn.question, args.prompt);
   const name = 'Gambit-film-' + ticket.request + '.mp4';
   assert.equal(turn.asset.name, name);

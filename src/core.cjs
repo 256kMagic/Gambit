@@ -2,7 +2,7 @@
 const { randomUUID, createHash } = require('node:crypto');
 const labels = {
   codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity', grok: 'Grok Build', nyquest: 'Nyquest',
-  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Gambit Swarm'
+  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Nyquest Fusion Swarm'
 };
 const providers = Object.keys(labels).filter(id => !['imported','chatgpt','google','gambit'].includes(id));
 // The coding assistants that run as local CLIs; the rest are API connections.
@@ -222,9 +222,9 @@ function finish(db, chat, response, failure) {
 }
 function restore(db) {
   if (Number.isInteger(db?.schema) && db.schema > 2) {
-    throw Object.assign(Error('This Gambit profile was saved by a newer version. Update Gambit to open it.'), { newer: true });
+    throw Object.assign(Error('This Nyquest Fusion profile was saved by a newer version. Update Nyquest Fusion to open it.'), { newer: true });
   }
-  if (![1, 2].includes(db?.schema) || !Array.isArray(db.threads)) throw Error('Unknown Gambit profile.');
+  if (![1, 2].includes(db?.schema) || !Array.isArray(db.threads)) throw Error('Unknown Nyquest Fusion profile.');
   db.schema = 2;
   current(db);
   // Retire the original red default once. Future explicit choices always win.
@@ -260,7 +260,7 @@ function restore(db) {
   if (!db.configs || typeof db.configs !== 'object') db.configs = {};
   for (const id of providers) db.configs[id] ??= { model: '', effort: '', budget: 50 };
   for (const id of providers) db.configs[id].effort ??= '';
-  for (const c of db.threads) if (c.pending) finish(db, c, null, 'Gambit closed before the reply finished. Verify any changes and provider usage before resending.');
+  for (const c of db.threads) if (c.pending) finish(db, c, null, 'Nyquest Fusion closed before the reply finished. Verify any changes and provider usage before resending.');
   return db;
 }
 function summarize(db, meters = {}, now = Date.now()) {

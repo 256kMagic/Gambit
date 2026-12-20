@@ -94,7 +94,7 @@ async function run(inputs,args,signal,{output,optionalAudio=false}={}){
       if(stopped)throw Error('Film processing exceeded its time or data limit.');
       if(code!==0){
         if(optionalAudio && /Stream map ['"]?(?:0:a:0)?['"]? matches no streams/i.test(err))return null;
-        throw Error('Gambit could not decode or mix the downloaded media.');
+        throw Error('Nyquest Fusion could not decode or mix the downloaded media.');
       }
       return Buffer.concat(chunks);
     }finally{

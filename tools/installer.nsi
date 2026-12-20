@@ -13,30 +13,34 @@ ManifestDPIAware true
 !define key "Software\Microsoft\Windows\CurrentVersion\Uninstall\local.gambit.workspace"
 !define appid "local.gambit.workspace"
 !define app "$INSTDIR\app\Gambit.exe"
-Name "Gambit ${version}"
+; From 0.48.0 the shortcuts carry the Nyquest Fusion name. The install folder,
+; Gambit.exe, the uninstall key and the app ID stay, so every update path,
+; hash check and taskbar pin from earlier versions keeps working.
+!define link "Nyquest Fusion.lnk"
+Name "Nyquest Fusion ${version}"
 OutFile "${output}"
 InstallDir "$LOCALAPPDATA\Programs\Gambit"
-BrandingText "256kMagic   |   Gambit for Windows"
+BrandingText "256kMagic   |   Nyquest Fusion for Windows"
 VIProductVersion "${version}.0"
-VIAddVersionKey /LANG=1033 "ProductName" "Gambit"
+VIAddVersionKey /LANG=1033 "ProductName" "Nyquest Fusion"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${version}"
-VIAddVersionKey /LANG=1033 "FileDescription" "Gambit Setup for Windows x64"
+VIAddVersionKey /LANG=1033 "FileDescription" "Nyquest Fusion Setup for Windows x64"
 VIAddVersionKey /LANG=1033 "FileVersion" "${version}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
 !define MUI_ICON "${payload}\Gambit.ico"
 !define MUI_UNICON "${payload}\Gambit.ico"
-!define MUI_WELCOMEPAGE_TITLE "Install or update Gambit ${version}"
-!define MUI_WELCOMEPAGE_TEXT "Close Gambit first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
+!define MUI_WELCOMEPAGE_TITLE "Install or update Nyquest Fusion ${version}"
+!define MUI_WELCOMEPAGE_TEXT "Close Nyquest Fusion first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
-; Gambit's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
-; only the progress page, which closes by itself. Gambit reopens afterwards.
+; Nyquest Fusion's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
+; only the progress page, which closes by itself. Nyquest Fusion reopens afterwards.
 !define MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate
 !define MUI_FINISHPAGE_RUN "${app}"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
-!define MUI_FINISHPAGE_RUN_TEXT "Open Gambit"
+!define MUI_FINISHPAGE_RUN_TEXT "Open Nyquest Fusion"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -60,7 +64,7 @@ Function .onInit
     StrCpy $quick 1
   ${EndIf}
   ${IfNot} ${RunningX64}
-    MessageBox MB_OK|MB_ICONSTOP "Gambit requires 64-bit Windows." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "Nyquest Fusion requires 64-bit Windows." /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -82,7 +86,7 @@ FunctionEnd
 
 Var previous
 Var backup
-Section "Gambit"
+Section "Nyquest Fusion"
   SetShellVarContext current
   StrCpy $previous ""
   ClearErrors
@@ -203,11 +207,13 @@ checkFresh:
   ClearErrors
   ReadRegStr $0 HKCU "${key}" "UninstallString"
   IfErrors 0 occupied
-  ; Shortcuts without an installed Gambit usually open a portable copy.
+  ; Shortcuts without an installed Nyquest Fusion usually open a portable copy.
   IfFileExists "$DESKTOP\Gambit.lnk" askLinks
-  IfFileExists "$SMPROGRAMS\Gambit.lnk" askLinks prepare
+  IfFileExists "$SMPROGRAMS\Gambit.lnk" askLinks
+  IfFileExists "$DESKTOP\${link}" askLinks
+  IfFileExists "$SMPROGRAMS\${link}" askLinks prepare
 askLinks:
-  MessageBox MB_YESNO|MB_ICONQUESTION "Gambit shortcuts already exist on your desktop or Start menu, probably for a portable copy of Gambit.$\r$\n$\r$\nReplace them with shortcuts to the installed Gambit? Chats and settings are shared, and the portable copy is not changed." /SD IDNO IDYES prepare
+  MessageBox MB_YESNO|MB_ICONQUESTION "Nyquest Fusion shortcuts already exist on your desktop or Start menu, probably for a portable copy of Nyquest Fusion.$\r$\n$\r$\nReplace them with shortcuts to the installed Nyquest Fusion? Chats and settings are shared, and the portable copy is not changed." /SD IDNO IDYES prepare
   Goto occupied
 
 prepare:
@@ -239,7 +245,7 @@ reserve:
   StrCmp $1 0 0 reserved
   StrCmp $2 183 reserve blocked
 reserved:
-  DetailPrint "Backing up Gambit in $backup"
+  DetailPrint "Backing up Nyquest Fusion in $backup"
   ClearErrors
   Rename "$INSTDIR\app" "$backup\app"
   IfErrors noBackup
@@ -254,6 +260,19 @@ reserved:
   WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"
   IfErrors retractBoth
   WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
+  WriteRegStr HKCU "${key}" "DisplayName" "Nyquest Fusion"
+  ClearErrors
+  System::Call 'ole32::CoInitialize(p 0) i.r6'
+  Push "$DESKTOP\Gambit.lnk"
+  Push "$DESKTOP\${link}"
+  Call RenameLink
+  Push "$SMPROGRAMS\Gambit.lnk"
+  Push "$SMPROGRAMS\${link}"
+  Call RenameLink
+  ${If} $6 = 0
+  ${OrIf} $6 = 1
+    System::Call 'ole32::CoUninitialize()'
+  ${EndIf}
   Goto finished
 retractBoth:
   Rename "$INSTDIR\Uninstall.exe" "$PLUGINSDIR\Uninstall.exe"
@@ -265,7 +284,7 @@ restoreApp:
   Rename "$backup\app" "$INSTDIR\app"
 noBackup:
   RMDir "$backup"
-  MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Gambit and check free space. Keep any files in $backup for recovery." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Nyquest Fusion and check free space. Keep any files in $backup for recovery." /SD IDOK
   SetErrorLevel 4
   Abort
 
@@ -278,7 +297,7 @@ fresh:
   IfErrors undoFreshApp
   SetOutPath "$INSTDIR\app"
   ClearErrors
-  WriteRegStr HKCU "${key}" "DisplayName" "Gambit"
+  WriteRegStr HKCU "${key}" "DisplayName" "Nyquest Fusion"
   WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
   WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
   WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
@@ -291,16 +310,19 @@ fresh:
   WriteRegDWORD HKCU "${key}" "NoRepair" 1
   WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
   IfErrors cleanupReg
-  CreateShortcut "$SMPROGRAMS\Gambit.lnk" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Gambit"
+  CreateShortcut "$SMPROGRAMS\${link}" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Nyquest Fusion"
   IfErrors cleanupReg
-  WinShell::SetLnkAUMI "$SMPROGRAMS\Gambit.lnk" "${appid}"
+  WinShell::SetLnkAUMI "$SMPROGRAMS\${link}" "${appid}"
   ClearErrors
-  CreateShortcut "$DESKTOP\Gambit.lnk" "${app}" "" "$INSTDIR\app\marks\ink.ico" 0 SW_SHOWNORMAL "" "Gambit"
+  CreateShortcut "$DESKTOP\${link}" "${app}" "" "$INSTDIR\app\marks\ink.ico" 0 SW_SHOWNORMAL "" "Nyquest Fusion"
   IfErrors cleanupStart
-  WinShell::SetLnkAUMI "$DESKTOP\Gambit.lnk" "${appid}"
+  WinShell::SetLnkAUMI "$DESKTOP\${link}" "${appid}"
+  ; You chose to replace the shortcuts, so older Gambit ones go too.
+  Delete "$DESKTOP\Gambit.lnk"
+  Delete "$SMPROGRAMS\Gambit.lnk"
   Goto finished
 cleanupStart:
-  Delete "$SMPROGRAMS\Gambit.lnk"
+  Delete "$SMPROGRAMS\${link}"
 cleanupReg:
   DeleteRegKey HKCU "${key}"
   !insertmacro cleanFiles
@@ -310,15 +332,15 @@ undoFreshApp:
 emptyDir:
   RMDir "$INSTDIR"
 blocked:
-  MessageBox MB_OK|MB_ICONSTOP "Windows could not install Gambit. Check free space and write access to your Programs folder, desktop and Start menu." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Windows could not install Nyquest Fusion. Check free space and write access to your Programs folder, desktop and Start menu." /SD IDOK
   SetErrorLevel 2
   Abort
 running:
-  MessageBox MB_OK|MB_ICONSTOP "Close Gambit and run Setup again." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Close Nyquest Fusion and run Setup again." /SD IDOK
   SetErrorLevel 5
   Abort
 occupied:
-  MessageBox MB_OK|MB_ICONSTOP "Setup found a different or modified installation. Only known local Gambit builds can be updated. No files were changed." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Setup found a different or modified installation. Only known local Nyquest Fusion builds can be updated. No files were changed." /SD IDOK
   SetErrorLevel 3
   Abort
 finished:
@@ -334,12 +356,53 @@ Function un.onInit
   StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Gambit" 0 invalid
   StrCmp $0 "$INSTDIR" ok
 invalid:
-  MessageBox MB_OK|MB_ICONSTOP "Gambit could not verify the installation folder. No files were removed." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Nyquest Fusion could not verify the installation folder. No files were removed." /SD IDOK
   Abort
 ok:
 FunctionEnd
 
-; Only remove shortcuts that still point to this copy of Gambit.
+; An update renames a Gambit shortcut to Nyquest Fusion only when it points
+; to this copy and no Nyquest Fusion shortcut is there yet. Others stay.
+; Push the old path, then the new path.
+Function RenameLink
+  Exch $7
+  Exch
+  Exch $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  IfFileExists "$0" 0 done
+  IfFileExists "$7" done
+  System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i.r2'
+  StrCmp $2 0 0 done
+  System::Call '$1->0(g "{0000010b-0000-0000-C000-000000000046}", *p .r3) i.r2'
+  StrCmp $2 0 0 closeLink
+  System::Call '$3->5(w r0, i 0) i.r2'
+  StrCmp $2 0 0 closeFile
+  System::Call '$1->3(w .r4, i 1024, p 0, i 0) i.r2'
+  StrCmp $2 0 0 closeFile
+  StrCmp $4 "${app}" 0 closeFile
+  System::Call '$3->2()'
+  System::Call '$1->2()'
+  ClearErrors
+  Rename "$0" "$7"
+  ClearErrors
+  Goto done
+closeFile:
+  System::Call '$3->2()'
+closeLink:
+  System::Call '$1->2()'
+done:
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+  Pop $7
+FunctionEnd
+
+; Only remove shortcuts that still point to this copy of Nyquest Fusion.
 Function un.RemoveLink
   Pop $0
   IfFileExists "$0" 0 done
@@ -367,6 +430,10 @@ Section "Uninstall"
   Delete "${app}"
   IfErrors inUse
   System::Call 'ole32::CoInitialize(p 0) i.r5'
+  Push "$DESKTOP\${link}"
+  Call un.RemoveLink
+  Push "$SMPROGRAMS\${link}"
+  Call un.RemoveLink
   Push "$DESKTOP\Gambit.lnk"
   Call un.RemoveLink
   Push "$SMPROGRAMS\Gambit.lnk"
@@ -380,7 +447,7 @@ unreg:
   DeleteRegKey HKCU "${key}"
   Goto done
 inUse:
-  MessageBox MB_OK|MB_ICONSTOP "Close Gambit and try uninstalling again." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Close Nyquest Fusion and try uninstalling again." /SD IDOK
   SetErrorLevel 2
   Abort
 done:

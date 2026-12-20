@@ -31,7 +31,7 @@ function Add-GambitFile([string]$Source, [string]$Entry) {
 # Explicit allowlist. Never package an existing dist tree wholesale.
 $app = Join-Path $dist 'Gambit'
 $exe = Get-Item -LiteralPath (Join-Path $app 'Gambit.exe')
-if ($exe.VersionInfo.ProductVersion -ne $version) { throw 'Build Gambit before packaging.' }
+if ($exe.VersionInfo.ProductVersion -ne $version) { throw 'Build Nyquest Fusion before packaging.' }
 foreach ($file in @(
     'Gambit.exe','Gambit.ico','resources/app.asar','LICENSE','LICENSES.chromium.html','version',
     'chrome_100_percent.pak','chrome_200_percent.pak','d3dcompiler_47.dll','dxcompiler.dll','dxil.dll',

@@ -24,7 +24,7 @@ function fixture(t) {
     temp.remove();
   });
   const root = join(temp.path, 'Projects');
-  const mediaDir = join(temp.path, 'Downloads', 'Gambit');
+  const mediaDir = join(temp.path, 'Downloads', 'Nyquest Fusion');
   const host = { mediaDir, db: initial(), saves: 0, save() { this.saves++; } };
   const chat = current(host.db);
   chat.draft = 'Unrelated draft';

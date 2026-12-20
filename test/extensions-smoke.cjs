@@ -37,8 +37,8 @@ async function smoke(){
   const host=new Host({dir,vault:safeStorage,cli,readMeters:async()=>({}),dialog:{reviewExtension:async()=>true},
     api:{runApi:async({toolbox,prompt})=>{
       if(toolbox.tools[0].name.endsWith('read_test_code')){
-        assert.ok(prompt.includes('Gambit verified')&&!prompt.includes('Blue Knight'));
-        return {text:await toolbox.call(toolbox.tools[0].name,{})+'\nGambit verified'};
+        assert.ok(prompt.includes('Nyquest Fusion verified')&&!prompt.includes('Blue Knight'));
+        return {text:await toolbox.call(toolbox.tools[0].name,{})+'\nNyquest Fusion verified'};
       }
       const result=await toolbox.call(toolbox.tools[0].name,{name:'Blue Knight'});
       return {text:result,usage:{input:100,output:2}};

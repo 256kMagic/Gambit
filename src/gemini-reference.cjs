@@ -117,7 +117,7 @@ async function attachReference(web,{signal,reference,token,world,status}){
     if(state==='review'){
       reviewUntil??=Date.now()+120000;
       if(Date.now()>=reviewUntil||++reviewChecks>240)throw new ReferenceDialogTimeout();
-      if(!reviewing)status?.('Review Gemini’s “Creating content from images and files” dialog in this tab. Gambit will wait up to two minutes.');
+      if(!reviewing)status?.('Review Gemini’s “Creating content from images and files” dialog in this tab. Nyquest Fusion will wait up to two minutes.');
       reviewing=true;
       continue;
     }
@@ -129,6 +129,6 @@ async function attachReference(web,{signal,reference,token,world,status}){
     if(state!=='waiting'&&state!=='uploading')break;
     uploadChecks++;
   }
-  throw Error('Gambit could not verify the image attachment. The video prompt was not submitted.');
+  throw Error('Nyquest Fusion could not verify the image attachment. The video prompt was not submitted.');
 }
 module.exports={attachmentSelector,attachReference,ReferenceDialogTimeout};

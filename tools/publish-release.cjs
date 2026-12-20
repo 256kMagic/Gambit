@@ -1,5 +1,5 @@
 'use strict';
-// Publish dist/release/Gambit-Setup-<version>-x64.exe and its .sha256 file as
+// Publish dist/release/Nyquest-Fusion-Setup-<version>-x64.exe and its .sha256 file as
 // the GitHub Release for tag v<version>. Push the tag first.
 //
 //   node tools/publish-release.cjs [version]
@@ -18,7 +18,10 @@ const repo = /github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(execFileSync('git
 if (!repo) throw Error('origin is not a GitHub repository.');
 const tag = 'v' + version;
 const dir = path.join(root, 'dist', 'release');
-const setup = path.join(dir, 'Gambit-Setup-' + version + '-x64.exe');
+const setup = path.join(dir, 'Nyquest-Fusion-Setup-' + version + '-x64.exe');
+// Gambit 0.47.0 and earlier only recognise Gambit-Setup-*.exe, so each release
+// also carries the same installer under that name, with its own checksum file.
+const legacy = 'Gambit-Setup-' + version + '-x64.exe';
 const sum = setup + '.sha256';
 const notes = path.join(dir, 'notes-' + version + '.md');
 for (const file of [setup, sum, notes]) if (!fs.existsSync(file)) throw Error('Missing ' + path.relative(root, file));
@@ -46,16 +49,17 @@ function token() {
   let release = res.ok ? await res.json() : null;
   if (!release) {
     res = await fetch(api + '/releases', { method: 'POST', headers,
-      body: JSON.stringify({ tag_name: tag, name: 'Gambit ' + version, body: fs.readFileSync(notes, 'utf8'), draft: false, prerelease: false }) });
+      body: JSON.stringify({ tag_name: tag, name: 'Nyquest Fusion ' + version, body: fs.readFileSync(notes, 'utf8'), draft: false, prerelease: false }) });
     if (!res.ok) throw Error('GitHub refused to create the release (' + res.status + ').');
     release = await res.json();
     console.log('Created release', tag);
   } else console.log('Release', tag, 'already exists');
-  for (const file of [setup, sum]) {
-    const name = path.basename(file);
+  const uploads = [[path.basename(setup), () => fs.readFileSync(setup)], [path.basename(sum), () => fs.readFileSync(sum)],
+    [legacy, () => fs.readFileSync(setup)], [legacy + '.sha256', () => Buffer.from(actual + '  ' + legacy + '\n')]];
+  for (const [name, body] of uploads) {
     if (release.assets?.some(a => a.name === name)) { console.log('Already attached', name); continue; }
     const url = release.upload_url.replace(/\{.*$/, '') + '?name=' + encodeURIComponent(name);
-    const up = await fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/octet-stream' }, body: fs.readFileSync(file) });
+    const up = await fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/octet-stream' }, body: body() });
     if (!up.ok) throw Error('Upload failed for ' + name + ' (' + up.status + ').');
     console.log('Attached', name, (await up.json()).size, 'bytes');
   }

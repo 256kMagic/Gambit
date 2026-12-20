@@ -35,7 +35,7 @@ function makeHost(t) {
     readMeters: async () => ({}),
     push: (name, data) => events.push([name, structuredClone(data)])
   });
-  // The fixture folder is inside Gambit's own repository. Undo snapshots have their own tests.
+  // The fixture folder is inside Nyquest Fusion's own repository. Undo snapshots have their own tests.
   host.db.prefs.checkpoints = false;
   return { host, tmp, calls, dialog, backend, events, vault, getSaves: () => saves };
 }

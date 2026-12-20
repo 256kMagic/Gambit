@@ -113,7 +113,7 @@ function createProject(root, name) {
 }
 function verifyMarker(dir) {
   const data = JSON.parse(textFile(path.join(dir, marker), 1024));
-  check(data?.app === 'Gambit' && data.version === 1, 'This folder is not a Gambit project.');
+  check(data?.app === 'Gambit' && data.version === 1, 'This folder is not a Nyquest Fusion project.');
   return dir;
 }
 function verifyProject(dir) {
@@ -196,7 +196,7 @@ function saveBrief(dir, text, previousText) {
   const temp = path.join(project, '.gambit-brief.pending');
   const conflict = 'Brief.md changed outside this edit. Reload the brief before saving.';
   check(readBrief(project) === previousText, conflict);
-  // A fixed exclusive pending file serializes Gambit writers. A pending file
+  // A fixed exclusive pending file serializes Nyquest Fusion writers. A pending file
   // left by a crash stays intact so its contents can be recovered.
   check(!stat(temp), 'Another brief save is pending. Check .gambit-brief.pending before retrying.');
   const fd = fs.openSync(temp, 'wx', 0o600);

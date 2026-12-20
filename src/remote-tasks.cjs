@@ -1,24 +1,24 @@
 'use strict';
 // Tasks from Telegram. Text sent to the bot from the configured private chat
-// goes to one Gambit chat, the Telegram chat, as if typed there. It runs with
+// goes to one Nyquest Fusion chat, the Telegram chat, as if typed there. It runs with
 // that chat's assistant, folder and access, which start as a scratch chat with
-// no project and are changed only in Gambit. Approvals still ask as usual, and
-// High-risk commands still need Gambit. Only replies to these tasks are sent
+// no project and are changed only in Nyquest Fusion. Approvals still ask as usual, and
+// High-risk commands still need Nyquest Fusion. Only replies to these tasks are sent
 // back to Telegram.
 const { labels, providers, thread } = require('./core.cjs');
 const inbox = require('./inbox.cjs');
 
 const NAMES = { codex: 'codex', claude: 'claude', 'claude code': 'claude', antigravity: 'antigravity', agy: 'antigravity', gemini: 'antigravity',
   openai: 'openai', gpt: 'openai', chatgpt: 'openai', anthropic: 'anthropic', grok: 'xai', xai: 'xai', nyquest: 'nyquest', local: 'local' };
-const HELP = ['Gambit tasks from Telegram',
-  'Send any message to give it to the assistant in your Telegram chat in Gambit.',
+const HELP = ['Nyquest Fusion tasks from Telegram',
+  'Send any message to give it to the assistant in your Telegram chat in Nyquest Fusion.',
   '/new [task] start a fresh Telegram chat (same assistant and project)',
   '/use codex|claude|antigravity|openai|anthropic|grok|nyquest|local',
   '/status what is running and waiting',
-  '/inbox what needs you in Gambit',
+  '/inbox what needs you in Nyquest Fusion',
   '/last send the last reply again',
   '/stop stop the current task',
-  'Project folder and access are set on the Telegram chat in Gambit.'].join('\n');
+  'Project folder and access are set on the Telegram chat in Nyquest Fusion.'].join('\n');
 
 function plain(text, max) {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim();
@@ -89,7 +89,7 @@ class RemoteTasks {
     if (!id || !providers.includes(id)) return this.say('Choose one of: codex, claude, antigravity, openai, anthropic, grok, nyquest, local.');
     const chat = this.chat() || this.create('', null);
     if (this.busy(chat)) return this.say('Still working on the last task. Send /stop first.');
-    if (!this.host.view().connections[id]?.available) return this.say(labels[id] + ' is not set up in Gambit. Open Connections there first.');
+    if (!this.host.view().connections[id]?.available) return this.say(labels[id] + ' is not set up in Nyquest Fusion. Open Connections there first.');
     chat.id = id;
     delete chat.native;
     this.host.save();
@@ -112,7 +112,7 @@ class RemoteTasks {
   }
   async task(text, fresh) {
     const host = this.host;
-    if (host.exclusive) return this.say('Gambit is running a Swarm, plan or media job. Try again when it finishes.');
+    if (host.exclusive) return this.say('Nyquest Fusion is running a Swarm, plan or media job. Try again when it finishes.');
     let chat = fresh ? null : this.chat();
     if (this.busy(chat)) return this.say('Still working on the last task. Send /stop to stop it, or wait for the reply.');
     if (!chat) chat = this.create(text, null);

@@ -28,10 +28,10 @@ function inputs(file) {
 }
 
 async function archive(stage) {
-  // Gambit's license and notices travel with the app (Apache-2.0 section 4).
+  // Nyquest Fusion's license and notices travel with the app (Apache-2.0 section 4).
   const files = [packageFile, path.join(root, 'LICENSE'), path.join(root, 'NOTICE'), path.join(root, 'src'), path.join(root, 'vendor')].flatMap(inputs);
   assert.equal(manifest.main, 'src/main.cjs');
-  assert(files.includes(path.join(root, manifest.main)), 'Missing Gambit main process');
+  assert(files.includes(path.join(root, manifest.main)), 'Missing Nyquest Fusion main process');
   const target = path.join(stage, 'app.asar');
   await asar.createPackageFromFiles(root, target, files);
   assert.equal(asar.listPackage(target).length, files.length);
@@ -45,7 +45,7 @@ async function archive(stage) {
 }
 
 function icons(stage) {
-  const source = path.join(root, 'branding', 'theme-icons', 'ink.ico');
+  const source = path.join(root, 'branding', 'fusion', 'ink.ico');
   const bytes = fs.readFileSync(source);
   const ico = Data.IconFile.from(bytes);
   assert.deepEqual(ico.icons.map(i=>i.data.width),[16,20,24,32,40,48,64,96,128,256]);
@@ -62,8 +62,8 @@ function executable(stage) {
   version.setFileVersion(manifest.version, 1033);
   version.setProductVersion(manifest.version, 1033);
   version.setStringValues({ lang: 1033, codepage: 1200 }, {
-    CompanyName: manifest.author?.name || manifest.author || 'Gambit',
-    ProductName: 'Gambit', FileDescription: 'Gambit', InternalName: 'Gambit.exe',
+    CompanyName: manifest.author?.name || manifest.author || 'Nyquest Fusion',
+    ProductName: 'Nyquest Fusion', FileDescription: 'Nyquest Fusion', InternalName: 'Gambit.exe',
     OriginalFilename: 'Gambit.exe', LegalCopyright: manifest.copyright || '',
     FileVersion: manifest.version, ProductVersion: manifest.version,
   });
@@ -83,7 +83,7 @@ async function build() {
     directory(path.join(out, 'resources'));
     directory(path.join(out, 'marks'));
     for (const id of Object.keys(require('./src/appearance.cjs').colors)) {
-      const bytes = fs.readFileSync(path.join(root,'branding','theme-icons',id+'.ico'));
+      const bytes = fs.readFileSync(path.join(root,'branding','fusion',id+'.ico'));
       assert.equal(Data.IconFile.from(bytes).icons.length,10);
       assert(fs.existsSync(path.join(root,'src','marks',id+'.png')));
       const target = path.join(out,'marks',id+'.ico');
@@ -105,7 +105,7 @@ async function build() {
     fs.renameSync(path.join(stage, 'Gambit.exe'), path.join(out, 'Gambit.exe'));
     fs.renameSync(path.join(stage, 'Gambit.ico'), path.join(out, 'Gambit.ico'));
     fs.renameSync(path.join(stage, 'app.asar'), path.join(out, 'resources', 'app.asar'));
-    console.log(`Gambit ${manifest.version} (unsigned) built at ${out}. Keep this folder together.`);
+    console.log(`Nyquest Fusion ${manifest.version} (unsigned) built at ${out}. Keep this folder together.`);
   } finally {
     assert.equal(path.dirname(fs.realpathSync(stage)), fs.realpathSync(dist));
     assert(path.basename(stage).startsWith('.relay-build-'));

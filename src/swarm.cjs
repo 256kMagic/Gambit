@@ -10,7 +10,7 @@ const worktrees = require('./worktrees.cjs');
 // Where a run gets its source and brief (0.46). A library project works as
 // before. A chat with a plain folder uses that folder as the source, and a chat
 // without one can run read-only. Runs outside a project keep their task folders
-// and reports in a private store in the Gambit profile.
+// and reports in a private store in the Nyquest Fusion profile.
 const STORE = 'Swarm runs';
 function runContext(host) {
   const chat = current(host.db);
@@ -31,7 +31,7 @@ function store(host) {
       projects.createProject(host.dir, STORE);
     }
     return projects.verifyProject(dir);
-  } catch { throw Error('Gambit could not prepare its private Swarm folder in your profile.'); }
+  } catch { throw Error('Nyquest Fusion could not prepare its private Swarm folder in your profile.'); }
 }
 function hasGit(source) {
   try { return !!source && worktrees.hasCommits(source); } catch { return false; }
@@ -210,7 +210,7 @@ function recover(db) {
       if (item && pending.has(item.status)) {
         item.status = 'interrupted';
         item.ended = now;
-        item.error = 'Gambit closed during this run. Check saved files and usage before retrying.';
+        item.error = 'Nyquest Fusion closed during this run. Check saved files and usage before retrying.';
         delete item.detail;
       }
     }

@@ -1,6 +1,6 @@
 'use strict';
 
-// Zero-dependency static verifier for Gambit:
+// Zero-dependency static verifier for Nyquest Fusion:
 // 1. Syntax-checks all .cjs and .js files across src/, test/, and tools/.
 // 2. Validates every local <script> and <link> asset referenced in src/index.html.
 // 3. Detects duplicate top-level bindings across classic renderer scripts in src/index.html.
@@ -119,8 +119,8 @@ for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
 // Verify package.json version matches README.md, SETUP.md, and START-HERE.txt.
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-if (!readme.includes('Gambit ' + pkg.version)) {
-  errors.push(`Version mismatch: package.json is ${pkg.version}, but README.md does not mention "Gambit ${pkg.version}".`);
+if (!readme.includes('Nyquest Fusion ' + pkg.version)) {
+  errors.push(`Version mismatch: package.json is ${pkg.version}, but README.md does not mention "Nyquest Fusion ${pkg.version}".`);
 }
 const setup = fs.readFileSync(path.join(root, 'SETUP.md'), 'utf8');
 if (!setup.includes('v' + pkg.version)) {
@@ -148,6 +148,15 @@ if (fs.existsSync(path.join(root, 'NOTICE'))) {
     if (/license|notice/i.test(entry)) continue;
     const ref = 'vendor/' + entry + (fs.statSync(path.join(root, 'vendor', entry)).isDirectory() ? '/' : '');
     if (!notice.includes(ref)) errors.push('NOTICE does not list ' + ref + '.');
+  }
+}
+// README pictures: every one it shows exists, and none sits unused. Regenerate with npm run screenshots.
+{
+  const shown = [...readme.matchAll(/(?:!\[[^\]]*\]\(|<img src=")([^)"\s]+\.(?:png|svg))/g)].map(m => m[1]);
+  for (const file of shown) if (!fs.existsSync(path.join(root, file))) errors.push('README.md shows ' + file + ', which does not exist. Run npm run screenshots.');
+  const folder = path.join(root, 'docs', 'screenshots');
+  if (fs.existsSync(folder)) for (const name of fs.readdirSync(folder)) {
+    if (name.endsWith('.png') && !shown.includes('docs/screenshots/' + name)) errors.push('docs/screenshots/' + name + ' is not used in README.md.');
   }
 }
 if (!/^## Code signing policy$/m.test(readme) || !/^### Privacy statement$/m.test(readme)) {

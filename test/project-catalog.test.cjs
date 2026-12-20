@@ -142,7 +142,7 @@ test('opening a project resumes only its own conversation and leaves the previou
   assert.equal((await reloaded.command('projects')).items.find(p=>p.key===key).chats,2);
 });
 
-test('an existing Gambit chat for a working folder is retained on import and resumes under the same key',async t => {
+test('an existing Nyquest Fusion chat for a working folder is retained on import and resumes under the same key',async t => {
   const f = await fixture(t);
   const source = f.folder('Original');
   f.dialog.directory = async () => source;

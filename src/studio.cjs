@@ -27,7 +27,7 @@ function settings(host,{key='',remove,budget}) {
 }
 function verifyFolder(dir) {
   const stat=fs.lstatSync(dir);
-  check(stat.isDirectory()&&!stat.isSymbolicLink(),'Check your Gambit downloads folder.');
+  check(stat.isDirectory()&&!stat.isSymbolicLink(),'Check your Nyquest Fusion downloads folder.');
 }
 function localAsset(host,index) {
   const asset=current(host.db).turns[index]?.asset;
@@ -39,7 +39,7 @@ function localAsset(host,index) {
   const stat=fs.lstatSync(file,{throwIfNoEntry:false});
   check(stat?.isFile()&&!stat.isSymbolicLink()&&stat.size<=64*1024*1024,'The file has moved or is unavailable.');
   const bytes=fs.readFileSync(file);
-  check(hash(bytes)===asset.hash,'This file changed outside Gambit. Check it in Downloads.');
+  check(hash(bytes)===asset.hash,'This file changed outside Nyquest Fusion. Check it in Downloads.');
   return {file,bytes,mime:formats[path.extname(file).slice(1)]};
 }
 async function make(host,{model,prompt,duration,aspectRatio,uuid}) {

@@ -1,5 +1,5 @@
 'use strict';
-// Gambit is developed on more than one PC. Before an installer is prepared or
+// Nyquest Fusion is developed on more than one PC. Before an installer is prepared or
 // published, make sure this copy has every commit and tag on GitHub, has no
 // uncommitted changes, and that the version is not already taken by a release
 // made elsewhere.

@@ -1,10 +1,17 @@
-Gambit
+Nyquest Fusion
 Copyright 2026 Michael Simpson
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Releases before 0.48.0 were called Gambit.
 
-Gambit includes the following third-party software, unmodified, in vendor/.
-Each keeps its own license, which is included next to it.
+The Nyquest Fusion logo, app tiles and icons in branding/fusion/ and src/marks/
+are original artwork for this project, under the same license. The wordmark
+(branding/fusion/nyquest-fusion-wordmark.svg) uses the Space Grotesk typeface
+by Florian Karsten, under the SIL Open Font License 1.1, converted to outlines;
+no font files are included.
+
+Nyquest Fusion includes the following third-party software, unmodified, in
+vendor/. Each keeps its own license, which is included next to it.
 
 DOMPurify 3.4.15 (vendor/purify.min.js)
   Copyright Cure53 and other contributors.
@@ -49,9 +56,9 @@ the build as LICENSE and LICENSES.chromium.html.
 
 Codex, ChatGPT, OpenAI, Claude, Anthropic, Google, Gemini, Antigravity, Grok,
 xAI, Telegram, Colab and other product names are trademarks of their owners.
-Gambit draws simple marks for them only to identify each service; the Apache
-License grants no rights to those names or marks.
+Nyquest Fusion draws simple marks for them only to identify each service; the
+Apache License grants no rights to those names or marks.
 
-Optional tools that Gambit can install separately (document, media, terminal
-and Colab helpers) are not part of this repository; each keeps its own license
-and notices where it is installed.
+Optional tools that Nyquest Fusion can install separately (document, media,
+terminal and Colab helpers) are not part of this repository; each keeps its own
+license and notices where it is installed.

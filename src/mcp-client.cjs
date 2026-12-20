@@ -6,12 +6,12 @@
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { version } = require('../package.json');
-const clientInfo = { name: 'Gambit', version };
+const clientInfo = { name: 'Nyquest Fusion', version };
 const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_WIRE = 2 * 1024 * 1024;
 const MAX_TEXT = 65536;
-// Some large registries include output schemas that Gambit does not keep.
+// Some large registries include output schemas that Nyquest Fusion does not keep.
 // Allow a larger tools/list page, while retaining at most MAX_WIRE in total.
 const wireLimit = method => method === 'tools/list' ? 4 * 1024 * 1024 : MAX_WIRE;
 const invalid = 'Invalid response from the MCP server.';

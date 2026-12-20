@@ -44,7 +44,7 @@ function fixture(t) {
   function open(folder = dir) {
     const host = new Host({ dir: folder, vault, cli, api, dialog, readMeters: async () => ({}),
       push: (name, data) => events.push([name, structuredClone(data)]) });
-    // The fixture folder is inside Gambit's own repository. Undo snapshots have their own tests.
+    // The fixture folder is inside Nyquest Fusion's own repository. Undo snapshots have their own tests.
     host.db.prefs.checkpoints = false;
     const cmd = host.command.bind(host);
     const preview = text => cmd('preview', { text });
@@ -688,7 +688,7 @@ test('a damaged or missing profile reopens from the newest readable backup and k
   assert.equal(fs.readFileSync(host.profile, 'utf8'), 'unreadable');
 });
 
-test('Gambit themes and pinned tools survive restart and preserve limits and drafts', async t => {
+test('Nyquest Fusion themes and pinned tools survive restart and preserve limits and drafts', async t => {
   const {cmd,open}=fixture(t);
   const old=await cmd('view');
   await cmd('draft',{uuid:old.chat.uuid,text:'keep my draft'});

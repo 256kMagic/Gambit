@@ -41,15 +41,15 @@ const colabUI=(()=>{
     const path=p.hasFolder?'<p class="path">'+esc(state.chat.folder)+'</p>':'<p>Choose a project folder first to keep one notebook across its chats. You can still use a scratchpad in this chat.</p>';
     const form=p.hasFolder?'<label>Colab notebook URL<input id="cloudUrl" autocomplete="off" spellcheck="false" placeholder="https://colab.research.google.com/drive/…" value="'+esc(p.url)+'" '+(s.connected?'readonly':'')+'></label>'+
       '<label>Notebook label · optional<input id="cloudName" maxlength="100" autocomplete="off" placeholder="Project analysis" value="'+esc(p.label)+'" '+(s.connected?'readonly':'')+'></label>'+
-      '<p>Use an existing Drive notebook. Gambit stores the link on this PC. Linking never uploads your project files or starts a runtime.</p>':'';
+      '<p>Use an existing Drive notebook. Nyquest Fusion stores the link on this PC. Linking never uploads your project files or starts a runtime.</p>':'';
     modal('Project notebook','<div class="colabPanel cloudGrid"><section><div class="eyebrow">Project folder</div>'+path+form+
       (status?'<p class="notice warn">'+esc(status)+'</p>':'')+
       (s.connected||s.otherProject?btn('colabDisconnect','plug',s.otherProject?'Disconnect other project':'Disconnect local server','outline'):'')+
       '</section><section class="cloudGuide"><div class="eyebrow">Colab hosted compute</div><strong>'+esc(balance(s))+'</strong><small>'+esc(reading(s))+'</small>'+
-      '<p>'+esc(totals(p))+'</p><ol><li>Connect the server in Gambit and open Colab. Check the notebook and your Ultra account.</li>'+
+      '<p>'+esc(totals(p))+'</p><ol><li>Connect the server in Nyquest Fusion and open Colab. Check the notebook and your Ultra account.</li>'+
       '<li>In Colab, choose <b>Connect to a hosted runtime</b>. Use <b>Change runtime type</b> to pick CPU or GPU.</li>'+
-      '<li>Choose tools in Gambit and review each call. Release compute in Colab with <b>Disconnect and delete runtime</b> when done.</li></ol>'+
-      '<small>Google Cloud runtimes use separate billing. The local server only connects Gambit to your notebook.</small></section></div>',
+      '<li>Choose tools in Nyquest Fusion and review each call. Release compute in Colab with <b>Disconnect and delete runtime</b> when done.</li></ol>'+
+      '<small>Google Cloud runtimes use separate billing. The local server only connects Nyquest Fusion to your notebook.</small></section></div>',
       btn('ext:colab','plug','Colab tools','outline')+
       (!p.hasFolder?btn('setFolder','folder','Choose folder','primary'):s.connected?'':(p.linked?btn('colabUnlink','','Unlink','outline'):'')+btn('colabLink','check','Save notebook','primary')),true);
     const root=$('.cloudGrid');
@@ -75,7 +75,7 @@ const colabUI=(()=>{
     const field=(name,id,num,hint)=>'<label>'+name+'<input autocomplete="off" inputmode="decimal" type="number" min="0" step="any" id="'+id+'" value="'+esc(num)+'" placeholder="'+hint+'"></label>';
     modal('Colab usage and limits','<div class="colabPanel'+(s.warning?' hot':'')+'">'+
       (s.warning?'<div class="notice warn">'+esc(banner(s))+'. Check Colab before starting more work.</div>':'')+
-      '<div class="colabStats"><div><small>Gambit · today</small><strong>'+esc(calls(s))+'</strong>'+pct(s.ratio)+
+      '<div class="colabStats"><div><small>Nyquest Fusion · today</small><strong>'+esc(calls(s))+'</strong>'+pct(s.ratio)+
       '<small>'+fmt(s.connections)+' browser connection attempts</small></div>'+
       '<div><small>Colab · manual reading</small><strong>'+esc(balance(s))+'</strong>'+pct(s.used)+
       '<small>'+esc(reading(s))+'</small></div></div>'+

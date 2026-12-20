@@ -9,11 +9,9 @@
 /branding/windows/
 /branding/options.png
 /branding/pack.cjs
-/branding/rook-series/*
-!/branding/rook-series/icons/
-/branding/rook-series/icons/*
-!/branding/rook-series/icons/11-gambit.svg
-/branding/theme-icons/preview.png
+/branding/rook-series/
+/branding/theme-icons/
+/branding/fusion/concepts/
 node_modules/
 *.zip
 *.asar

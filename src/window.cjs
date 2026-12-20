@@ -14,7 +14,7 @@ function nativeDialogs(win) {
     directory: async () => (await pick(['openDirectory']))[0],
     executable: async () => (await pick(['openFile'], [{name:'MCP executable',extensions:['exe']}]))[0],
     reviewExtension: async ({message,detail,button}) => {
-      const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit · Plugins & MCP',
+      const result=await dialog.showMessageBox(win,{type:'question',title:'Nyquest Fusion · Plugins & MCP',
         message,detail,buttons:['Cancel',button],defaultId:0,cancelId:0,noLink:true});
       return result.response===1;
     },
@@ -22,7 +22,7 @@ function nativeDialogs(win) {
     images: () => pick(['openFile','multiSelections'],[{name:'Pictures',extensions:['png','jpg','jpeg','gif','webp']}]),
     importFile: async () => (await pick(['openFile'], [{name:'Conversations',extensions:['json','jsonl','ndjson','md','txt','markdown']}]))[0],
     exportFile: async content => {
-      const d = await dialog.showSaveDialog(win,{defaultPath:'Gambit conversation.md', filters:[{name:'Markdown',extensions:['md']}]});
+      const d = await dialog.showSaveDialog(win,{defaultPath:'Nyquest Fusion conversation.md', filters:[{name:'Markdown',extensions:['md']}]});
       if (d.canceled) return false;
       fs.writeFileSync(d.filePath, content, 'utf8');
       return true;
@@ -37,7 +37,7 @@ async function createWindow(host, show = true) {
   const place = show && host.dir ? require('./window-state.cjs').load(host.dir, require('electron').screen.getAllDisplays()) : {};
   const win = new BrowserWindow({
     width: place.width || 1440, height: place.height || 940, ...(place.x === undefined ? {} : { x: place.x, y: place.y }), minWidth: 870, minHeight: 620, show: false, frame: false,
-    title: 'Gambit', backgroundColor:colors[mode], icon:path.join(__dirname,'marks',mode+'.png'),
+    title: 'Nyquest Fusion', backgroundColor:colors[mode], icon:path.join(__dirname,'marks',mode+'.png'),
     webPreferences: { preload:path.join(__dirname,'preload.cjs'), sandbox:true, offscreen:!show,
       contextIsolation:true, nodeIntegration:false, webSecurity:true, devTools:!app.isPackaged }
   });
@@ -91,12 +91,12 @@ async function createWindow(host, show = true) {
         case 'openLink': {
           const local=require('./preview.cjs').loopbackUrl(data);
           if(local)return { value:previews.open(host.db.active,local) };
-          // Ask each time unless the user chose to remember Gambit's viewer or their browser.
+          // Ask each time unless the user chose to remember Nyquest Fusion's viewer or their browser.
           const url=webLink(data);
           let target=host.db.prefs.linkTarget||'ask';
           if(target==='ask'){
-            const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Open in Gambit','Open in browser'],
-              defaultId:1,cancelId:0,message:'Open '+new URL(url).hostname+'?',detail:url+'\n\nThe Gambit viewer keeps its own temporary session, separate from your browser and from Gambit.',
+            const result=await dialog.showMessageBox(win,{type:'question',title:'Nyquest Fusion',buttons:['Cancel','Open in Nyquest Fusion','Open in browser'],
+              defaultId:1,cancelId:0,message:'Open '+new URL(url).hostname+'?',detail:url+'\n\nThe Nyquest Fusion viewer keeps its own temporary session, separate from your browser and from Nyquest Fusion.',
               checkboxLabel:'Remember my choice (change it in Settings)'});
             target=[null,'gambit','browser'][result.response];
             if(target&&result.checkboxChecked)await host.command('linkTarget',{target});
@@ -114,16 +114,16 @@ async function createWindow(host, show = true) {
           if(!ready||!require('node:fs').existsSync(ready.file))throw Error('Download the update first.');
           if(host.workingCount)throw Error('Wait for running replies to finish before updating.');
           const updater=require('./updater.cjs');
-          // The installed copy updates in one step: Gambit closes, Setup shows
-          // only its progress and Gambit reopens where it was. A portable or
+          // The installed copy updates in one step: Nyquest Fusion closes, Setup shows
+          // only its progress and Nyquest Fusion reopens where it was. A portable or
           // source copy gets the full Setup, which installs a separate copy.
           const reopen=updater.copyKind()==='installed';
           if(!reopen){
-            const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Close and open Setup'],defaultId:1,cancelId:0,
-              message:'Close Gambit and open Setup for '+ready.version+'?',detail:'This copy is not the installed one, so Setup installs Gambit in your Programs folder. Open Gambit from the new shortcut afterwards. Chats and settings are shared.'});
+            const result=await dialog.showMessageBox(win,{type:'question',title:'Nyquest Fusion',buttons:['Cancel','Close and open Setup'],defaultId:1,cancelId:0,
+              message:'Close Nyquest Fusion and open Setup for '+ready.version+'?',detail:'This copy is not the installed one, so Setup installs Nyquest Fusion in your Programs folder. Open Nyquest Fusion from the new shortcut afterwards. Chats and settings are shared.'});
             if(result.response!==1)break;
           }
-          // Gambit stays open if the waiter could not start, and says where Setup is.
+          // Nyquest Fusion stays open if the waiter could not start, and says where Setup is.
           await updater.launchInstaller(ready.file,process.pid,undefined,process.execPath,{reopen});
           app.quit();
           break;
@@ -139,8 +139,8 @@ async function createWindow(host, show = true) {
     const count=host.workingCount??Number(!!host.active);
     if (!count) return;
     const result = dialog.showMessageBoxSync(win, {type:'question', buttons:['Keep working','Stop and close'],
-      defaultId:0, cancelId:0, message:count===1?'An assistant is working. Stop it and close Gambit?':
-        count+' requests are running. Stop all and close Gambit?',detail:'This includes work in background chats. Completed work may still count toward provider usage.'});
+      defaultId:0, cancelId:0, message:count===1?'An assistant is working. Stop it and close Nyquest Fusion?':
+        count+' requests are running. Stop all and close Nyquest Fusion?',detail:'This includes work in background chats. Completed work may still count toward provider usage.'});
     if (result !== 1) e.preventDefault();
     else if(host.stopAll)host.stopAll();
     else host.active?.abort();

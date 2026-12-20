@@ -535,7 +535,7 @@ async function watchResult({inspect,notify,pause,start,signal}, recovery) {
           issue = choice;
           if (choice !== 'waiting' && choice !== 'no-format' && choice !== 'unlinked') break;
         }
-        return manual(({unlinked:'Gambit could not verify which player opened the menu.',
+        return manual(({unlinked:'Nyquest Fusion could not verify which player opened the menu.',
           'no-format':'No matching download format was available.',changed:'The player or menu changed.',
           ambiguous:'Several possible downloads were found.'})[issue] || 'The download menu could not be verified.');
       }
@@ -628,7 +628,7 @@ async function runPage(web, {kind, prompt, signal, status, ready, imageReady, me
       } catch (error) {
         signal?.throwIfAborted();
         if (error instanceof references.ReferenceDialogTimeout) throw new GeminiPageError(error.message);
-        throw new GeminiPageError('Gambit could not verify the image attachment. The video prompt was not submitted.');
+        throw new GeminiPageError('Nyquest Fusion could not verify the image attachment. The video prompt was not submitted.');
       }
       check();
     }

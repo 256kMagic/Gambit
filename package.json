@@ -1,11 +1,11 @@
 {
-  "name": "gambit-workspace",
-  "version": "0.47.0",
-  "productName": "Gambit",
-  "description": "One local conversation across coding assistants and chat services",
+  "name": "nyquest-fusion",
+  "version": "0.48.0",
+  "productName": "Nyquest Fusion",
+  "description": "Many AI assistants in one local workspace: hand conversations between them or have them work together",
   "private": true,
   "license": "Apache-2.0",
-  "repository": "https://github.com/256kMagic/Gambit",
+  "repository": "https://github.com/Nyquest-ai/nyquest-fusion",
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
@@ -13,11 +13,13 @@
     "check": "node tools/check.cjs",
     "build": "node build.cjs",
     "smoke": "electron test/smoke.cjs",
-    "smoke:all": "node tools/run-smokes.cjs"
+    "smoke:all": "node tools/run-smokes.cjs",
+    "screenshots": "electron tools/screenshots.cjs"
   },
   "devDependencies": {
     "electron": "44.9.0",
     "@electron/asar": "3.4.1",
     "resedit": "1.7.2"
-  }
+  },
+  "homepage": "https://github.com/Nyquest-ai/nyquest-fusion"
 }

@@ -1,6 +1,6 @@
 'use strict';
 // "Open anything": Office, Markdown and CSV in the file viewer without Python,
-// and the Gambit viewer window for PDFs, local pages (scripts off) and links.
+// and the Nyquest Fusion viewer window for PDFs, local pages (scripts off) and links.
 // Electron, an isolated profile and synthetic fixtures only.
 const { app, safeStorage, BrowserWindow, session } = require('electron');
 const { join, resolve } = require('node:path');
@@ -173,7 +173,7 @@ async function run() {
   const view = link.webContents;
   const settled = () => new Promise(r => setTimeout(r, 400));
   await new Promise(r => view.once('did-finish-load', r));
-  assert.match(link.getTitle(), /^One · 127\.0\.0\.1:\d+ · Gambit viewer$/);
+  assert.match(link.getTitle(), /^One · 127\.0\.0\.1:\d+ · Nyquest Fusion viewer$/);
   await view.executeJavaScript('location.href="file:///C:/Windows/win.ini"').catch(() => {});
   await settled();
   assert.equal(view.getURL(), base + '/', 'local files stay out of reach');

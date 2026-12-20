@@ -100,7 +100,7 @@ async function smoke() {
     assert.equal(new Host(context).view().prefs.theme,theme);
   };
   await until('document.querySelector("#welcome")');
-  assert.equal(await run('document.title'),'Gambit');
+  assert.equal(await run('document.title'),'Nyquest Fusion');
   assert.equal(await run('document.body.dataset.theme'),'ink');
   const midnightMark=await logoFor('ink');
   await shot('home');

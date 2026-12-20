@@ -76,11 +76,11 @@ function attachNative(win, host, electron = require('electron'), load = loadPty)
         pty._agent?._conoutSocketWorker?.dispose?.();
         pty._agent?.inSocket?.destroy?.();
       });
-      return { token: owner.token, cwd: cwd === host.blank ? 'Gambit work folder' : cwd,
+      return { token: owner.token, cwd: cwd === host.blank ? 'Nyquest Fusion work folder' : cwd,
         model: args.includes('--model') ? args[args.indexOf('--model') + 1] : '', effort: saved?.effort || '' };
     } catch {
       if (session === owner) stop();
-      return { error: 'Could not start the terminal. Check the project folder, CLI and Gambit tools installation.' };
+      return { error: 'Could not start the terminal. Check the project folder, CLI and Nyquest Fusion tools installation.' };
     }
   }
   ipcMain.handle(channel, async (event, op, data) => {

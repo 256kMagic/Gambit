@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-label="Nyquest Fusion monochrome mark.">
+  <title>Nyquest Fusion Monochrome Mark</title>
+  <defs>
+    <mask id="mono-cut">
+      <rect width="128" height="128" fill="#ffffff"/>
+      <path d="M35 42 C48 52 57 64 70 71 L61 79 C48 70 40 58 28 49 Z" fill="#000000"/>
+    </mask>
+    <mask id="core-cut">
+      <rect width="128" height="128" fill="#ffffff"/>
+      <path d="M64 64 L74 56 L84 64 L74 72 Z" fill="#000000"/>
+    </mask>
+  </defs>
+
+  <g fill="#111827" mask="url(#core-cut)">
+    <g mask="url(#mono-cut)">
+      <path d="M22 86 C36 86 44 70 55 57 C63 48 73 45 87 48 L112 64 L78 64 C69 64 63 67 57 74 C47 87 38 100 22 100 A7 7 0 0 1 22 86 Z"/>
+      <path d="M22 57.5 H62 L76 64 L62 70.5 H22 A6.5 6.5 0 0 1 22 57.5 Z"/>
+    </g>
+    <path d="M22 28 C38 28 47 41 57 54 C63 61 69 64 78 64 L112 64 L87 80 C73 83 63 80 55 71 C44 58 36 42 22 42 A7 7 0 0 1 22 28 Z"/>
+    <path d="M68 48 L112 64 L68 80 L76 64 Z"/>
+  </g>
+</svg>

@@ -83,7 +83,7 @@ test('only validated, saved model settings reach native launch, without automati
   const { host, send, win, calls } = dummy();
   host.view = () => ({ chat: { folder: '' }, configs: { codex: { model: 'gpt-6.3-astra', effort: 'high' } } });
   const result = await send('start', { ...request, command: '/status\r', effort: 'max', model: 'unsafe' });
-  assert.equal(result.cwd, 'Gambit work folder');
+  assert.equal(result.cwd, 'Nyquest Fusion work folder');
   assert.equal(result.effort, 'high');
   assert.equal(result.model, 'gpt-6.3-astra');
   assert.deepEqual(calls[0].args, ['--model','gpt-6.3-astra','-c','model_reasoning_effort="high"']);
