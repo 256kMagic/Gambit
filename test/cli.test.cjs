@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const { discover, runCli, readQuota, configureAgy, loginStatus, launchLogin,
-  listModels, fallbackModels, cliModelArgs } = require('../src/cli.cjs');
+  listModels, fallbackModels, cliModelArgs, invocation } = require('../src/cli.cjs');
 
 const cwd = process.cwd();
 const prompt = 'string with & < > | $() --flag "quotes"\n漢字 🔭 ' + 'a'.repeat(40_000);
@@ -794,7 +794,6 @@ test('Grok Build runs headless with the prompt on stdin, its native tool list an
   assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--session-id') + 1], '11111111-1111-4111-8111-111111111111');
   await assert.rejects(runCli({ id: 'grok', prompt, cwd, accessLevel: 'read', session: { mode: 'resume', id: '22222222-2222-4222-8222-222222222222' } }), /did not finish/);
   assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--resume') + 1], '22222222-2222-4222-8222-222222222222');
-  await assert.rejects(runCli({ id: 'grok', prompt, cwd, images: [{ mime: 'image/png', data: 'iVBORw0KGgo=', name: 'a.png' }] }), /pictures to Grok Build/);
   assert.throws(() => cliModelArgs('grok', 'grok-4.6', 'high'), /Unsupported reasoning effort/);
   assert.deepEqual(cliModelArgs('grok', 'grok-4.6'), ['--model', 'grok-4.6']);
 });
@@ -812,6 +811,42 @@ const grokRun = (extra = [], stderr = '') => child => child.stdin.on('finish', (
   child.send({ type: 'result', subtype: 'success', is_error: false, result: extra.text || 'Done.', session_id: sid, usage: { inputTokens: 9983, outputTokens: 41 } });
   if (stderr) child.stderr.write(stderr);
   child.finish(0);
+});
+
+test('Grok Build gets pictures as ACP blocks in a private prompt file that is removed after the run', async t => {
+  const fsSync = require('node:fs');
+  let seen;
+  const calls = installMock(t, (child, call) => {
+    const file = call.args[call.args.indexOf('--prompt-file') + 1];
+    seen = { file, body: JSON.parse(fsSync.readFileSync(file, 'utf8')), exists: fsSync.existsSync(file) };
+    grokRun()(child);
+  });
+  const images = [{ mime: 'image/png', data: 'iVBORw0KGgo=', name: 'a.png' }, { mime: 'image/jpeg', data: '/9j/4AAQ', name: 'b.jpg' }];
+  const reply = await runCli({ id: 'grok', prompt: 'What is in these?', cwd, accessLevel: 'read', images });
+  assert.equal(reply.text, 'Done.');
+  const { args, input } = calls.at(-1);
+  assert.ok(!args.includes('-p'), '--prompt-file conflicts with -p');
+  assert.deepEqual(args.slice(2, 4), ['--output-format', 'stream-json']);
+  assert.match(path.basename(seen.file), /^prompt\.json$/);
+  assert.match(path.basename(path.dirname(seen.file)), /^gambit-grok-/);
+  assert.ok(!args.some(a => a.includes('iVBORw0KGgo')), 'pictures stay off the command line');
+  assert.equal(input, '');
+  assert.equal(seen.body.type, 'acp');
+  assert.equal(seen.body.content[0].type, 'text');
+  assert.match(seen.body.content[0].text, /read-only request[\s\S]*What is in these\?$/);
+  assert.deepEqual(seen.body.content.slice(1), [{ type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgo=' }, { type: 'image', mimeType: 'image/jpeg', data: '/9j/4AAQ' }]);
+  assert.ok(seen.exists);
+  assert.equal(fsSync.existsSync(path.dirname(seen.file)), false, 'the prompt file is deleted after the run');
+  for (const flag of ['--no-auto-update', '--no-subagents', '--no-memory']) assert.ok(args.includes(flag), flag);
+  assert.ok(args.includes('--deny'));
+  // An older Grok Build without --prompt-file gets a clear message, and the file is still removed.
+  installMock(t, (child, call) => {
+    seen = { file: call.args[call.args.indexOf('--prompt-file') + 1] };
+    child.stdin.on('finish', () => { child.stderr.write("error: unexpected argument '--prompt-file' found\n"); child.finish(2); });
+  });
+  await assert.rejects(runCli({ id: 'grok', prompt: 'Look', cwd, images: images.slice(0, 1) }), /This Grok Build version cannot read pictures/);
+  assert.equal(fsSync.existsSync(path.dirname(seen.file)), false);
+  assert.throws(() => invocation('grok', 'Look', '', false, '', undefined, false, undefined, undefined, images, []), /Pictures could not be prepared/);
 });
 
 test('Grok Build replies, sessions, usage and edits are read from its real stream-json lines', async t => {

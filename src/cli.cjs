@@ -11,7 +11,7 @@ const NO_AGY_IMAGES = 'The Antigravity CLI cannot read pictures. Switch to Claud
 // that process only; the user's own Grok, Claude and Cursor settings stay unchanged.
 const GROK_ISOLATION = Object.fromEntries(['CLAUDE', 'CURSOR'].flatMap(vendor =>
   ['AGENTS', 'HOOKS', 'MCPS', 'RULES', 'SKILLS'].map(cell => ['GROK_' + vendor + '_' + cell + '_ENABLED', 'false'])));
-const NO_GROK_IMAGES ='Gambit does not send pictures to Grok Build yet. Switch to Claude, Codex or an API assistant, or remove the pictures.';
+const OLD_GROK_IMAGES = 'This Grok Build version cannot read pictures. Update Grok Build, or remove the pictures.';
 
 const CLIS = {
   codex: { name: 'Codex', command: 'codex', override: 'RELAY_CODEX_PATH' },
@@ -396,10 +396,10 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a prompt.');
   checkSession(session);
   if (images.length && id === 'antigravity') throw new Error(NO_AGY_IMAGES);
-  if (images.length && id === 'grok') throw new Error(NO_GROK_IMAGES);
-  // Codex takes picture files. A comma could split a path into two values.
+  // Codex takes picture files and Grok Build one prompt file. A comma could split a path into two values.
   if (imageFiles.some(file => !localPath(file) || file.includes(','))) throw new Error('Pictures could not be prepared.');
-  const pictures = imageFiles.flatMap(file => ['--image', file]);
+  if (images.length && id === 'grok' && !(imageFiles.length === 1 && imageFiles[0].endsWith('.json'))) throw new Error('Pictures could not be prepared.');
+  const pictures = id === 'codex' ? imageFiles.flatMap(file => ['--image', file]) : [];
   const choice = cliModelArgs(id, model, effort);
   const resume = session?.mode === 'resume' ? session.id : '';
   if (full) {
@@ -451,8 +451,17 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
       ? 'You can read, search and edit files in this project, but you cannot run commands or use the web. '
       : 'This is a read-only request: you can read and search files in this project, but you cannot create, edit or delete files or run commands. ';
     if (scope) prompt = 'Gambit access for this reply: ' + scope + 'Never claim an action you did not perform with a tool; if something needs access you do not have, say so.\n\n' + prompt;
+    // Pictures need ACP content blocks. They go in a private .json prompt file,
+    // because base64 pictures would overflow the Windows command line.
+    let source = ['-p'];
+    if (images.length) {
+      require('node:fs').writeFileSync(imageFiles[0], JSON.stringify({ type: 'acp', content: [{ type: 'text', text: prompt },
+        ...images.map(i => ({ type: 'image', mimeType: i.mime, data: i.data }))] }), { flag: 'wx', mode: 0o600 });
+      source = ['--prompt-file', imageFiles[0]];
+      prompt = '';
+    }
     return {
-      args: ['-p', '--output-format', 'stream-json', '--no-auto-update', '--no-subagents', '--no-memory',
+      args: [...source, '--output-format', 'stream-json', '--no-auto-update', '--no-subagents', '--no-memory',
         ...(resume ? ['--resume', resume] : session?.id ? ['--session-id', session.id] : []),
         ...(full ? [] : ['--tools', 'read_file,grep,list_dir' + (edits ? ',search_replace,write' : ''), '--disable-web-search']),
         ...allow.flatMap(rule => ['--allow', rule]), ...deny.flatMap(rule => ['--deny', rule]), ...choice],
@@ -758,7 +767,11 @@ async function runCli(options) {
   const images = validRequestImages(options.images);
   if (!images.length) return runCliTurn(options, []);
   if (options.id === 'antigravity') throw new Error(NO_AGY_IMAGES);
-  if (options.id === 'grok') throw new Error(NO_GROK_IMAGES);
+  if (options.id === 'grok') {
+    const dir = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'gambit-grok-'));
+    try { return await runCliTurn(options, images, [path.join(dir, 'prompt.json')]); }
+    finally { try { require('node:fs').rmSync(dir, { recursive: true, force: true }); } catch {} }
+  }
   if (options.id !== 'codex') return runCliTurn(options, images);
   const temp = writeTemp(images);
   try { return await runCliTurn(options, images, temp.files); }
@@ -917,6 +930,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
         if (session?.mode === 'resume' && !activity && MISSING_SESSION.test(reason)) {
           throw Object.assign(new Error(CLIS[id].name + ' could not find its earlier session.'), { code: 'SESSION_MISSING' }, stats);
         }
+        if (id === 'grok' && images.length && /unexpected argument '--prompt-file'/i.test(reason)) throw Object.assign(new Error(OLD_GROK_IMAGES), stats);
         throw Object.assign(id === 'antigravity' ? agyFailure(reason, denied, finished) : failure(id, reason), stats);
       }
       // Grok can be refused an action and still say it did it. Say so under the reply.
