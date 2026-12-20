@@ -21,6 +21,8 @@ function git({ head = HEAD, branch = 'main', dirty = '', remote = HEAD, behind =
   };
   return { run, calls };
 }
+// A passing npm run verify recorded for HEAD and the version, unless a test says otherwise.
+const ok = v => () => ({ ok: true, commit: HEAD, version: v, dirty: false });
 const tag = (v, commit, annotated = true) => annotated
   ? [TAGOBJ + '\trefs/tags/v' + v, commit + '\trefs/tags/v' + v + '^{}'] : [commit + '\trefs/tags/v' + v];
 
@@ -33,22 +35,33 @@ test('versions compare numerically', () => {
 
 test('a new version from an up-to-date, clean main may be prepared', () => {
   const g = git({ tags: [...tag('0.25.1', OTHER), ...tag('0.17.1', OTHER, false)] });
-  assert.equal(check('0.25.2', { run: g.run }).latest, '0.25.1');
+  assert.equal(check('0.25.2', { run: g.run, verified: ok('0.25.2') }).latest, '0.25.1');
   assert.equal(g.calls[0], 'fetch --quiet --tags origin');
 });
 
 test('a PC behind GitHub, with uncommitted work or off main is stopped', () => {
-  assert.throws(() => check('0.25.2', { run: git({ behind: true, remote: OTHER }).run }), /GitHub has commits this PC does not \(origin\/main is bbbbbbb\)/);
-  assert.throws(() => check('0.25.2', { run: git({ dirty: ' M src/ui.js' }).run }), /uncommitted changes/);
-  assert.throws(() => check('0.25.2', { run: git({ branch: 'gambit/x' }).run }), /on gambit\/x/);
+  assert.throws(() => check('0.25.2', { run: git({ behind: true, remote: OTHER }).run, verified: ok('0.25.2') }), /GitHub has commits this PC does not \(origin\/main is bbbbbbb\)/);
+  assert.throws(() => check('0.25.2', { run: git({ dirty: ' M src/ui.js' }).run, verified: ok('0.25.2') }), /uncommitted changes/);
+  assert.throws(() => check('0.25.2', { run: git({ branch: 'gambit/x' }).run, verified: ok('0.25.2') }), /on gambit\/x/);
 });
 
 test('a version already released elsewhere, or not newer than the latest, is stopped', () => {
   const tags = [...tag('0.25.1', OTHER)];
-  assert.throws(() => check('0.25.1', { run: git({ tags }).run }), /already released from another commit/);
-  assert.throws(() => check('0.21.0', { run: git({ tags }).run }), /not newer than the latest tag on GitHub, v0\.25\.1/);
+  assert.throws(() => check('0.25.1', { run: git({ tags }).run, verified: ok('0.25.1') }), /already released from another commit/);
+  assert.throws(() => check('0.21.0', { run: git({ tags }).run, verified: ok('0.21.0') }), /not newer than the latest tag on GitHub, v0\.25\.1/);
   // Preparing again for a tag that is this commit is fine.
-  assert.doesNotThrow(() => check('0.25.1', { run: git({ tags: tag('0.25.1', HEAD) }).run }));
+  assert.doesNotThrow(() => check('0.25.1', { run: git({ tags: tag('0.25.1', HEAD) }).run, verified: ok('0.25.1') }));
+});
+
+test('preparing needs a passing npm run verify for this commit and version on a clean tree', () => {
+  const tags = tag('0.25.1', OTHER);
+  assert.throws(() => check('0.25.2', { run: git({ tags }).run, verified: () => null }), /Run npm run verify on this commit first/);
+  assert.throws(() => check('0.25.2', { run: git({ tags }).run, verified: () => ({ ok: false }) }), /no passing run/);
+  assert.throws(() => check('0.25.2', { run: git({ tags }).run, verified: () => ({ ok: true, commit: OTHER, version: '0.25.2' }) }), /was for bbbbbbb \(0\.25\.2\), not aaaaaaa \(0\.25\.2\)/);
+  assert.throws(() => check('0.25.2', { run: git({ tags }).run, verified: ok('0.25.1') }), /was for aaaaaaa \(0\.25\.1\)/);
+  assert.throws(() => check('0.25.2', { run: git({ tags }).run, verified: () => ({ ok: true, commit: HEAD, version: '0.25.2', dirty: true }) }), /was for uncommitted changes/);
+  // Publishing does not ask again; the installer was already prepared under this rule.
+  assert.doesNotThrow(() => check('0.25.2', { stage: 'publish', run: git({ tags: tag('0.25.2', HEAD) }).run, verified: () => null }));
 });
 
 test('publishing needs the GitHub tag to be this commit', () => {

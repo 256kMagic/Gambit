@@ -834,24 +834,8 @@ class Host {
       return {id,route};
     }
     if (op === 'catalog') return this.catalog(id);
-    if (op === 'search') {
-      const query = field(text, 200).trim().toLowerCase();
-      const results = [];
-      for (const t of db.threads) {
-        const match = value => value.toLowerCase().indexOf(query);
-        const index = query ? t.turns.findLastIndex(m => match(m.question) >= 0 || match(m.answer) >= 0) : -1;
-        let snippet = '';
-        if (index >= 0 || (query && match(t.notes) >= 0)) {
-          const item = t.turns[index];
-          const value = item ? (match(item.question) >= 0 ? item.question : item.answer) : t.notes;
-          const pos = match(value);
-          snippet = value.slice(Math.max(0, pos - 35), pos + query.length + 85);
-        } else if (match(t.title) < 0) continue;
-        results.push({uuid:t.uuid, title:t.title, index, snippet});
-        if (results.length === 100) break;
-      }
-      return results;
-    }
+    // Fuzzy over titles, messages, pinned notes and project memory (0.49).
+    if (op === 'search') return require('./message-search.cjs').search(db, field(text, 200));
     if (op === 'refresh') { await this.refresh(); return this.view(); }
     if (op === 'preview') {
       check(data.uuid===undefined||data.uuid===chat.uuid,'Chat changed. Preview again before sending.');
@@ -1046,6 +1030,8 @@ class Host {
           case 'projectDetach':case 'projectFiles':case 'swarmPublish':await workspace.command(this,op,data,staged);break;
           case 'mediaSettings': studio.settings(this,data); break;
           case 'colabSettings': colabUsage.settings(db,data); break;
+          case 'colabConfirmLow': colabUsage.confirmLow(db); break;
+          case 'colabReleased': colabUsage.released(db); break;
           case 'scheduleSave': this.scheduler.save(data); break;
           case 'projectCheck': projectChecks.save(this, chat, data); break;
           case 'inboxRead': for (const t of db.threads) delete t.unread; break;

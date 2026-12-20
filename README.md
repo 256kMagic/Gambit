@@ -17,7 +17,7 @@
 
 ![Nyquest Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Nyquest Maxwell 0.48.1 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Nyquest Maxwell 0.49.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Gambit is now Nyquest Maxwell.** Same app, new name and logo. Updating from Gambit keeps your chats, settings, projects and shortcuts. See [Coming from Gambit](#coming-from-gambit).
 
@@ -49,7 +49,7 @@ No project is needed, and Nyquest Maxwell remembers your team. See [Projects and
 
 ![Ctrl+K search showing chats, actions and swarm presets](docs/screenshots/search.png)
 
-**Ctrl + K** searches your chats, actions, assistants, models and settings in one place. The sidebar keeps the everyday places in view. **More** holds the rest.
+**Ctrl + K** searches your chats, messages, pinned notes, project memory, actions, assistants, models and settings in one place. It finds prefixes and typos, so `spendng` still finds Spending. The sidebar keeps the everyday places in view. **More** holds the rest.
 
 ## Tools, plugins and websites
 
@@ -130,6 +130,7 @@ npm run check        # static checks
 npm test             # unit tests
 npm run build        # dist\Gambit\Gambit.exe
 npm run smoke:all    # every packaged UI test; -- --filter swarm runs a subset
+npm run verify       # all of the above plus release-file and coverage checks; required before a release
 npm run screenshots  # regenerates the pictures in this README
 ```
 

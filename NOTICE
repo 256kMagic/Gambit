@@ -40,6 +40,11 @@ Mermaid 12.4.1 (vendor/mermaid.min.js)
   Mermaid's own third-party notices: vendor/mermaid-THIRD_PARTY_NOTICES
   https://github.com/mermaid-js/mermaid
 
+MiniSearch 7.2.0 (vendor/minisearch.js)
+  Copyright 2022 Luca Ongaro.
+  MIT License. License: vendor/minisearch-LICENSE.txt
+  https://github.com/lucaong/minisearch
+
 xterm.js and its fit addon (vendor/term/)
   Copyright (c) 2017-2019, The xterm.js authors; (c) 2014-2016, SourceLair
   Private Company; (c) 2012-2013, Christopher Jeffrey.

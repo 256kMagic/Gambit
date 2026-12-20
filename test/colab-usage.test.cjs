@@ -54,3 +54,101 @@ test('Unsaved Colab reservation prevents invocation and rolls back only its own 
   assert.throws(()=>reserve(h,'list_cells',now),/saving another change/);
   assert.equal(h.db.colab,undefined);
 });
+// Phase B (0.49): idle reminder, local estimate, cell-run cap, low-balance confirmation, bridge owner.
+const {remind,released,confirmLow}=require('../src/colab-usage.cjs');
+const minute=60000;
+test('Idle reminder fires once per idle stretch, follows the chosen window and can be turned off',()=>{
+  const h=fixture(),pushed=[];
+  h.push=(name,value)=>pushed.push(name);
+  assert.equal(status(h,now).idle,15);
+  assert.equal(remind(h,now),null);
+  reserve(h,'run_code_cell',now);
+  assert.equal(status(h,now).lastRunAt,now);
+  assert.equal(remind(h,now+14*minute),null);
+  assert.equal(status(h,now+15*minute).idleDue,true);
+  assert.deepEqual(remind(h,now+15*minute),{minutes:15,lastRunAt:now});
+  assert.equal(remind(h,now+40*minute),null,'only once until another cell runs');
+  assert.deepEqual(pushed,['colabUsage','colabUsage']);
+  reserve(h,'run_code_cell',now+41*minute);
+  assert.equal(remind(h,now+50*minute),null);
+  settings(h.db,{limit:null,allowance:null,remaining:null,idle:5},now);
+  assert.equal(remind(h,now+46*minute)?.minutes,5);
+  settings(h.db,{limit:null,allowance:null,remaining:null,idle:0},now);
+  reserve(h,'run_code_cell',now+60*minute);
+  assert.equal(remind(h,now+200*minute),null);
+  assert.equal(status(h,now+200*minute).idleDue,false);
+  for(const idle of [4,121,7.5,'15',null])assert.throws(()=>settings(h.db,{limit:null,allowance:null,remaining:null,idle},now),/5 to 120/);
+  released(h.db);
+  assert.equal(status(h,now).lastRunAt,null);
+});
+test('A failed save does not mark the reminder shown',()=>{
+  const h=fixture();
+  reserve(h,'run_code_cell',now);
+  h.save=()=>{throw Error('disk offline');};
+  assert.equal(remind(h,now+20*minute),null);
+  h.save=()=>{};
+  assert.equal(remind(h,now+20*minute)?.minutes,20);
+});
+test('The CU/hr estimate sits beside the manual balance and never changes it',()=>{
+  const h=fixture();
+  settings(h.db,{limit:null,allowance:100,remaining:90,tier:'T4',rate:2},now);
+  assert.equal(status(h,now).estimate,null,'no cell yet');
+  reserve(h,'list_cells',now);
+  assert.equal(status(h,now).estimate,null,'other tools do not start it');
+  reserve(h,'run_code_cell',now);
+  reserve(h,'run_code_cell',now+30*minute);
+  const s=status(h,now+90*minute);
+  assert.equal(s.estimate,3);
+  assert.equal(s.remaining,90);
+  assert.ok(Math.abs(s.used-10)<1e-9);
+  released(h.db);
+  assert.equal(status(h,now+90*minute).estimate,null);
+  for(const bad of [{tier:'H100'},{rate:0},{rate:-1},{rate:Infinity},{rate:'2'}])
+    assert.throws(()=>settings(h.db,{limit:null,allowance:100,remaining:90,...bad},now));
+});
+test('The daily cell-run cap stops cells but not other notebook tools',()=>{
+  const h=fixture();
+  settings(h.db,{limit:null,allowance:null,remaining:null,runLimit:2},now);
+  reserve(h,'run_code_cell',now);
+  reserve(h,'run_code_cell',now);
+  assert.equal(status(h,now).runCapped,true);
+  assert.throws(()=>reserve(h,'run_code_cell',now),/cell-run cap/);
+  reserve(h,'list_cells',now);
+  assert.equal(status(h,now).runs,2);
+  assert.equal(status(h,now+86400000).runs,0);
+  reserve(h,'run_code_cell',now+86400000);
+  for(const runLimit of [0,1.5,'3'])assert.throws(()=>settings(h.db,{limit:null,allowance:null,remaining:null,runLimit},now),/cell runs/);
+});
+test('A low balance on a GPU or TPU runtime waits for confirmation, once per reading and day',()=>{
+  const h=fixture();
+  settings(h.db,{limit:null,allowance:100,remaining:15,tier:'A100',rate:5},now);
+  assert.equal(status(h,now).low,true);
+  assert.equal(status(h,now).needsConfirm,true);
+  assert.throws(()=>reserve(h,'run_code_cell',now),/balance is low for a A100 runtime/);
+  reserve(h,'list_cells',now);
+  confirmLow(h.db,now);
+  reserve(h,'run_code_cell',now);
+  assert.throws(()=>reserve(h,'run_code_cell',now+86400000),/balance is low/,'a new day asks again');
+  confirmLow(h.db,now+86400000);
+  settings(h.db,{limit:null,allowance:100,remaining:12,tier:'A100',rate:5},now+86400000);
+  assert.throws(()=>reserve(h,'run_code_cell',now+86400000),/balance is low/,'a new reading asks again');
+  settings(h.db,{limit:null,allowance:100,remaining:12,tier:'CPU',rate:5},now);
+  assert.equal(status(h,now).needsConfirm,false,'CPU runtimes do not ask');
+  settings(h.db,{limit:null,allowance:100,remaining:50,tier:'L4',rate:5},now);
+  assert.equal(status(h,now).low,false);
+  settings(h.db,{limit:null,allowance:100,remaining:4,tier:'L4',rate:5},now);
+  assert.equal(status(h,now).low,true,'under one hour at the entered rate');
+  const empty=fixture();
+  assert.throws(()=>confirmLow(empty.db,now),/balance shown in Colab/);
+});
+test('Usage shows the bridge owner only while the bridge runs',()=>{
+  const h=fixture();
+  h.db.threads=[{uuid:'u1',title:'Train model',folder:'C:\\work\\vision',turns:[]}];
+  h.db.active='u1';
+  assert.equal(status(h,now).owner,null);
+  h.extensions.sessions.set('gambit-colab',{client:{connected:true},projectKey:'x'.repeat(64),items:{tools:[]},
+    owner:{uuid:'u1',id:'claude',folder:'C:\\work\\vision',connectedAt:now}});
+  assert.deepEqual(status(h,now).owner,{project:'vision',assistant:'Claude',chat:'Train model',connectedAt:now});
+  h.extensions.sessions.get('gambit-colab').client.connected=false;
+  assert.equal(status(h,now).owner,null);
+});

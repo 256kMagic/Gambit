@@ -29,6 +29,16 @@ After restarting, enter **/colab** and reconnect. Nyquest Maxwell remembers the 
 
 Enter your plan allowance and remaining Colab compute units (CCUs) from Google's Resources panel, then choose **Save limits**. Nyquest Maxwell dates this manual reading and flags it after a day. Tool counts cannot measure compute consumption. Check [Google AI Ultra benefits](https://support.google.com/googleone/answer/16286513?hl=en) and the [Colab FAQ](https://research.google.com/colaboratory/faq.html) for plan and runtime limits.
 
+### Runtime guardrails (0.49)
+
+Colab reports no runtime state or burn rate to Nyquest Maxwell, so these use what it can see: when cells ran, and numbers you copy from Colab.
+
+- **Idle reminder.** When no cell has run for 15 minutes, Nyquest Maxwell shows a reminder and a Windows notification, once per idle stretch. Choose 5 to 120 minutes, or Off, in **/colab usage**. After you use **Disconnect and delete runtime** in Colab, choose **I released the runtime in Colab** to stop the reminder.
+- **Local estimate.** Optionally choose the runtime type (CPU, T4, L4, A100 or TPU) and enter the CU/hr rate shown in Colab's Resources panel. Nyquest Maxwell multiplies it by the time since your first cell and shows the result beside your balance, labelled as an estimate. It never changes the balance you entered.
+- **Daily cell-run cap.** An optional limit on `run_code_cell` calls per day, separate from the cap on all notebook calls.
+- **Low-balance confirmation.** With a GPU or TPU runtime type and a low balance (at your warning threshold, at zero, or under one hour at the entered rate), cells wait until you check Colab and choose **I checked Colab · keep running today**. A new reading or a new day asks again.
+- **Bridge owner.** **/colab usage** and the sidebar card show which project and assistant hold the Colab connection, and for how long.
+
 **Windows setup** · Install Git and uv. In the source or extracted portable folder, run `.\tools\install-colab.ps1 -GambitOnly` in PowerShell. This verifies a pinned Google checkout and prepares an isolated Python 3.13 environment for Nyquest Maxwell without changing any provider settings. To also register the server with Antigravity, install `agy.exe` beside the Colab folder in `dist\tools` (portable build, `tools`) and run the same script without `-GambitOnly`. Existing conflicting entries are preserved. Restart Nyquest Maxwell, then use **/colab**. Normal use requires no terminal.
 
 ## Work directly in chat

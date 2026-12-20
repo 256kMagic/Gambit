@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.49.0': 'Ctrl + K forgives typos, and Colab reminds you about idle runtimes. ',
   '0.48.1': 'Fixes installing assistants from Connections. Gambit is now Nyquest Maxwell. ',
   '0.48.0': 'Gambit is now Nyquest Maxwell, with a new logo in every theme. ',
   '0.47.0': 'One-click updates that reopen where you left off, and a calmer layout. ',

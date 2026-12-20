@@ -1,6 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
-const {current}=require('./core.cjs');
+const path=require('node:path');
+const {current,labels}=require('./core.cjs');
 const {folderKey}=require('./workspace.cjs');
 
 // Only the user can supply a CCU reading. The browser bridge reports tool
@@ -55,9 +56,23 @@ function localDay(now){
   const t=new Date(now);
   return [t.getFullYear(),t.getMonth()+1,t.getDate()].join('-');
 }
+// Phase B guardrails (0.49). Colab reports no runtime state or burn rate, so
+// these use what Nyquest Maxwell sees: when cells were run, and a CU/hr rate
+// the user copies from Colab's Resources panel. The estimate is shown beside
+// the manual balance and never replaces it.
+const TIERS=['CPU','T4','L4','A100','TPU'];
+const IDLE_DEFAULT=15;
+const idleMinutes=data=>data.idle===undefined?IDLE_DEFAULT:data.idle;
+function owner(host,client){
+  const o=client?.owner;
+  if(!o)return null;
+  const chat=host.db.threads?.find(t=>t.uuid===o.uuid);
+  return {project:o.folder?path.basename(o.folder):'Scratchpad chat',assistant:labels[o.id]||o.id||'',
+    chat:chat?String(chat.title||'').slice(0,80):'',connectedAt:o.connectedAt||null};
+}
 function status(host,now=Date.now()){
   const data=host.db.colab||{}, today=data.day===localDay(now);
-  const calls=today?data.calls||0:0, connections=today?data.connections||0:0;
+  const calls=today?data.calls||0:0, connections=today?data.connections||0:0, runs=today?data.runs||0:0;
   const {limit=null,allowance=null,remaining=null,observedAt=null}=data;
   const ratio=limit?100*calls/limit:null;
   const used=allowance&&remaining!==null?Math.max(0,100*(1-remaining/allowance)):null;
@@ -69,13 +84,31 @@ function status(host,now=Date.now()){
   const running=!!client?.client.connected;
   const otherProject=running&&client.projectKey!==project.key;
   const connected=running&&!otherProject&&(client.notebookId||'')===project.notebookId;
-  return {installed:!!host.colabExe,connected,otherProject,
+  const idle=idleMinutes(data),lastRunAt=data.lastRunAt||null,runtimeSince=data.runtimeSince||null;
+  const idleFor=lastRunAt?Math.max(0,now-lastRunAt):0;
+  const {tier='',rate=null,runLimit=null}=data;
+  // Low balance: at or past the warning threshold, at zero, or under one hour at the entered rate.
+  const low=remaining!==null&&((used!==null&&used>=threshold)||remaining===0||(rate!==null&&remaining<rate));
+  const paid=!!tier&&tier!=='CPU';
+  const confirmed=!!data.lowConfirmed&&data.lowConfirmed.day===localDay(now)&&data.lowConfirmed.remaining===remaining;
+  return {installed:!!host.colabExe,connected,otherProject,owner:running?owner(host,client):null,
+    runs,runLimit,runCapped:runLimit!==null&&runs>=runLimit,
+    idle,lastRunAt,runtimeSince,idleFor,idleDue:!!(idle&&lastRunAt&&idleFor>=idle*60000),
+    tier,rate,estimate:rate!==null&&runtimeSince?Math.round(rate*Math.max(0,now-runtimeSince)/36e3)/100:null,
+    low,needsConfirm:low&&paid&&!confirmed,
     project:{...project,calls:counts?.calls||0,runs:counts?.runs||0,connections:counts?.connections||0},
     ready:connected&&!client.dirty&&!client.client.toolsChanged&&client.items.tools.some(t=>t.name!==openTool),
     calls,connections,limit,allowance,remaining,observedAt,stale,ratio,used,warning,
     capped:limit!==null&&calls>=limit};
 }
-function settings(db,{limit,allowance,remaining,confirmReading=false},now=Date.now()){
+function settings(db,{limit,allowance,remaining,confirmReading=false,runLimit=null,idle=IDLE_DEFAULT,tier='',rate=null},now=Date.now()){
+  if(runLimit!==null&&(!Number.isSafeInteger(runLimit)||runLimit<1||runLimit>100000))
+    throw Error('Enter a whole number of daily cell runs or leave the cap blank.');
+  if(idle!==0&&(!Number.isSafeInteger(idle)||idle<5||idle>120))
+    throw Error('Choose an idle reminder from 5 to 120 minutes, or turn it off.');
+  if(tier!==''&&!TIERS.includes(tier))throw Error('Choose a runtime type from the list.');
+  if(rate!==null&&(!Number.isFinite(rate)||rate<=0||rate>1000))
+    throw Error('Enter a positive CU/hr rate or leave it blank.');
   if(limit!==null&&(!Number.isSafeInteger(limit)||limit<1||limit>1000000))
     throw Error('Enter a whole number of daily tool calls or leave the cap blank.');
   if(allowance!==null&&(!Number.isFinite(allowance)||allowance<=0||allowance>10000000))
@@ -85,7 +118,31 @@ function settings(db,{limit,allowance,remaining,confirmReading=false},now=Date.n
   const previous=db.colab||{};
   const observedAt=remaining===null?null:
     (confirmReading===true||remaining!==previous.remaining)?now:previous.observedAt;
-  db.colab={...previous,limit,allowance,remaining,observedAt};
+  db.colab={...previous,limit,allowance,remaining,observedAt,runLimit,idle,tier,rate};
+}
+// The user ran a low-balance check in Colab and allows paid-runtime cells
+// for the rest of the day at this reading. A new reading asks again.
+function confirmLow(db,now=Date.now()){
+  const data=db.colab||{};
+  if(data.remaining===null||data.remaining===undefined)throw Error('Enter the balance shown in Colab first.');
+  db.colab={...data,lowConfirmed:{day:localDay(now),remaining:data.remaining}};
+}
+// The user released the hosted runtime in Colab: stop the reminder and the estimate.
+function released(db){
+  const data=db.colab||{};
+  db.colab={...data,lastRunAt:null,runtimeSince:null,remindedAt:null};
+}
+// Called once a minute. Returns a reminder to show when a runtime has had no
+// cell for the idle window, once per idle stretch, or null.
+function remind(host,now=Date.now()){
+  const data=host.db.colab;
+  const idle=data&&idleMinutes(data);
+  if(!idle||!data.lastRunAt||data.remindedAt===data.lastRunAt||now-data.lastRunAt<idle*60000)return null;
+  host.db.colab={...data,remindedAt:data.lastRunAt};
+  try{host.save();}catch{host.db.colab=data;return null;}
+  const minutes=Math.floor((now-data.lastRunAt)/60000);
+  host.push?.('colabUsage',status(host,now));
+  return {minutes,lastRunAt:data.lastRunAt};
 }
 // Reserve one call synchronously before dispatch, across all chats, to
 // prevent simultaneous approvals spending the same last slot. Failed or
@@ -94,6 +151,10 @@ function reserve(host,name,now=Date.now(),key){
   const snapshot=status(host,now);
   const opening=name===openTool;
   if(!opening&&snapshot.capped)throw Error('Colab daily tool cap reached. Review Colab usage or wait until local midnight.');
+  const running=name==='run_code_cell';
+  if(running&&snapshot.runCapped)throw Error('Colab daily cell-run cap reached. Review Colab usage or wait until local midnight.');
+  if(running&&snapshot.needsConfirm)
+    throw Error('Your Colab balance is low for a '+snapshot.tier+' runtime. Check it in Colab, then confirm in Colab usage and limits to keep running cells today.');
   if(host.lock&&!host.extensions.controller)throw Error('Nyquest Maxwell is saving another change. No Colab call was sent.');
   const previous=host.db.colab;
   // A background approval belongs to its originating project even after
@@ -105,9 +166,10 @@ function reserve(host,name,now=Date.now(),key){
   const next={calls:(counts?.calls||0)+Number(!opening),runs:(counts?.runs||0)+Number(name==='run_code_cell'),
     connections:(counts?.connections||0)+Number(opening)};
   host.db.colab={...previous,day,byProject:{...byProject,[key]:next},calls:snapshot.calls+Number(!opening),
-    connections:snapshot.connections+Number(opening)};
+    connections:snapshot.connections+Number(opening),runs:snapshot.runs+Number(running),
+    ...(running&&{lastRunAt:now,runtimeSince:previous?.runtimeSince||now})};
   try {host.save();}
   catch(e){if(previous)host.db.colab=previous;else delete host.db.colab;throw e;}
   host.push?.('colabUsage',status(host,now));
 }
-module.exports={status,settings,reserve,projectKey,target,setProject};
+module.exports={status,settings,reserve,projectKey,target,setProject,confirmLow,released,remind,TIERS,IDLE_DEFAULT};

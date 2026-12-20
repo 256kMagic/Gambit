@@ -57,6 +57,12 @@ async function createWindow(host, show = true) {
     send(name, value);
     try { notify(name, value); } catch {}
   };
+  // Colab idle reminder (0.49): once a minute, check for a hosted runtime with no recent cell.
+  const colabIdle = setInterval(() => {
+    try { const due = require('./colab-usage.cjs').remind(host); if (due) host.push('colabIdle', due); } catch {}
+  }, 60_000);
+  colabIdle.unref?.();
+  win.on('closed', () => clearInterval(colabIdle));
   win.on('focus', () => win.flashFrame(false));
   web.setWindowOpenHandler(() => ({action:'deny'}));
   web.on('will-navigate', event => event.preventDefault());

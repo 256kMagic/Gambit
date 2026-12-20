@@ -612,7 +612,9 @@ class Extensions {
         signal.throwIfAborted();
         if(colab)verify();
         const session={client,info,items,instance:randomUUID(),grants:new Map(),colab,
-          ...(colab&&{projectKey,notebookId,project:hash(projectKey)}),
+          ...(colab&&{projectKey,notebookId,project:hash(projectKey),
+            // Shown as the bridge owner in /colab usage and the sidebar card (0.49).
+            owner:{uuid,id:this.chat.id,folder:this.chat.folder||'',connectedAt:Date.now()}}),
           key,identity:hash([key,name,config,info?.serverInfo,...(colab?[projectKey]:[])])};
         this.restoreChoices(session);
         this.sessions.set(key,session);

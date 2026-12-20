@@ -1347,6 +1347,8 @@ async function act(op,arg='') {
     case 'colabUnlink':return colabUI.link(true);
     case 'colabDisconnect':return colabUI.disconnect();
     case 'colabSave':return colabUI.save();
+    case 'colabConfirmLow':return colabUI.confirmLow();
+    case 'colabReleased':return colabUI.released();
     case 'quota':
       say('Requesting limits…');
       state=await call('quota',{id:arg}); inspector();notices();usage();break;
@@ -1611,6 +1613,8 @@ window.relay.onEvent((key,value)=>{
     return;
   }
   if(key==='openChat'&&state){if(value?.uuid&&value.uuid!==state.chat.uuid)invoke('open',value.uuid);return;}
+  if(key==='colabIdle'&&state){say('Colab: no cell has run for '+value.minutes+' minutes. Release the runtime in Colab if you are done.');return;}
+  if(key==='colabIdleOpen'&&state){colabUI.panel();return;}
   if(key==='colabUsage'&&state){
     state.colab=value;
     if(!$('#inspector').contains(document.activeElement))inspector();

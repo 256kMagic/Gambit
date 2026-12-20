@@ -9,16 +9,24 @@ const colabUI=(()=>{
   const connected=s=>s.otherProject?'In use by another project':s.ready?'Notebook connected':s.connected?'Server running':s.project?.linked?'Connect saved notebook':'Connect notebook';
   const name=p=>p.linked?(p.label||'Drive notebook'):'Scratchpad';
   const totals=p=>fmt(p.calls)+' calls · '+fmt(p.runs)+' run attempts today';
-  const banner=s=>s.capped?'Daily call cap reached':s.remaining===0?'Reported balance is zero':s.warning?'Near your limit':'';
+  const banner=s=>s.capped?'Daily call cap reached':s.runCapped?'Daily cell-run cap reached':s.remaining===0?'Reported balance is zero':s.idleDue?'Runtime may be idle':s.warning?'Near your limit':'';
+  // Phase B (0.49): bridge owner, idle time and the local CU/hr estimate.
+  const mins=ms=>{const m=Math.floor(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min';};
+  const owner=s=>s.owner?'Connected for '+s.owner.project+' · '+s.owner.assistant+(s.owner.connectedAt?' · '+mins(Date.now()-s.owner.connectedAt):''):'';
+  const idleText=s=>s.lastRunAt?'Last cell '+mins(s.idleFor)+' ago'+(s.idle?' · reminder after '+s.idle+' min':' · reminder off'):'';
+  const estimate=s=>s.estimate===null?'':'≈ '+fmt(s.estimate)+' CU since first cell · local estimate at '+fmt(s.rate)+' CU/hr'+(s.tier?' ('+s.tier+')':'');
+  const hot=s=>s.warning||s.idleDue||s.runCapped;
   function inspector(){
     const s=state.colab;
     if(!s?.installed)return '';
-    const meta=s.capped||s.warning?banner(s):connected(s);
-    return '<div class="colabCard'+(s.warning?' hot':'')+'">'+
+    const meta=s.capped||hot(s)?banner(s):connected(s);
+    return '<div class="colabCard'+(hot(s)?' hot':'')+'">'+
       btn('ext:colab','code','<span>Google Colab<small>'+esc(meta)+'</small></span>'+icon('right',15),'colabOpen','Google Colab · '+meta)+
       (s.project?.hasFolder?btn('colabProject','book','<span>'+esc(s.project.linked?name(s.project):'Link project notebook')+'</span>','colabTarget','Project notebook · '+name(s.project)):'')+
       btn('colabUsage','','<span>'+esc(calls(s))+'</span>'+pct(s.ratio)+
-        '<span>'+esc(balance(s))+(s.observedAt?' · '+(s.stale?'outdated':'manual'):'')+'</span>'+pct(s.used),'colabMeter','Colab usage and limits')+'</div>';
+        '<span>'+esc(balance(s))+(s.observedAt?' · '+(s.stale?'outdated':'manual'):'')+'</span>'+pct(s.used)+
+        (s.estimate!==null?'<small>'+esc(estimate(s))+'</small>':'')+(s.owner?'<small>'+esc(owner(s))+'</small>':'')+
+        (s.lastRunAt?'<small>'+esc(idleText(s))+'</small>':''),'colabMeter','Colab usage and limits')+'</div>';
   }
   function row(){
     const s=state.colab;
@@ -73,17 +81,29 @@ const colabUI=(()=>{
   function panel(){
     const s=state.colab;
     const field=(name,id,num,hint)=>'<label>'+name+'<input autocomplete="off" inputmode="decimal" type="number" min="0" step="any" id="'+id+'" value="'+esc(num)+'" placeholder="'+hint+'"></label>';
-    modal('Colab usage and limits','<div class="colabPanel'+(s.warning?' hot':'')+'">'+
-      (s.warning?'<div class="notice warn">'+esc(banner(s))+'. Check Colab before starting more work.</div>':'')+
+    const select=(label,id,options,value)=>'<label>'+label+'<select id="'+id+'">'+options.map(([v,t])=>'<option value="'+esc(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+    const idle=[[0,'Off'],...[5,10,15,20,30,45,60,90,120].map(m=>[m,m+' minutes'+(m===15?' (default)':'')])];
+    modal('Colab usage and limits','<div class="colabPanel'+(hot(s)?' hot':'')+'">'+
+      (hot(s)?'<div class="notice warn">'+esc(banner(s))+'. Check Colab before starting more work.</div>':'')+
+      (s.needsConfirm?'<div class="notice warn">Your balance is low for a '+esc(s.tier)+' runtime. Cells wait until you check Colab and confirm. '+btn('colabConfirmLow','check','I checked Colab · keep running today','outline')+'</div>':'')+
+      (s.owner?'<p class="colabOwner">'+esc(owner(s))+(s.owner.chat?' · '+esc(s.owner.chat):'')+'</p>':'')+
       '<div class="colabStats"><div><small>Nyquest Maxwell · today</small><strong>'+esc(calls(s))+'</strong>'+pct(s.ratio)+
       '<small>'+fmt(s.connections)+' browser connection attempts</small></div>'+
       '<div><small>Colab · manual reading</small><strong>'+esc(balance(s))+'</strong>'+pct(s.used)+
-      '<small>'+esc(reading(s))+'</small></div></div>'+
+      '<small>'+esc(reading(s))+'</small>'+(s.estimate!==null?'<small>'+esc(estimate(s))+'</small>':'')+'</div></div>'+
+      (s.lastRunAt?'<p>'+esc(idleText(s))+'. '+btn('colabReleased','check','I released the runtime in Colab','outline')+'</p>':'')+
       summary()+'<h3>Daily guard</h3>'+field('Maximum notebook tool calls across all chats','colabLimit',s.limit,'No local cap')+
       '<p>Counts approved attempts, including failures, until local midnight. Connection attempts are separate. Leave blank to remove the cap.</p>'+
+      field('Maximum cell runs per day ('+fmt(s.runs)+' today)','colabRunLimit',s.runLimit,'No cell cap')+
+      select('Remind me when no cell has run for','colabIdle',idle,s.idle)+
+      '<p>Hosted runtimes keep using compute units while connected, even with nothing running.</p>'+
       '<h3>Compute units</h3><p>Copy your balance from Colab’s Resources panel. The server does not report a live balance. Google Cloud credits are separate.</p>'+
       '<div class="colabFields">'+field('Plan allowance (CCUs)','colabAllowance',s.allowance,'Unknown')+
       field('Remaining (CCUs)','colabRemaining',s.remaining,'Unknown')+'</div>'+
+      '<h3>Local estimate · optional</h3><p>Copy the usage rate from Colab’s Resources panel. Nyquest Maxwell multiplies it by the time since your first cell. The estimate sits beside your balance and never changes it.</p>'+
+      '<div class="colabFields">'+select('Runtime type','colabTier',[['','Not set'],...['CPU','T4','L4','A100','TPU'].map(t=>[t,t])],s.tier)+
+      field('Rate (CU/hr)','colabRate',s.rate,'Unknown')+'</div>'+
+      '<p>With a GPU or TPU type and a low balance, cells wait for your confirmation.</p>'+
       (s.observedAt?'<label class="toggle"><input type="checkbox" id="colabConfirm">I checked this balance again just now</label>':'')+
       '<p>Warnings start at '+esc(state.prefs.threshold)+'% used. A tool call can use any number of units. The call cap cannot stop a running notebook. Disconnect and delete the runtime in Colab when finished.</p></div>',
       (s.installed?btn('ext:colab','code','Colab tools','outline'):'')+btn('colabSave','check','Save limits','primary'));
@@ -95,8 +115,11 @@ const colabUI=(()=>{
       return field.value===''?null:field.valueAsNumber;
     }
     await change('colabSettings',{limit:value('colabLimit'),allowance:value('colabAllowance'),
-      remaining:value('colabRemaining'),confirmReading:!!$('#colabConfirm')?.checked});
+      remaining:value('colabRemaining'),confirmReading:!!$('#colabConfirm')?.checked,
+      runLimit:value('colabRunLimit'),idle:Number($('#colabIdle').value),tier:$('#colabTier').value,rate:value('colabRate')});
     say('Colab limits saved');
   }
-  return {inspector,row,panel,save,summary,project,link,disconnect};
+  async function confirmLow(){await change('colabConfirmLow',{});panel();say('Cells can run today at this balance');}
+  async function released(){await change('colabReleased',{});panel();say('Reminder and estimate reset');}
+  return {inspector,row,panel,save,summary,project,link,disconnect,confirmLow,released};
 })();

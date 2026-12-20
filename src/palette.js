@@ -1,7 +1,8 @@
 'use strict';
 // Ctrl+K: one search box over actions, chats, assistants, models, settings
 // and projects (0.37). Every result runs through the normal action handler,
-// so the rules for a running reply apply here too.
+// so the rules for a running reply apply here too. Since 0.49 matching is
+// fuzzy (src/fuzzy.js): prefixes, one or two typos, ranked by relevance.
 const paletteUI=(()=>{
   let items=[], index=0, ticket=0, found=[];
   const ACTIONS=[
@@ -45,24 +46,15 @@ const paletteUI=(()=>{
     for(const p of state.quickProjects||[])list.push({group:'Projects',ico:p.pinned?'pin':'folder',label:p.name,words:'project',op:'openProjectQuick',arg:p.key});
     return list;
   }
-  // Every word must appear. Earlier and whole-word matches rank higher.
-  function score(item,words){
-    const label=item.label.toLowerCase(),text=label+' '+(item.words||'').toLowerCase()+' '+item.group.toLowerCase();
-    let s=0;
-    for(const w of words){
-      const at=text.indexOf(w);
-      if(at<0)return -1;
-      s+=label.startsWith(w)?30:new RegExp('(^|[\\s·(/-])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(label)?20:at<label.length?10:3;
-    }
-    return s+(item.group==='Actions'?2:0);
-  }
+  // Every word must match, allowing prefixes and typos. A label that starts
+  // with the first word, and actions, rank a little higher.
+  const weight=(item,words)=>(item.label.toLowerCase().startsWith(words[0])?1.5:1)*(item.group==='Actions'?1.2:1);
   function filter(query){
-    const words=query.toLowerCase().split(/\s+/).filter(Boolean);
-    if(!words.length){
+    if(!fuzzy.words(query).length){
       const recent=all().filter(i=>i.group==='Chats').slice(0,6);
       return [...recent,...all().filter(i=>i.group==='Actions').slice(0,10)];
     }
-    return all().map(i=>[score(i,words),i]).filter(([s])=>s>=0).sort((a,b)=>b[0]-a[0]).slice(0,40).map(([,i])=>i);
+    return fuzzy.rank(all(),query,{fields:['label','words','group'],boost:{label:3,group:0.5},weight});
   }
   function row(i,n){
     return '<button type="button" role="option" id="pal'+n+'" class="palRow'+(n===index?' selected':'')+'" data-do="paletteGo" data-arg="'+n+'" aria-selected="'+(n===index)+'">'+
@@ -76,7 +68,8 @@ const paletteUI=(()=>{
     $('#palette').setAttribute('aria-activedescendant',shown.length?'pal'+index:'');
     $('#pal'+index)?.scrollIntoView({block:'nearest'});
   }
-  // Message text needs the main process. Search it after a pause.
+  // Message text, pinned notes and project memory live in the main process. Search them after a pause.
+  const FOUND={memory:'Project memory',notes:'Pinned notes'};
   let timer=0;
   function update(){
     const query=$('#palette').value;
@@ -89,7 +82,8 @@ const paletteUI=(()=>{
         const list=await call('search',{text:query});
         if(mine!==ticket||!$('#palette'))return;
         const known=new Set(items.filter(i=>i.op==='open').map(i=>i.arg));
-        found=list.filter(x=>!known.has(x.uuid)).slice(0,10).map(x=>({group:'In messages',ico:'search',label:x.title,hint:x.snippet,op:'match',arg:x.uuid+'/'+x.index}));
+        found=list.filter(x=>x.kind==='memory'||!known.has(x.uuid)).slice(0,10).map(x=>({group:FOUND[x.kind]||'In messages',ico:x.kind==='memory'?'book':x.kind==='notes'?'pin':'search',
+          label:x.title,hint:x.snippet,op:'match',arg:x.uuid+'/'+x.index,memory:x.kind==='memory'}));
         render();
       }catch{}
     },250);
@@ -119,7 +113,8 @@ const paletteUI=(()=>{
       return say('Model set to '+(choice?.label||i.model)+' for '+metalabel(id));
     }
     await invoke(i.op,i.arg);
+    if(i.memory)await invoke('memory');
     if(i.focus){const f=$('#'+i.focus);if(f){f.focus();f.scrollIntoView({block:'center'});}}
   }
-  return {open,go,score,filter};
+  return {open,go,filter};
 })();

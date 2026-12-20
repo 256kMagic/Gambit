@@ -29,6 +29,16 @@ function createNotifier({ win, host, Notification, send }) {
     if (!win.isFocused()) win.flashFrame(true);
   }
   return function notify(name, value) {
+    // A hosted Colab runtime with no cell for a while. No chat or notebook text.
+    if (name === 'colabIdle' && enabled() && !win.isDestroyed() && Number.isFinite(value?.lastRunAt)) {
+      if (!shown.has('colabIdle:' + value.lastRunAt)) {
+        shown.add('colabIdle:' + value.lastRunAt);
+        const note = new Notification({ title: 'Colab runtime idle', body: 'No cell has run for ' + value.minutes + ' minutes. If you are done, use Disconnect and delete runtime in Colab.', silent: false });
+        note.on('click', () => { if (win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send('colabIdleOpen', {}); });
+        note.show();
+      }
+      return;
+    }
     if (!enabled() || !value || typeof value.uuid !== 'string' || win.isDestroyed()) return;
     if (watching(value.uuid)) return;
     const found = title(value.uuid);

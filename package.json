@@ -1,6 +1,6 @@
 {
   "name": "nyquest-maxwell",
-  "version": "0.48.1",
+  "version": "0.49.0",
   "productName": "Nyquest Maxwell",
   "description": "Many AI assistants in one local workspace: hand conversations between them or have them work together",
   "private": true,
@@ -14,6 +14,7 @@
     "build": "node build.cjs",
     "smoke": "electron test/smoke.cjs",
     "smoke:all": "node tools/run-smokes.cjs",
+    "verify": "node tools/verify.cjs",
     "screenshots": "electron tools/screenshots.cjs"
   },
   "devDependencies": {

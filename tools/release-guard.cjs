@@ -2,7 +2,8 @@
 // Nyquest Maxwell is developed on more than one PC. Before an installer is prepared or
 // published, make sure this copy has every commit and tag on GitHub, has no
 // uncommitted changes, and that the version is not already taken by a release
-// made elsewhere.
+// made elsewhere. Since 0.49 an installer is prepared only after a full
+// npm run verify passed on this commit and version, with a clean tree.
 //
 //   require('./release-guard.cjs').check(version, { stage: 'prepare' | 'publish' })
 const { execFileSync } = require('node:child_process');
@@ -13,7 +14,7 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const parse = v => v.split('.').map(Number);
 const newer = (a, b) => { const x = parse(a), y = parse(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 
-function check(version, { stage = 'prepare', run = git } = {}) {
+function check(version, { stage = 'prepare', run = git, verified = () => require('./verify.cjs').recorded() } = {}) {
   if (process.env.GAMBIT_SKIP_RELEASE_GUARD === '1') return { skipped: true };
   run('fetch', '--quiet', '--tags', 'origin');
   const head = run('rev-parse', 'HEAD');
@@ -34,6 +35,9 @@ function check(version, { stage = 'prepare', run = git } = {}) {
   const latest = tags.map(t => t.version).reduce((a, b) => (newer(b, a) ? b : a), '0.0.0');
   const own = commitOf(version);
   if (stage === 'prepare') {
+    const record = verified();
+    if (!record?.ok) problems.push('Run npm run verify on this commit first; no passing run is recorded.');
+    else if (record.commit !== head || record.version !== version || record.dirty) problems.push('The last passing npm run verify was for ' + (record.dirty ? 'uncommitted changes' : String(record.commit).slice(0, 7) + ' (' + record.version + ')') + ', not ' + head.slice(0, 7) + ' (' + version + '). Run it again.');
     if (own && own !== head) problems.push('v' + version + ' is already released from another commit. Raise the version.');
     else if (!own && !newer(version, latest)) problems.push(version + ' is not newer than the latest tag on GitHub, v' + latest + '. Raise the version.');
   } else if (own !== head) {

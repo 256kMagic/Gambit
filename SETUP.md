@@ -1,6 +1,6 @@
 # Build Nyquest Maxwell on Windows
 
-The local v0.48.1 installer fixes installing Claude Code, Antigravity and Grok Build from Connections, and includes 0.48.0, which renamed Gambit to Nyquest Maxwell with a new logo and theme icons. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.48.1-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.48.1-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
+The local v0.49.0 installer adds typo-tolerant Ctrl + K search and Colab runtime guardrails, and includes 0.48.1, which fixed installing assistants from Connections, and 0.48.0, which renamed Gambit to Nyquest Maxwell. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.49.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.49.0-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/Nyquest-ai/nyquest-maxwell/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
@@ -94,6 +94,8 @@ Run from the repository root. The Node suite uses synthetic requests, temporary 
 ~~~powershell
 node --test --test-concurrency=1 test/*.test.cjs
 ~~~
+
+Before a release, `npm.cmd run verify` runs every check in order: the release files agree on the version, `npm run check`, the unit tests with a coverage report, the Python reader tests (skipped without `dist\test-python`; `-- --strict` makes a skip fail), a fresh build and all packaged UI smoke tests. Logs go to `dist\verify-logs`. A passing run on a clean tree is recorded there, and `tools\prepare-installer.cjs` refuses to prepare an installer without one for the same commit and version. `-- --only unit,smokes` reruns single steps but does not count for a release.
 
 For packaged UI checks, use a temporary test profile through each harness. The main walkthrough requires local Codex and Antigravity installations for discovery. The media test uses simulated Gemini pages with the pinned FFmpeg binary. The terminal test expects Node under `%ProgramFiles%\nodejs`.
 
