@@ -68,9 +68,11 @@ function keyFor(chat, p, model, tool) {
 // Any other change, a turn from another provider, a pasted reply, a failure
 // or a branch from an earlier reply starts a new session from the full transcript.
 // A branch from the latest reply forks the session instead (0.51).
+// A Codex Cloud chat (0.53) adds its cloud setting, so switching it on or off starts afresh.
 function nativeKey(chat, projected, cwd, accessLevel, contextOnly, commandReview, model) {
+  const cloud = agentOptions.sessionKey(chat.id, chat.agentOptions);
   return createHash('sha256').update(JSON.stringify([chat.id, cwd, accessLevel, contextOnly, commandReview, model,
-    projected.notes, projected.files.map(f => [f.name, f.text])])).digest('hex');
+    projected.notes, projected.files.map(f => [f.name, f.text]), ...(cloud ? [cloud] : [])])).digest('hex');
 }
 
 class Host {
@@ -96,6 +98,7 @@ class Host {
       const left = [t.interrupt?.text, t.queued?.text].filter(s => typeof s === 'string' && s);
       if (left.length) t.draft = [t.draft, ...left].filter(Boolean).join('\n\n').slice(0, 32000);
       delete t.interrupt; delete t.queued;
+      if (t.cloudSessions !== undefined) { const kept = require('./cloud.cjs').valid(t.cloudSessions); if (kept.length) t.cloudSessions = kept; else delete t.cloudSessions; }
     }
     schedules.restore(this.db);
     for(const u of this.db.usage)if(u.planning&&u.state==='pending')u.state='interrupted';
@@ -334,13 +337,15 @@ class Host {
     if(agents.includes(chat.id)&&!contextOnly&&!buildCopy){
       const o=agentOptions.normalize(chat.id,chat.agentOptions);
       if(Object.keys(o).length)report.agentOptions=o;
-      if(o.plan)report.accessLevel='read';
+      // Codex Cloud (0.53) works in its cloud environment, never in this folder.
+      if(o.plan||o.cloud)report.accessLevel='read';
     }
     // API assistants work on a linked project through Nyquest Maxwell's project tools.
     report.projectTools=!agents.includes(chat.id)&&chat.folder&&!contextOnly&&!tool&&this.db.prefs.apiProjectTools!==false?report.accessLevel:'';
     report.commandReview=!contextOnly && (reviewAgents.includes(chat.id)||report.projectTools==='edit') && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
     report.images=images.summary(this.images.get(chat.uuid)||[]);
+    check(!report.images.length||!report.agentOptions?.cloud,'Codex Cloud takes text only from Nyquest Maxwell. Remove the pictures, or turn off Codex Cloud in Assistant options.');
     check(!report.images.length || chat.id!=='antigravity',
       'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.');
     const skill=!contextOnly && this.extensions.activeSkill();
@@ -467,7 +472,7 @@ class Host {
     const history=[];
     // Codex and Claude Code get reviewed tools as a per-reply MCP server (bridge-host.cjs)
     // instead of the text protocol, so one CLI run can make many reviewed calls.
-    const bridgeable=agent&&(id==='codex'||id==='claude')&&this.db.prefs.toolBridge!==false&&!review;
+    const bridgeable=agent&&(id==='codex'||id==='claude')&&this.db.prefs.toolBridge!==false&&!review&&!p.agentOptions?.cloud;
     let bridge;
     try {
       const send = agent ? this.cli.runCli : this.api.runApi;
@@ -894,6 +899,25 @@ class Host {
       return this.run({ text: question, signature: this.preview(question).signature, uuid: chat.uuid }, false, false, false,
         { prompt: nativeReview.prompt(target, changes) });
     }
+    // Claude cloud sessions (0.53): message one, or start one on a self-hosted environment.
+    // The reply and the work stay at claude.ai/code; the chat keeps the link.
+    if (op === 'claudeCloud') {
+      const cloud = require('./cloud.cjs');
+      check(chat.id === 'claude' && data?.uuid === chat.uuid, 'Open a Claude Code chat to use Claude cloud sessions.');
+      check(!this.cloudSending, 'Wait for the cloud message being sent.');
+      check(this.view().connections.claude.available, 'Open Connections to set up Claude Code.');
+      const t = cloud.target(data.target);
+      cloud.message(data.message);
+      check(t.kind === 'session' || chat.folder, 'Choose the project folder first. A self-hosted environment starts from its GitHub repository.');
+      const cwd = chat.folder ? this.workFolder(chat) || chat.folder : this.blank;
+      this.cloudSending = true;
+      let sent;
+      try { sent = await cloud.send({ cli: this.cli, cwd, value: data.target, text: data.message }); }
+      finally { this.cloudSending = false; }
+      const thread = this.db.threads.find(x => x.uuid === chat.uuid);
+      if (thread && sent.sessionId) { cloud.remember(thread, sent); this.save(); }
+      return { ...sent, view: this.view() };
+    }
     if (op === 'mediaMake') return studio.make(this,data);
     if (op === 'webGenerate') return require('./web-job.cjs').generate(this,data);
     if (op === 'mediaAsset') {
@@ -1182,7 +1206,7 @@ class Host {
             // project folder: a chat without one has its own scratch folder, where the session is not.
             const own=chat.native;
             if(!retry&&chat.folder&&n===chat.turns.length-1&&own&&['codex','claude','grok'].includes(own.provider)&&own.provider===chat.id&&
-               own.turns===chat.turns.length&&own.at===chat.turns.at(-1).at)fresh.native={...own,fork:true};
+               own.turns===chat.turns.length&&own.at===chat.turns.at(-1).at&&!chat.agentOptions?.cloud)fresh.native={...own,fork:true};
             db.threads.unshift(fresh);
             db.active=fresh.uuid;
             break;

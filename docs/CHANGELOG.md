@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.53.0** — **Cloud tasks.** **Codex Cloud** in a Codex chat's ✦ options runs each reply in Codex Cloud, in your default environment or one you name, and continues the same cloud thread; Nyquest Maxwell asks before every send, and the run has no access to your folder. **Cloud session…** in a Claude Code chat sends a message to one of your Claude cloud sessions, or starts one on a self-hosted environment, and keeps the claude.ai/code links. Fourth phase of [platform parity](PLATFORM-PARITY.md).
+
 **New in 0.52.0** — **Grok Build sessions and effort levels.** **Import chat** reads a Grok Build session (`chat_history.jsonl` under `%USERPROFILE%\\.grok\\sessions`), keeping your prompts and Grok's replies and leaving out system text, reasoning and tool calls. The model picker shows each Grok model's own effort levels from Grok Build's model cache, such as Extra High. Third phase of [platform parity](PLATFORM-PARITY.md).
 
 **New in 0.51.0** — **Codex review and session forks.** In a Codex chat with a project folder, **Ctrl + K** → *Codex review* (or **Codex review…** in the ✦ options) checks uncommitted changes, changes against a branch, or one commit in Codex's own review mode, with findings by priority. Nyquest Maxwell collects the changes and leaves out files that usually hold secrets. **Branch** on the latest reply in a project chat now continues a fork of the assistant's own session (Codex, Claude Code, Grok Build). Second phase of [platform parity](PLATFORM-PARITY.md).

@@ -826,3 +826,61 @@ test('Codex review collects the folder changes and runs read only without a sess
   await cmd('switch', { id: 'local' });
   await assert.rejects(cmd('codexReview', { uuid: (await cmd('view')).chat.uuid, review: { target: 'uncommitted' } }), /Open a Codex chat/);
 });
+
+test('a Codex Cloud chat runs with no local access, keeps its own session and never forks (0.53)', async t => {
+  const { cmd, preview, send, calls, backend } = fixture(t);
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  let next = 0;
+  backend.reply = async args => ({ text: 'ok', usage: { input: 1, output: 1 }, ...(args.session && { session: args.session.mode === 'new' ? ids[next++] : args.session.id }) });
+  await cmd('scan');
+  await cmd('folder');
+  const uuid = (await cmd('view')).chat.uuid;
+  await cmd('edits', { uuid, level: 'full' });
+  await send('Local first');
+  await assert.rejects(cmd('agentOptions', { uuid, options: { cloud: true, cloudEnv: '-x' } }), /environment ID/);
+  await cmd('agentOptions', { uuid, options: { cloud: true, cloudEnv: 'env_1' } });
+  const packet = await preview('In the cloud');
+  assert.equal(packet.accessLevel, 'read');
+  assert.equal(packet.commandReview, false);
+  assert.deepEqual(packet.agentOptions, { cloud: true, cloudEnv: 'env_1' });
+  // A local session cannot continue in the cloud: the cloud thread starts afresh.
+  assert.equal(packet.native.resume, '');
+  await send('In the cloud');
+  assert.deepEqual(calls.at(-1).agentOptions, { cloud: true, cloudEnv: 'env_1' });
+  assert.equal(calls.at(-1).accessLevel, 'read');
+  assert.equal(calls.at(-1).allowEdits, false);
+  assert.equal(calls.at(-1).bridge, undefined);
+  assert.deepEqual(calls.at(-1).session, { mode: 'new' });
+  await send('Cloud again');
+  assert.deepEqual(calls.at(-1).session, { mode: 'resume', id: ids[1] });
+  // A branch from the latest cloud reply starts afresh instead of forking.
+  await cmd('branch', { index: 2 });
+  assert.equal((await preview('Branch')).native.fork, undefined);
+});
+
+test('Claude cloud sessions: checked targets, a folder for environments and remembered links (0.53)', async t => {
+  const { cmd, host, open } = fixture(t);
+  const runs = [];
+  const ID = 'session_01AbCdEfGhJkLmNoPq';
+  host.cli.execute = async o => { runs.push(o); o.onChunk(JSON.stringify({ ok: true, session_id: ID }) + '\n'); return o.finish(0, ''); };
+  await cmd('scan');
+  const codex = (await cmd('view')).chat.uuid;
+  await assert.rejects(cmd('claudeCloud', { uuid: codex, target: ID, message: 'Hi' }), /Claude Code chat/);
+  await cmd('switch', { id: 'claude' });
+  const uuid = (await cmd('view')).chat.uuid;
+  await assert.rejects(cmd('claudeCloud', { uuid, target: '--resume', message: 'Hi' }), /session ID/);
+  await assert.rejects(cmd('claudeCloud', { uuid, target: ID, message: ' ' }), /Write a message/);
+  await assert.rejects(cmd('claudeCloud', { uuid, target: 'ccpool_team', message: 'Run tests' }), /project folder/);
+  assert.equal(runs.length, 0);
+  const sent = await cmd('claudeCloud', { uuid, target: 'https://claude.ai/code/' + ID, message: 'Run the tests' });
+  assert.equal(sent.url, 'https://claude.ai/code/' + ID);
+  assert.deepEqual(runs[0].args, ['-p', '--output-format', 'json', '--cloud', ID, '--', 'Run the tests']);
+  assert.equal(sent.view.chat.cloudSessions[0].id, ID);
+  // The link survives a restart; a damaged entry does not.
+  host.db.threads.find(x => x.uuid === uuid).cloudSessions.push({ id: ID, url: 'javascript:x', at: 1 });
+  host.save();
+  const again = open();
+  assert.deepEqual(again.host.db.threads.find(x => x.uuid === uuid).cloudSessions.map(s => s.url), ['https://claude.ai/code/' + ID]);
+  host.cli.execute = async o => o.finish(1, 'Error: failed to send message to cloud session: not found\n');
+  await assert.rejects(cmd('claudeCloud', { uuid, target: ID, message: 'Hi' }), /Claude cloud: failed to send message/);
+});

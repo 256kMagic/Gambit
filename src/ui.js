@@ -326,24 +326,37 @@ function inspector() {
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
 // Assistant options (0.50): switches for each coding CLI's own features.
 // The host keeps the same list in src/agent-options.cjs and ignores the rest.
-const AGENT_OPTIONS={codex:['web','plan','subagents'],claude:['web','plan','subagents'],antigravity:['plan'],grok:['web','plan','subagents','memory']};
+const AGENT_OPTIONS={codex:['web','plan','subagents','cloud'],claude:['web','plan','subagents'],antigravity:['plan'],grok:['web','plan','subagents','memory']};
 const OPTION_TEXT={
   plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
   web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
   subagents:['Subagents','Let the assistant start helper agents for parts of the task. Needs Project edits, or Full access for Grok Build. Uses more of your plan.'],
+  cloud:['Codex Cloud','Run each reply in Codex Cloud on your ChatGPT plan, with its own model, permissions and web access. Changes stay in the cloud environment, not in this folder. Nyquest Maxwell asks before each send.'],
   memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Nyquest Maxwell’s project memory works either way.']};
 function optionsButton(c){
   const keys=AGENT_OPTIONS[c.id];
   if(!keys)return '';
   const on=keys.filter(k=>c.agentOptions?.[k]);
-  const label=on.includes('plan')?'<span>Plan</span>':on.length?'<b>'+on.length+'</b>':'';
+  const label=on.includes('cloud')?'<span>Cloud</span>':on.includes('plan')?'<span>Plan</span>':on.length?'<b>'+on.length+'</b>':'';
   return btn('agentOptions','spark',label,'folder branchBtn'+(on.length?' selected':''),'Assistant options'+(on.length?' · '+on.map(k=>OPTION_TEXT[k][0]).join(', '):''));
 }
 function agentOptionsDialog(c){
   const keys=AGENT_OPTIONS[c.id]||[];
   modal(metalabel(c.id)+' options','<p>Features of '+esc(metalabel(c.id))+' itself, for this chat. None of them goes beyond the chat’s access level.</p>'+
-    keys.map(k=>'<label class="toggle"><input type="checkbox" data-option="'+k+'" '+(c.agentOptions?.[k]?'checked':'')+'><span>'+esc(OPTION_TEXT[k][0])+'<small>'+esc(OPTION_TEXT[k][1])+'</small></span></label>').join(''),
-    (c.id==='codex'&&c.folder?btn('codexReview','eye','Codex review…','outline'):'')+btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
+    keys.map(k=>'<label class="toggle"><input type="checkbox" data-option="'+k+'" '+(c.agentOptions?.[k]?'checked':'')+'><span>'+esc(OPTION_TEXT[k][0])+'<small>'+esc(OPTION_TEXT[k][1])+'</small></span></label>').join('')+
+    (keys.includes('cloud')?'<label>Codex Cloud environment · optional<input id="cloudEnv" maxlength="100" spellcheck="false" value="'+esc(c.agentOptions?.cloudEnv||'')+'" placeholder="Leave empty for your default" aria-label="Codex Cloud environment ID"></label>':''),
+    (c.id==='codex'&&c.folder?btn('codexReview','eye','Codex review…','outline'):'')+(c.id==='claude'?btn('claudeCloud','up','Cloud session…','outline'):'')+btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
+}
+// Claude cloud sessions (0.53): Claude Code sends a message to a cloud session, or starts one on a
+// self-hosted environment. The work and the reply stay at claude.ai/code; recent links stay on the chat.
+function claudeCloudDialog(c){
+  if(c.id!=='claude')throw Error('Open a Claude Code chat to use Claude cloud sessions.');
+  const recent=(c.cloudSessions||[]).slice(0,5);
+  modal('Claude cloud session','<p>Send a message to one of your Claude cloud sessions, or start one on a self-hosted environment. Claude works there on your Claude plan; follow and reply at claude.ai/code. To bring the work to this PC, run <code>claude --teleport</code> with the session ID in the project folder.</p>'+
+    '<label>Session ID, claude.ai/code link or environment (ccpool_…)<input id="cloudTarget" maxlength="300" spellcheck="false" value="'+esc(recent[0]?.id||'')+'"></label>'+
+    (recent.length?'<p>Recent: '+recent.map(s=>'<a href="'+esc(s.url)+'">'+esc(s.id.slice(0,20))+'…</a>').join(' · ')+'</p>':'')+
+    '<label>Message<textarea id="cloudMessage" rows="4" maxlength="8000" placeholder="Such as: run the tests and fix any failures"></textarea></label>',
+    btn('dismiss','','Cancel','outline')+btn('sendClaudeCloud','up','Send','primary','',c.uuid));
 }
 // Codex review (0.51): Codex's own review mode over changes collected from the folder.
 function codexReviewDialog(c){
@@ -892,7 +905,8 @@ async function preview(ready=false,contextOnly=false) {
     ${compact?'<div class="notice warn">'+p.compacted+' turns excerpted and '+p.skipped+' omitted to fit. Choose <b>Summarize earlier turns</b> to send a summary instead, or pin essential details. '+(c.turns.length>=4?btn('compactChat','sync','Summarize earlier turns','outline','',c.uuid):'')+'</div>':''}
     ${p.summarized?'<details class="extHint"><summary>Turns 1 to '+p.summarized+' are sent as a summary by '+esc(metalabel(c.summary?.by||c.id))+'</summary><pre class="paper">'+esc(c.summary?.text||'')+'</pre>'+btn('compactClear','close','Remove summary','outline','',c.uuid)+'</details>':''}
     ${p.instructions?'<div class="notice">Includes project instructions from '+esc(p.instructions)+'.</div>':''}
-    <p>${esc(model(c.id))} · Effort ${esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:p.projectTools?'Project tools · '+esc(c.folder)+' · '+accessLabel[p.projectTools]:'Text only'}</p>
+    ${p.agentOptions?.cloud?'<div class="notice warn"><b>Codex Cloud</b> runs this reply in '+(p.agentOptions.cloudEnv?'the cloud environment '+esc(p.agentOptions.cloudEnv):'your default cloud environment')+' and uses your ChatGPT plan’s cloud usage. It chooses its own model, permissions and web access. Changes stay in the cloud, not in '+esc(c.folder?leaf(c.folder):'this PC')+'. Turn it off in Assistant options to work locally.</div>':''}
+    <p>${p.agentOptions?.cloud?'Codex Cloud':esc(model(c.id))+' · Effort '+esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:p.projectTools?'Project tools · '+esc(c.folder)+' · '+accessLabel[p.projectTools]:'Text only'}</p>
     ${p.accessLevel==='full'&&c.id==='antigravity'?'<div class="notice warn">Antigravity can run commands with your Windows permissions outside this folder.</div>':''}
     ${p.commandReview?'<div class="notice">Per-command review is enabled. Nyquest Maxwell will pause and ask in chat before running any project command.</div>':''}
     ${p.contextOnly?'<div class="notice">This sends one new request using the text below. Antigravity can explain the steps. Project access, edits, skills and MCP calls are off for this reply. Your usual settings return for the next message.</div>':''}
@@ -1152,7 +1166,8 @@ async function prepareMessage(confirmed,asChat){
   const p=confirmed?pendingPreview:await call('preview',{uuid,text,tool:selectedTool()});
   if(!p||uuid!==state.chat.uuid||box.value!==text||state.running)return;
   // Stop only for something to approve. Usage warnings already show above the composer.
-  if(!confirmed && (p.reviewBrief||p.tool||p.skill||p.mcp?.names.length)) return preview(true);
+  // Codex Cloud uses the plan's cloud usage: confirm every send (0.53).
+  if(!confirmed && (p.reviewBrief||p.tool||p.skill||p.mcp?.names.length||p.agentOptions?.cloud)) return preview(true);
   if(dlg.open) closeDialog();
   if(!confirmed&&(p.compacted||p.skipped))say((p.compacted+p.skipped)+' earlier turns shortened to fit. Pin essential details in notes.');
   await dispatchChat('send',{uuid,text,signature:p.signature,tool:p.tool,contextOnly:p.contextOnly});
@@ -1220,7 +1235,7 @@ async function act(op,arg='') {
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
-  const waits=['folder','setFolder','clearFolder','edits','saveAccess','saveAgentOptions','runCodexReview','choose','remove','delete','compactChat','compactClear',
+  const waits=['folder','setFolder','clearFolder','edits','saveAccess','saveAgentOptions','runCodexReview','sendClaudeCloud','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
@@ -1410,6 +1425,16 @@ async function act(op,arg='') {
     case 'edits':return accessDialog(c);
     case 'agentOptions':return agentOptionsDialog(c);
     case 'codexReview':return codexReviewDialog(c);
+    case 'claudeCloud':return claudeCloudDialog(c);
+    case 'sendClaudeCloud':{
+      const target=$('#cloudTarget').value,message=$('#cloudMessage').value;
+      if(!message.trim())return say('Write a message for the cloud session.');
+      say('Sending to Claude cloud…');
+      const r=await call('claudeCloud',{uuid:arg,target,message});
+      closeDialog(false);
+      draw(r.view);
+      return r.url?modal('Sent to Claude cloud','<p>Claude is working on it in the cloud session.</p><p><a href="'+esc(r.url)+'">Open it at claude.ai/code</a></p>',btn('dismiss','','Close','primary')):say('Sent to Claude cloud');
+    }
     case 'runCodexReview':{
       const target=$('input[name=reviewTarget]:checked').value;
       const review={target,base:$('#reviewBase').value.trim(),commit:$('#reviewCommit').value.trim(),instructions:$('#reviewFocus').value};
@@ -1418,8 +1443,9 @@ async function act(op,arg='') {
     }
     case 'saveAgentOptions':{
       const options=Object.fromEntries([...document.querySelectorAll('[data-option]')].map(b=>[b.dataset.option,b.checked]));
+      if($('#cloudEnv'))options.cloudEnv=$('#cloudEnv').value.trim();
       await change('agentOptions',{uuid:arg,options});
-      return say(options.plan?'Plan mode on: replies propose a plan and change nothing':'Assistant options saved');
+      return say(options.cloud?'Codex Cloud on: each reply runs in the cloud after you confirm it':options.plan?'Plan mode on: replies propose a plan and change nothing':'Assistant options saved');
     }
     case 'saveAccess':{
       const defaults=$('#accessDefault');
