@@ -796,6 +796,8 @@ const CLAUDE_TOOLS = { Edit: 'edits', MultiEdit: 'edits', Write: 'edits', Notebo
   Read: 'reads', Glob: 'searches', Grep: 'searches', Bash: 'commands', PowerShell: 'commands' };
 
 async function runCli(options) {
+  // Per-command review for Antigravity runs over ACP (0.54), where agy asks before each command.
+  if (options.id === 'antigravity' && typeof options.approveCommand === 'function') return require('./acp.cjs').runAcp(options);
   const images = validRequestImages(options.images);
   if (!images.length) return runCliTurn(options, []);
   if (options.id === 'antigravity') throw new Error(NO_AGY_IMAGES);
@@ -1177,5 +1179,7 @@ async function listModels({ id, cwd, signal }) {
   return models;
 }
 
-module.exports = { grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
+// For the ACP runner (acp.cjs), which shares discovery, usage and activity with print mode.
+const _internal = { findCli, tokens, activityLog, failure, terminate, checkSession };
+module.exports = { _internal, grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
   listModels, fallbackModels, cliModelArgs, mergeActivity, missingFlags, REQUIRED_FLAGS, invocation };

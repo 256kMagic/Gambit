@@ -1,0 +1,162 @@
+'use strict';
+// Platform parity phase 5 (0.54): Antigravity over the Agent Client Protocol.
+// A scripted in-process ACP agent stands in for `agy acp`; nothing reaches Antigravity.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
+const childProcess = require('node:child_process');
+const path = require('node:path');
+const acp = require('../src/acp.cjs');
+const { runCli } = require('../src/cli.cjs');
+
+const cwd = process.cwd();
+const outside = path.resolve(cwd, '..', 'elsewhere', 'x.txt');
+const OPTIONS = [{ optionId: 'always', name: 'Always', kind: 'allow_always' }, { optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: 'Deny', kind: 'reject_once' }];
+
+test('permission policy: commands go to the user, files stay in the project, the rest is refused', async () => {
+  const asked = [];
+  const approve = async c => { asked.push(c); return c.command === 'npm test'; };
+  const ask = (toolCall, options = OPTIONS) => acp.decide({ sessionId: 's', toolCall, options }, cwd, approve);
+  const command = await ask({ kind: 'execute', title: 'npm test', rawInput: { CommandLine: 'npm test', toolSummary: 'Run the tests' } });
+  assert.deepEqual(command.outcome, { outcome: 'selected', optionId: 'allow' });
+  assert.deepEqual(asked, [{ command: 'npm test', reason: 'Run the tests' }]);
+  assert.deepEqual((await ask({ kind: 'execute', rawInput: { command: 'del x' } })).outcome, { outcome: 'selected', optionId: 'deny' });
+  // A command set to run in another folder is refused without a card.
+  asked.length = 0;
+  assert.deepEqual((await ask({ kind: 'execute', rawInput: { CommandLine: 'npm test', Cwd: path.dirname(outside) } })).outcome.optionId, 'deny');
+  assert.deepEqual(asked, []);
+  const inProject = path.join(cwd, 'src', 'a.js');
+  assert.equal((await ask({ kind: 'edit', locations: [{ path: inProject }] })).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'edit', locations: [{ path: '/' + inProject.replace(/\\/g, '/') }] })).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'edit', locations: [{ path: outside }] })).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'delete', rawInput: { Path: inProject, Target: outside } })).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'edit' })).outcome.optionId, 'deny', 'an edit must say where');
+  assert.equal((await ask({ kind: 'read', locations: [{ path: outside }] })).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'search' })).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'fetch', name: 'read_url' })).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'fetch', name: 'execute_url' })).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'other', name: 'mcp_github_create_issue' })).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'switch_mode' })).outcome.optionId, 'deny');
+  // Never "always"; with no matching option the request is cancelled.
+  assert.deepEqual((await ask({ kind: 'execute', rawInput: { CommandLine: 'npm test' } }, [OPTIONS[0]])).outcome, { outcome: 'cancelled' });
+  assert.equal(acp.inside(cwd, 'file:///' + inProject.replace(/\\/g, '/')), true);
+  assert.equal(acp.inside(cwd, '..\\x'), false);
+  assert.equal(acp.inside(cwd, 7), false);
+});
+
+// A scripted ACP agent. scenario(prompt, api) drives one prompt turn.
+function installAgent(t, scenario, { resumeFails = false } = {}) {
+  const old = process.env.RELAY_AGY_PATH;
+  process.env.RELAY_AGY_PATH = process.execPath;
+  t.after(() => { if (old == null) delete process.env.RELAY_AGY_PATH; else process.env.RELAY_AGY_PATH = old; });
+  const log = [];
+  t.mock.method(childProcess, 'spawn', (exe, args, options) => {
+    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 4242, exitCode: null, kill() {} });
+    if (path.basename(exe).toLowerCase() === 'taskkill.exe') { setImmediate(() => child.emit('exit', 0)); return child; }
+    log.push({ spawn: args, cwd: options.cwd, shell: options.shell });
+    const send = m => child.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+    const waiting = new Map();
+    let next = 1000, cancelled = null, sid = 'sess-1';
+    const api = {
+      update: update => send({ method: 'session/update', params: { sessionId: sid, update } }),
+      say: text => api.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }),
+      permission: toolCall => new Promise(resolve => { const id = ++next; waiting.set(id, resolve); send({ id, method: 'session/request_permission', params: { sessionId: sid, toolCall, options: OPTIONS.slice(1) } }); }),
+      cancelled: () => new Promise(resolve => { cancelled = resolve; })
+    };
+    let buffer = '';
+    child.stdin.setEncoding('utf8').on('data', async chunk => {
+      buffer += chunk;
+      let n;
+      while ((n = buffer.indexOf('\n')) >= 0) {
+        const m = JSON.parse(buffer.slice(0, n));
+        buffer = buffer.slice(n + 1);
+        log.push({ method: m.method, params: m.params, result: m.result });
+        if (m.method === undefined) { waiting.get(m.id)?.(m.result); continue; }
+        if (m.method === 'session/cancel') { cancelled?.(); continue; }
+        const reply = result => send({ id: m.id, result });
+        if (m.method === 'initialize') reply({ protocolVersion: 1, agentCapabilities: { loadSession: true } });
+        else if (m.method === 'session/new') reply({ sessionId: 'sess-1' });
+        else if (m.method === 'session/resume') resumeFails ? send({ id: m.id, error: { code: -32002, message: 'session not found' } }) : (sid = m.params.sessionId, reply({}));
+        else if (m.method === 'session/set_mode' || m.method === 'session/set_model') reply({});
+        else if (m.method === 'session/prompt') scenario(m.params.prompt[0].text, api).then(reply);
+      }
+    });
+    return child;
+  });
+  return log;
+}
+
+test('an approved command runs and the reply, session, usage and activity come back', async t => {
+  const log = installAgent(t, async (prompt, api) => {
+    assert.match(prompt, /^Nyquest Maxwell access for this reply/);
+    assert.match(prompt, /Run the tests$/);
+    api.update({ sessionUpdate: 'tool_call', toolCallId: 'c1', kind: 'execute', title: 'npm test', status: 'pending', rawInput: { CommandLine: 'npm test' } });
+    const answer = await api.permission({ toolCallId: 'c1', kind: 'execute', title: 'npm test', rawInput: { CommandLine: 'npm test' } });
+    assert.deepEqual(answer, { outcome: { outcome: 'selected', optionId: 'allow' } });
+    api.update({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', status: 'completed' });
+    api.update({ sessionUpdate: 'tool_call', toolCallId: 'c2', kind: 'edit', title: 'Edit', status: 'completed', locations: [{ path: path.join(cwd, 'src', 'a.js') }] });
+    api.say('All 3 tests ');
+    api.say('pass.');
+    return { stopReason: 'end_turn', usage: { inputTokens: 120, outputTokens: 7, cachedReadTokens: 100 } };
+  });
+  const asked = [], deltas = [];
+  const reply = await runCli({ id: 'antigravity', prompt: 'Run the tests', cwd, model: 'gemini-x-high', accessLevel: 'edit', allowEdits: true, chatAccess: 'project',
+    session: { mode: 'new' }, approveCommand: async c => { asked.push(c.command); return true; }, onDelta: d => deltas.push(d) });
+  assert.equal(reply.text, 'All 3 tests pass.');
+  assert.equal(deltas.join(''), 'All 3 tests pass.');
+  assert.equal(reply.session, 'sess-1');
+  assert.equal(reply.model, 'gemini-x-high');
+  assert.deepEqual(reply.usage, { input: 120, output: 7, cached: 100 });
+  assert.deepEqual(reply.activity, { edits: 1, commands: 1, reads: 0, searches: 0, files: ['src/a.js'] });
+  assert.deepEqual(asked, ['npm test']);
+  assert.deepEqual(log[0], { spawn: ['acp'], cwd, shell: false });
+  const methods = log.map(l => l.method).filter(Boolean);
+  assert.deepEqual(methods, ['initialize', 'session/new', 'session/set_mode', 'session/set_model', 'session/prompt']);
+  assert.equal(log.find(l => l.method === 'initialize').params.clientCapabilities.terminal, false);
+  assert.deepEqual(log.find(l => l.method === 'session/new').params, { cwd, mcpServers: [] });
+  assert.equal(log.find(l => l.method === 'session/set_mode').params.modeId, 'default');
+});
+
+test('a declined command is noted, and a silent stop after it still gives a reply', async t => {
+  installAgent(t, async (prompt, api) => {
+    const answer = await api.permission({ toolCallId: 'c1', kind: 'execute', title: 'rm -rf build', rawInput: { CommandLine: 'rm -rf build' } });
+    assert.deepEqual(answer, { outcome: { outcome: 'selected', optionId: 'deny' } });
+    return { stopReason: 'end_turn' };
+  });
+  const reply = await runCli({ id: 'antigravity', prompt: 'Clean up', cwd, accessLevel: 'edit', allowEdits: true, approveCommand: async () => false });
+  assert.equal(reply.text, 'Antigravity stopped after you declined `rm -rf build`.');
+});
+
+test('a resumed session continues; a missing one asks for the full transcript', async t => {
+  const log = installAgent(t, async (prompt, api) => { api.say('PELICAN'); return { stopReason: 'end_turn' }; });
+  const id = '7ae4129c-7ed8-4781-8624-c1b98862c951';
+  const reply = await runCli({ id: 'antigravity', prompt: 'Which word?', cwd, accessLevel: 'edit', allowEdits: true, session: { mode: 'resume', id }, approveCommand: async () => true });
+  assert.equal(reply.text, 'PELICAN');
+  assert.deepEqual(log.find(l => l.method === 'session/resume').params, { sessionId: id, cwd, mcpServers: [] });
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'x', cwd, approveCommand: async () => true, session: { mode: 'resume', id, fork: true } }), /Invalid session/);
+});
+
+test('a missing session is reported for a rebuild', async t => {
+  installAgent(t, async () => ({ stopReason: 'end_turn' }), { resumeFails: true });
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'x', cwd, approveCommand: async () => true, session: { mode: 'resume', id: '7ae4129c-7ed8-4781-8624-c1b98862c951' } }),
+    e => e.code === 'SESSION_MISSING');
+});
+
+test('Stop during an approval cancels the turn and answers the request as cancelled', async t => {
+  let answered;
+  const log = installAgent(t, async (prompt, api) => {
+    const permission = api.permission({ toolCallId: 'c1', kind: 'execute', title: 'npm test', rawInput: { CommandLine: 'npm test' } });
+    await api.cancelled();
+    answered = await permission;
+    return { stopReason: 'cancelled' };
+  });
+  const controller = new AbortController();
+  const run = runCli({ id: 'antigravity', prompt: 'Run the tests', cwd, approveCommand: (c) => new Promise((resolve, reject) => {
+    setTimeout(() => controller.abort(), 10);
+    controller.signal.addEventListener('abort', () => reject(new DOMException('Stopped.', 'AbortError')));
+  }), signal: controller.signal });
+  await assert.rejects(run, { name: 'AbortError' });
+  assert.ok(log.some(l => l.method === 'session/cancel'));
+  assert.deepEqual(answered, { outcome: { outcome: 'cancelled' } });
+});

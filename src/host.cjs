@@ -18,7 +18,7 @@ const schedules = require('./schedules.cjs');
 const { defaults, apiModels, apiEfforts } = require('./api.cjs');
 const { Extensions } = require('./extensions.cjs');
 const { assistedCli } = require('./extension-turn.cjs');
-const { createCommandToolbox, mergeToolboxes } = require('./command-review.cjs');
+const { createCommandToolbox, createCommandApprover, mergeToolboxes } = require('./command-review.cjs');
 const bridgeHost = require('./bridge-host.cjs');
 // Claude Code has no Bash in Project edits and Antigravity cannot show native
 // prompts. Both can request one reviewed command at a time instead.
@@ -492,7 +492,10 @@ class Host {
       let toolbox;
       try {
         if(!contextOnly&&!review)toolbox=this.extensions.toolbox(controller.signal,history,request.onStatus,bridgeable?bridgeHost.MAX_CALLS:undefined);
-        if(p.commandReview){
+        // Antigravity asks before its own commands over ACP (0.54); the others use Nyquest Maxwell's command tool.
+        if(p.commandReview&&id==='antigravity')request.approveCommand=createCommandApprover({
+          host:this,cwd,signal:controller.signal,history,onStatus:request.onStatus,chat,request:token.request});
+        else if(p.commandReview){
           const cmdToolbox=createCommandToolbox({
             host:this,cwd,signal:controller.signal,history,onStatus:request.onStatus,
             chat,request:token.request,runner:this.commandRunner

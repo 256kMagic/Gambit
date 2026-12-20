@@ -214,6 +214,30 @@ function createCommandToolbox({ host, cwd, signal, history, onStatus, chat, requ
   };
 }
 
+// For an assistant that runs its own commands but asks first (Antigravity over ACP, 0.54):
+// the same approval card, without Nyquest Maxwell running the command itself.
+function createCommandApprover({ host, cwd, signal, history, onStatus, chat, request }) {
+  return async ({ command, reason }) => {
+    let checked;
+    try { checked = validateCommandArgs({ command, reason }); }
+    catch {
+      history.push({ title: 'Project command (refused: not one line)', status: 'declined' });
+      return false;
+    }
+    const dir = verifyCommandDir(cwd);
+    onStatus?.('Waiting for command approval…');
+    const allowed = await host.extensions.approveCommand({ cwd: dir.dir, command: checked.command, reason: checked.reason }, signal, {
+      uuid: chat.uuid,
+      id: chat.id,
+      request
+    });
+    signal?.throwIfAborted();
+    history.push(allowed ? { title: 'Project command (approved)', status: 'ok' } : { title: 'Project command (declined)', status: 'declined' });
+    onStatus?.(allowed ? 'Running the approved command…' : 'Command declined');
+    return !!allowed;
+  };
+}
+
 function mergeToolboxes(primary, secondary) {
   if (!primary) return secondary || null;
   if (!secondary) return primary;
@@ -242,5 +266,6 @@ module.exports = {
   trimIncompleteUtf8,
   runApprovedCommand,
   createCommandToolbox,
+  createCommandApprover,
   mergeToolboxes
 };

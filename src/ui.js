@@ -383,7 +383,7 @@ function accessDialog(c){
     </div>
     <p>Saved for this chat and folder across restarts and assistant switches. Provider limits apply. Review shared tool calls in chat.</p>
     ${!agents.includes(c.id)?'<p>'+esc(metalabel(c.id))+' uses Nyquest Maxwell’s project tools: it can list, read and search files, and with Project edits also change them. Nyquest Maxwell saves an undo snapshot first. Files such as .env and keys are never shared.</p>':''}
-    ${c.id==='antigravity'||c.id==='claude'||!agents.includes(c.id)?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>Let ${metalabel(c.id)} request commands, approved one at a time in chat (Project edits mode)</label>`:''}
+    ${c.id==='antigravity'||c.id==='claude'||!agents.includes(c.id)?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>${c.id==='antigravity'?'Let Antigravity run its own commands, each one approved by you in chat (Project edits mode)':'Let '+metalabel(c.id)+' request commands, approved one at a time in chat (Project edits mode)'}</label>`:''}
     ${count>1?`<label class="toggle"><input type="checkbox" id="accessProject">Apply to all ${count} chats in this folder</label>`:''}
     <label>Check after edits<input id="checkCommand" maxlength="2000" spellcheck="false" placeholder="Optional, such as npm test" value="${esc(state.projectCheck?.command||'')}"></label>
     <label>When the check fails<select id="checkFix">${[0,1,2,3].map(n=>`<option value="${n}" ${(state.projectCheck?.fix||0)===n?'selected':''}>${n?'Send it back to fix, up to '+n+' time'+(n>1?'s':''):'Show the result and let me decide'}</option>`).join('')}</select></label>

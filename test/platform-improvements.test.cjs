@@ -269,7 +269,7 @@ test('per-thread encrypted storage isolates thread bodies from index, skips thre
   assert.equal(fs.existsSync(threadFile + '.bak'), false);
 });
 
-test('Antigravity per-command interactive review pauses for inline approval, runs bounded command, and supports decline without aborting turn', async t => {
+test('Antigravity per-command review: its own command requests (ACP, 0.54) pause for inline approval, and a decline does not abort the turn', async t => {
   const { host, tmp, backend, events } = makeHost(t);
   await host.command('scan');
   await host.command('switch', { id: 'antigravity' });
@@ -292,19 +292,16 @@ test('Antigravity per-command interactive review pauses for inline approval, run
     return { exitCode: 0, timedOut: false, truncated: false, stdout: 'v22.0.0\n', stderr: '' };
   };
 
-  let round = 0;
+  // Over ACP Antigravity asks before each of its own commands and runs the approved ones itself.
+  const answers = [];
   backend.reply = async opts => {
-    round++;
-    if (round === 1) {
-      const tag = opts.prompt.match(/gambit_[a-f0-9]{32}/)[0];
-      return { text: JSON.stringify({ [tag]: { name: COMMAND_TOOL, arguments: { command: 'node -v', reason: 'Verify Node version' } } }) };
-    }
-    if (round === 2) {
-      assert.match(opts.prompt, /v22\.0\.0/);
-      const tag = opts.prompt.match(/gambit_[a-f0-9]{32}/)[0];
-      return { text: JSON.stringify({ [tag]: { name: COMMAND_TOOL, arguments: { command: 'rm -rf nope', reason: 'Should be declined' } } }) };
-    }
-    assert.match(opts.prompt, /declined/i);
+    assert.equal(typeof opts.approveCommand, 'function');
+    assert.doesNotMatch(opts.prompt, new RegExp(COMMAND_TOOL));
+    assert.equal(opts.toolbox, undefined);
+    answers.push(await opts.approveCommand({ command: 'node -v', reason: 'Verify Node version' }));
+    answers.push(await opts.approveCommand({ command: 'rm -rf nope', reason: 'Should be declined' }));
+    // A multi-line command is refused without a card.
+    answers.push(await opts.approveCommand({ command: 'echo a\necho b', reason: '' }));
     return { text: 'Node is v22.0.0; skipped the declined command.' };
   };
 
@@ -333,10 +330,12 @@ test('Antigravity per-command interactive review pauses for inline approval, run
   const done = await turnPromise;
   assert.equal(done.chat.turns.length, 1);
   assert.equal(done.chat.turns[0].answer, 'Node is v22.0.0; skipped the declined command.');
-  assert.deepEqual(ran, [{ command: 'node -v', cwd: tmp.path }]);
+  assert.deepEqual(answers, [true, false, false]);
+  assert.deepEqual(ran, []);
   assert.deepEqual(done.chat.turns[0].mcp, [
-    { title: 'Project command (exit 0)', status: 'ok' },
-    { title: 'Project command (declined)', status: 'declined' }
+    { title: 'Project command (approved)', status: 'ok' },
+    { title: 'Project command (declined)', status: 'declined' },
+    { title: 'Project command (refused: not one line)', status: 'declined' }
   ]);
   assert.ok(events.some(([name, data]) => name === 'extensionReview' && data.kind === 'command'));
 

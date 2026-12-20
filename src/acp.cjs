@@ -1,0 +1,251 @@
+'use strict';
+// Agent Client Protocol (0.54, platform parity phase 5). With per-command review on,
+// an Antigravity reply runs through `agy acp` instead of print mode, so Antigravity's
+// own permission requests reach Nyquest Maxwell: each terminal command waits for the
+// user's approval card, and everything else is decided here by the chat's access
+// (Project edits): file reads and edits inside the project are allowed, anything
+// outside it, native MCP tools and other actions are refused. Nothing is ever allowed
+// "always", so every command is asked about.
+// Grok Build's ACP server runs commands it considers safe (such as mkdir) without
+// asking, so it keeps its print-mode rules; see docs/PLATFORM-PARITY.md.
+// Spec: https://agentclientprotocol.com (protocol version 1, JSON-RPC over stdio).
+const childProcess = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const PROTOCOL = 1;
+const IDLE_MS = 15 * 60_000;
+const MAX_MS = 120 * 60_000;
+const MAX_LINE = 8 * 1024 * 1024;
+const PREAMBLE = 'Nyquest Maxwell access for this reply: you can read, search and edit files in this project. ' +
+  'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ' +
+  'Each terminal command asks the user for approval in Nyquest Maxwell, so run only the commands the request needs. ' +
+  'If the user declines a command, do not retry it or work around it; report what could not be checked. ' +
+  'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
+
+// One JSON-RPC peer over a child's stdio. Requests from the agent go to onRequest,
+// notifications to onNotify; replies to our requests settle their promises.
+function peer(child, { onRequest, onNotify, onActivity }) {
+  let next = 0, buffer = '', closed = null;
+  const pending = new Map();
+  const write = message => { if (!closed) child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n'); };
+  function fail(error) {
+    if (closed) return;
+    closed = error;
+    for (const p of pending.values()) p.reject(error);
+    pending.clear();
+  }
+  function handle(message) {
+    onActivity?.();
+    if (message.id !== undefined && message.method === undefined) {
+      const p = pending.get(message.id);
+      if (!p) return;
+      pending.delete(message.id);
+      if (message.error) p.reject(Object.assign(Error(String(message.error.message || 'ACP error').slice(0, 400)), { rpc: message.error }));
+      else p.resolve(message.result ?? {});
+    } else if (typeof message.method === 'string' && message.id !== undefined) {
+      Promise.resolve().then(() => onRequest(message.method, message.params || {}))
+        .then(result => write({ id: message.id, result }),
+          error => write({ id: message.id, error: { code: error?.code === -32601 ? -32601 : -32603, message: String(error?.message || 'Failed').slice(0, 200) } }));
+    } else if (typeof message.method === 'string') onNotify(message.method, message.params || {});
+  }
+  child.stdout.setEncoding('utf8').on('data', chunk => {
+    buffer += chunk;
+    if (buffer.length > MAX_LINE) return fail(Error('Antigravity sent a message larger than 8 MB.'));
+    let n;
+    while ((n = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, n).trim();
+      buffer = buffer.slice(n + 1);
+      if (!line) continue;
+      let message;
+      try { message = JSON.parse(line); } catch { continue; }
+      if (message && typeof message === 'object') handle(message);
+    }
+  });
+  return {
+    request(method, params) {
+      if (closed) return Promise.reject(closed);
+      const id = ++next;
+      return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); write({ id, method, params }); });
+    },
+    notify(method, params) { write({ method, params }); },
+    fail,
+    get closed() { return closed; }
+  };
+}
+
+// Drive-letter paths can arrive as /C:/Users/…; locations may be file URIs.
+function localFile(value) {
+  if (typeof value !== 'string' || !value || value.length > 4096 || value.includes('\0')) return null;
+  let v = value;
+  if (/^file:\/\//i.test(v)) { try { v = require('node:url').fileURLToPath(v); } catch { return null; } }
+  if (/^\/[A-Za-z]:[\\/]/.test(v)) v = v.slice(1);
+  return v;
+}
+function inside(cwd, value) {
+  const file = localFile(value);
+  if (!file) return false;
+  const full = path.resolve(cwd, file);
+  const rel = path.relative(cwd, full);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  return process.platform !== 'win32' || full.toLowerCase().startsWith(path.resolve(cwd).toLowerCase());
+}
+// Every path a tool call names: its locations, and path-like input fields.
+function paths(call) {
+  const out = [];
+  for (const l of Array.isArray(call?.locations) ? call.locations : []) if (typeof l?.path === 'string') out.push(l.path);
+  for (const input of [call?.rawInput, call?.args]) {
+    if (!input || typeof input !== 'object') continue;
+    for (const [key, value] of Object.entries(input)) if (/path|file|dir|target|cwd/i.test(key) && typeof value === 'string') out.push(value);
+  }
+  return out;
+}
+function commandOf(call) {
+  const input = call?.rawInput && typeof call.rawInput === 'object' ? call.rawInput : call?.args || {};
+  for (const key of ['CommandLine', 'commandLine', 'command', 'cmd']) if (typeof input[key] === 'string') return { command: input[key], reason: String(input.toolSummary || input.description || '') };
+  return { command: typeof call?.title === 'string' ? call.title : '', reason: '' };
+}
+// Decide one permission request. approve(command) shows the user's review card.
+async function decide(params, cwd, approve) {
+  const call = params?.toolCall || {};
+  const options = Array.isArray(params?.options) ? params.options : [];
+  const pick = kinds => options.find(o => kinds.includes(o?.kind) && typeof o.optionId === 'string')?.optionId;
+  const allow = pick(['allow_once']), reject = pick(['reject_once', 'reject_always']);
+  const answer = ok => ok && allow ? { outcome: { outcome: 'selected', optionId: allow } }
+    : reject ? { outcome: { outcome: 'selected', optionId: reject } } : { outcome: { outcome: 'cancelled' } };
+  const kind = typeof call.kind === 'string' ? call.kind : 'other';
+  const named = paths(call);
+  const contained = named.every(p => inside(cwd, p));
+  if (kind === 'execute') {
+    // A command whose working folder lies outside the project is refused unseen.
+    if (!contained) return { ...answer(false), note: 'outside' };
+    const { command, reason } = commandOf(call);
+    const approved = !!(await approve({ command, reason })) && !!allow;
+    return { ...answer(approved), command, approved };
+  }
+  if (['read', 'search', 'edit', 'delete', 'move'].includes(kind)) return answer(contained && (named.length > 0 || kind === 'read' || kind === 'search'));
+  if (kind === 'think') return answer(true);
+  if (kind === 'fetch') return answer(/read_url|search_web|web_search|fetch_url/i.test(String(call.name || call.title || '')) && !/execute_url/i.test(String(call.name || '')));
+  return answer(false);
+}
+
+async function runAcp(options) {
+  const cli = require('./cli.cjs');
+  const { findCli, tokens, activityLog, failure, terminate, checkSession } = cli._internal;
+  const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand } = options;
+  signal?.throwIfAborted();
+  if (typeof prompt !== 'string' || !prompt.trim()) throw Error('Enter a prompt.');
+  if (typeof approveCommand !== 'function') throw Error('Command review is not ready.');
+  checkSession(session);
+  if (session?.fork) throw Error('Invalid session.');
+  const choice = cli.cliModelArgs('antigravity', model, effort);
+  const modelId = choice[0] === '--model' ? choice[1] : '';
+  const found = await findCli('antigravity');
+  if (!found.available) throw Error(found.detail);
+  if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw Error('Select an existing local project folder.');
+  signal?.throwIfAborted();
+  const child = childProcess.spawn(found.path, ['acp'], { cwd, shell: false, windowsHide: true, env: cli.childEnv('antigravity', effort), stdio: ['pipe', 'pipe', 'pipe'] });
+  const log = activityLog(cwd);
+  let text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false;
+  const seen = new Map();
+  const declined = [];
+  return new Promise((resolve, reject) => {
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(idleTimer); clearTimeout(ceiling);
+      signal?.removeEventListener('abort', cancel);
+      rpc.fail(Error('Closed.'));
+      try { child.stdin.end(); } catch {}
+      terminate(child);
+      const activity = log.result();
+      if (error) { if (activity && typeof error === 'object' && !error.activity) error.activity = activity; reject(error); }
+      else resolve({ ...value, ...(activity && { activity }) });
+    };
+    const idle = () => {
+      clearTimeout(idleTimer);
+      if (!waiting) idleTimer = setTimeout(() => finish(Object.assign(Error('Antigravity reported no progress for 15 minutes. Changes may be saved. Check your project before continuing.'), { code: 'CLI_IDLE_TIMEOUT' })), IDLE_MS);
+    };
+    ceiling = setTimeout(() => finish(Object.assign(Error('Antigravity exceeded the 120-minute total runtime limit. Changes may be saved. Check your project before continuing.'), { code: 'CLI_MAX_DURATION' })), MAX_MS);
+    const pendingPermissions = new Set();
+    const rpc = peer(child, {
+      onActivity: idle,
+      onNotify(method, params) {
+        if (method !== 'session/update' || (sessionId && params.sessionId !== sessionId)) return;
+        const u = params.update || {};
+        if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && typeof u.content.text === 'string') {
+          text += u.content.text;
+          onDelta?.(u.content.text);
+        } else if (u.sessionUpdate === 'agent_thought_chunk') onStatus?.('Thinking');
+        else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
+          const id = String(u.toolCallId || '');
+          const call = { ...seen.get(id), ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) };
+          seen.set(id, call);
+          if (typeof call.title === 'string' && call.status !== 'completed' && call.status !== 'failed') onStatus?.(call.title.slice(0, 120));
+          if (call.status === 'completed') {
+            const kind = { edit: 'edits', delete: 'edits', move: 'edits', execute: 'commands', read: 'reads', search: 'searches' }[call.kind];
+            if (kind) log.add(kind, kind === 'edits' ? localFile(paths(call)[0]) || '' : undefined, id);
+          }
+        }
+      },
+      async onRequest(method, params) {
+        if (method !== 'session/request_permission') throw Object.assign(Error('Method not found'), { code: -32601 });
+        if (signal?.aborted || params.sessionId !== sessionId) return { outcome: { outcome: 'cancelled' } };
+        waiting++;
+        clearTimeout(idleTimer);
+        const token = {};
+        pendingPermissions.add(token);
+        try {
+          let decision;
+          // ACP: a request pending when the user stops is answered "cancelled".
+          try { decision = await decide(params, cwd, approveCommand); }
+          catch (error) { if (signal?.aborted) return { outcome: { outcome: 'cancelled' } }; throw error; }
+          if (decision.command !== undefined && !decision.approved) declined.push(decision.command);
+          return signal?.aborted ? { outcome: { outcome: 'cancelled' } } : { outcome: decision.outcome };
+        } finally { pendingPermissions.delete(token); waiting--; idle(); }
+      }
+    });
+    const cancel = () => {
+      if (sessionId) rpc.notify('session/cancel', { sessionId });
+      setTimeout(() => finish(new DOMException('Stopped.', 'AbortError')), 3000).unref?.();
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+    child.on('error', () => finish(Error('Could not launch agy. Check your Antigravity installation.')));
+    child.stdin.on('error', () => {});
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-8192); });
+    child.on('close', code => finish(failure('antigravity', stderr || 'Antigravity stopped (exit ' + code + ').')));
+    idle();
+    (async () => {
+      const init = await rpc.request('initialize', { protocolVersion: PROTOCOL,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientInfo: { name: 'nyquest-maxwell', title: 'Nyquest Maxwell', version: require('../package.json').version } });
+      if (init.protocolVersion !== PROTOCOL) throw Error('This Antigravity version speaks a different ACP version. Update Antigravity.');
+      if (session?.mode === 'resume') {
+        try { await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [] }); }
+        catch (e) { throw Object.assign(Error('Antigravity could not find its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
+        sessionId = session.id;
+      } else {
+        const created = await rpc.request('session/new', { cwd, mcpServers: [] });
+        if (typeof created.sessionId !== 'string' || !created.sessionId) throw Error('Antigravity did not start a session.');
+        sessionId = created.sessionId;
+      }
+      // Default mode asks before commands. A chosen model applies to this session.
+      await rpc.request('session/set_mode', { sessionId, modeId: 'default' });
+      if (modelId) await rpc.request('session/set_model', { sessionId, modelId });
+      signal?.throwIfAborted();
+      const result = await rpc.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: PREAMBLE + prompt }] });
+      const u = result.usage || {};
+      usage = tokens('antigravity', { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cached_input_tokens: u.cachedReadTokens });
+      if (signal?.aborted || result.stopReason === 'cancelled') throw new DOMException('Stopped.', 'AbortError');
+      if (result.stopReason === 'refusal') throw Error('Antigravity declined this request.');
+      // After a declined command Antigravity may end the turn without a word. Say what happened.
+      if (!text.trim() && !declined.length) throw failure('antigravity', stderr || 'empty reply');
+      let reply = text.trim() ? text : 'Antigravity stopped after you declined `' + declined.at(-1).slice(0, 200).replace(/`/g, "'") + '`.';
+      if (declined.length && text.trim()) reply += '\n\n*Nyquest Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
+      if (reply !== text) onDelta?.(reply.slice(text.length));
+      finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }) });
+    })().catch(error => finish(signal?.aborted ? new DOMException('Stopped.', 'AbortError') : error));
+  });
+}
+
+module.exports = { PROTOCOL, PREAMBLE, peer, localFile, inside, paths, commandOf, decide, runAcp };
