@@ -265,11 +265,13 @@ function installCommand(id) {
   return [
     "$Host.UI.RawUI.WindowTitle = 'Nyquest Maxwell · Install " + name + "'",
     "Write-Host 'Nyquest Maxwell is installing " + name + " with WinGet (package " + WINGET[id] + ", publisher-signed).' -ForegroundColor Cyan",
-    "if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Write-Host 'WinGet is missing. Install App Installer from the Microsoft Store, then try again.' -ForegroundColor Yellow }",
+    "if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Write-Host 'WinGet is missing. Install App Installer from the Microsoft Store, then try again.' -ForegroundColor Yellow } " +
     "else { winget install --id " + WINGET[id] + " --exact --source winget --accept-package-agreements --accept-source-agreements; if ($LASTEXITCODE -eq 0) { Write-Host 'Done. Nyquest Maxwell will open sign-in when this window closes.' -ForegroundColor Green } else { Write-Host ('WinGet finished with code ' + $LASTEXITCODE + '. Nyquest Maxwell will check whether " + name + " is available.') -ForegroundColor Yellow } }",
     "Read-Host 'Press Enter to close this window' | Out-Null"
   ].join('; ');
 }
+// The steps above are joined with '; '. Keep each if and its else in one
+// step: PowerShell rejects '; else'. test/cli.test.cjs parses every script.
 async function launchInstall({ id }) {
   if (process.platform !== 'win32') throw new Error('Installing from Nyquest Maxwell requires Windows.');
   const command = installCommand(id);

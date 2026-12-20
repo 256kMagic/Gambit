@@ -752,6 +752,20 @@ test('Install uses only the publisher WinGet packages in a visible window and wa
     assert.match(text, /Read-Host/, 'the window stays open until the user closes it');
   }
   assert.match(installCommand('grok'), /winget install --id xAI\.GrokBuild --exact --source winget/);
+  // PowerShell itself must accept each script, with no stray else. It is only parsed, never run.
+  if (process.platform === 'win32') {
+    const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    for (const id of ['claude', 'antigravity', 'grok']) {
+      const script = Buffer.from(installCommand(id), 'utf16le').toString('base64');
+      const check = "$e=$null; $s=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('" + script + "')); " +
+        "$ast=[System.Management.Automation.Language.Parser]::ParseInput($s,[ref]$null,[ref]$e); " +
+        // '; else' parses as a command named else and fails only when run.
+        "$bad=$ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and @('else','elseif') -contains $n.GetCommandName() }, $true); " +
+        "if ($e -or $bad) { $e | ForEach-Object { $_.Message }; $bad | ForEach-Object { 'stray ' + $_.Extent.Text.Substring(0, 4) }; exit 1 }";
+      const r = require('node:child_process').spawnSync(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', check], { encoding: 'utf8', windowsHide: true });
+      assert.equal(r.status, 0, id + ': ' + r.stdout + r.stderr);
+    }
+  }
   assert.throws(() => installCommand('codex'), /Microsoft Store or npm/);
   assert.throws(() => installCommand('constructor'), /can install Claude Code, Antigravity and Grok Build/);
   const calls = installMock(t, (child, call) => setImmediate(() => child.finish(0)));
