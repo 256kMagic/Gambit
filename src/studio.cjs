@@ -86,4 +86,17 @@ async function make(host,{model,prompt,duration,aspectRatio,uuid}) {
   if(error)throw error;
   return host.view();
 }
-module.exports={mediaStatus,settings,localAsset,make};
+// A picture from an API assistant's image tool (0.55): saved in Downloads like Create's media.
+function saveImage(host,{data,mime},request){
+  const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[mime];
+  check(ext&&typeof data==='string'&&/^[A-Za-z0-9+/]+={0,2}$/.test(data),'The picture could not be saved.');
+  const bytes=Buffer.from(data,'base64');
+  check(bytes.length>0&&bytes.length<=64*1024*1024&&require('./api.cjs').imageType(bytes)===mime,'The picture could not be saved.');
+  check(/^[0-9a-f-]{36}$/.test(request),'The picture could not be saved.');
+  fs.mkdirSync(host.mediaDir,{recursive:true});
+  verifyFolder(host.mediaDir);
+  const name='Gambit-image-'+request+'.'+ext;
+  fs.writeFileSync(path.join(host.mediaDir,name),bytes,{flag:'wx',flush:true});
+  return {name,kind:'image',hash:hash(bytes)};
+}
+module.exports={mediaStatus,settings,localAsset,make,saveImage};

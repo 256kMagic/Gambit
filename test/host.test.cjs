@@ -884,3 +884,44 @@ test('Claude cloud sessions: checked targets, a folder for environments and reme
   host.cli.execute = async o => o.finish(1, 'Error: failed to send message to cloud session: not found\n');
   await assert.rejects(cmd('claudeCloud', { uuid, target: ID, message: 'Hi' }), /Claude cloud: failed to send message/);
 });
+
+test('API platform tools (0.55): PDFs as documents, reasoning summaries and generated pictures', async t => {
+  const { cmd, preview, send, calls, backend, host, file, dir } = fixture(t);
+  await cmd('scan');
+  await cmd('switch', { id: 'openai' });
+  await cmd('config', { id: 'openai', budget: 12, key: 'dummy', model: '' });
+  const chat = host.db.threads.find(x => x.uuid === host.db.active);
+  const pdf = file('report.pdf', '%PDF-1.7\nfixture\n%%EOF\n');
+  chat.files.push({ name: 'report.pdf', text: 'EXTRACTED TEXT', sourcePath: pdf, uuid: 'f1', at: Date.now() });
+  // Off by default: the extracted text goes as before.
+  let packet = await preview('Summarize');
+  assert.equal(packet.documents, undefined);
+  assert.match(packet.prompt, /EXTRACTED TEXT/);
+  await cmd('prefs', { ...host.db.prefs, pdfDocuments: true, showReasoning: true });
+  packet = await preview('Summarize');
+  assert.deepEqual(packet.documents, [{ name: 'report.pdf', size: fs.statSync(pdf).size }]);
+  assert.doesNotMatch(packet.prompt, /EXTRACTED TEXT/);
+  assert.match(packet.prompt, /Sent with this message as the PDF document itself/);
+  backend.reply = async () => ({ text: 'A short report.', reasoning: 'Read both pages.', usage: { input: 3, output: 2 } });
+  let view = await send('Summarize');
+  assert.equal(calls.at(-1).documents[0].data, fs.readFileSync(pdf).toString('base64'));
+  assert.equal(calls.at(-1).reasoning, true);
+  assert.equal(view.chat.turns.at(-1).reasoning, 'Read both pages.');
+  // A PDF that changed after the preview is not sent.
+  const stale = await preview('Again');
+  fs.appendFileSync(pdf, 'more');
+  await assert.rejects(cmd('send', { text: 'Again', signature: stale.signature }), /changed|Preview again/);
+  // A picture from the image tool is saved like Create's media and shown on the turn.
+  host.mediaDir = path.join(dir, 'media');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16, 7)]);
+  backend.reply = async () => ({ text: 'Generated an image.', image: { data: png.toString('base64'), mime: 'image/png' }, usage: { input: 1, output: 1 } });
+  const { signature } = await cmd('preview', { text: 'Draw a fox', tool: 'imageGeneration' });
+  view = await cmd('send', { text: 'Draw a fox', signature, tool: 'imageGeneration' });
+  const asset = view.chat.turns.at(-1).asset;
+  assert.match(asset.name, /^Gambit-image-[0-9a-f-]{36}\.png$/);
+  assert.equal(asset.kind, 'image');
+  assert.deepEqual(fs.readFileSync(path.join(host.mediaDir, asset.name)), png);
+  assert.equal(view.chat.turns.at(-1).image, undefined);
+  // Image tool sends no PDFs.
+  assert.equal(calls.at(-1).documents, undefined);
+});

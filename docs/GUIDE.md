@@ -9,7 +9,7 @@ Everything in Nyquest Maxwell, step by step. For a quick tour with screenshots, 
 | Location | Entries | Operation |
 |---|---:|---|
 | Nyquest Maxwell | 26 | Conversation, context, model, browser and appearance actions. Includes Create and three [Google media tools](../Google-Media.md) with account and API options. |
-| [Shared chat](../API-TOOLS.md) | 5 | OpenAI or Claude API web search and code execution, plus Nyquest live web data. Requires the relevant API connection and a compatible model. Review costs and context before sending. |
+| [Shared chat](../API-TOOLS.md) | 8 | OpenAI, Claude or Grok API web search, OpenAI and Claude code execution, OpenAI and Grok pictures, plus Nyquest live web data. Requires the relevant API connection and a compatible model. Review costs and context before sending. |
 | [Terminal](../CLI-TOOLS.md) | 247 | 178 command drafts and 69 manual guides. Insert places the command in an interactive CLI. You decide when to press Enter. |
 | [Web app](../WEB-TOOLS.md) | 117 | 80 shortcuts to specific pages and 37 guides to features within provider menus. Some use the same URL. |
 | Desktop app | 11 | Five Windows launch actions and six desktop feature guides. ChatGPT and Codex share a Windows app here. The Nyquest Windows entry is an installed browser app. IDs reflect this PC. |
@@ -134,6 +134,8 @@ Click the access level beside the message box and enter **Check after edits**, s
 - The check never runs for a reply that changed nothing.
 
 ### API assistants
+
+**Reasoning, PDFs and pictures (0.55).** In **Settings**, *Show a summary of the reasoning* puts a collapsed **Reasoning summary** above OpenAI, Claude and Grok API replies; it is never sent to other assistants. *Send attached PDFs to OpenAI and Claude as documents* lets them read the pages themselves instead of the extracted text. In the **Tool library**, **Image generation** (OpenAI) and **Grok Imagine picture** draw a picture for the next message and save it in Downloads, and Grok gets **Web search**. See [shared chat tools](../API-TOOLS.md).
 
 OpenAI, Anthropic, Grok, Nyquest and local models use Nyquest Maxwell’s project tools for the chat’s linked folder, or its branch folder when the chat [works on a branch](#work-on-a-branch). They have no shell of their own, so **Full access** works like **Project edits** for them.
 

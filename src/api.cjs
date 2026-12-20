@@ -17,11 +17,16 @@ class ApiError extends Error {}
 
 // Keep the hosted-tool allowlist independent of the model picker. Unknown
 // custom models may still use normal text chat. See API-TOOLS.md.
+// 0.55: Grok web search and image generation, and OpenAI image generation.
+const PROVIDER_TOOLS = {
+  openai: ['webSearch', 'codeInterpreter', 'imageGeneration'],
+  anthropic: ['webSearch', 'codeInterpreter'],
+  nyquest: ['webSearch'],
+  xai: ['webSearch', 'imageGeneration']
+};
 function validateTool(id, key, model) {
   if (key === '') return;
-  if (typeof id !== 'string' || !Object.hasOwn(defaults, id) ||
-      !['webSearch', 'codeInterpreter'].includes(key) || id === 'local' || id === 'xai' ||
-      (id === 'nyquest' && key !== 'webSearch')) {
+  if (typeof id !== 'string' || !Object.hasOwn(defaults, id) || !Object.hasOwn(PROVIDER_TOOLS, id) || !PROVIDER_TOOLS[id].includes(key)) {
     throw new ApiError('This provider does not support the selected tool.');
   }
   const name = model == null || model === '' ? defaults[id].model : model;
@@ -30,6 +35,12 @@ function validateTool(id, key, model) {
   }
   // Nyquest grounds the prompt in its own router before model dispatch.
   if (id === 'nyquest') return;
+  // Grok images come from Grok Imagine whatever the chat model; search needs a Grok 4 model.
+  if (id === 'xai') {
+    if (key === 'imageGeneration') return;
+    if (!/^grok-4(?:[.-][a-z0-9.-]*)?$/i.test(name)) throw new ApiError('This tool is unavailable for the selected model. Choose the provider default or turn off the tool.');
+    return;
+  }
   const supported = id === 'openai'
     ? /^gpt-(?:(?:[6-9]|\d{2,})(?:\.\d+)?-(?:astra|sol|terra|luna)|5\.6(?:-sol|-terra|-luna)?|5\.5|5\.4(?:-mini|-nano)?)(?:-\d{4}-\d{2}-\d{2})?$/
     : /^claude-(?:(?:sonnet|opus|haiku)-(?:5-[5-9]|5-\d{2,}|[6-9](?:-\d+)?)|(?:fable|mythos)-[5-9](?:-\d+)?|(?:sonnet|opus)-5|opus-4-[5-8]|sonnet-4-[56]|haiku-4-5)(?:-\d{8})?$/;
@@ -93,6 +104,21 @@ function capabilities(id, model) {
   if (id === 'openai') name = name.replace(/-\d{4}-\d{2}-\d{2}$/, '');
   if (id === 'anthropic') name = name.replace(/-\d{8}$/, '');
   return rules[id].find(([pattern]) => pattern.test(name)) ?? [];
+}
+
+// Reasoning summaries (0.55), shown collapsed under the reply when Settings allows.
+// Claude models that accept thinking {type: 'adaptive', display: 'summarized'}.
+const ADAPTIVE = /^claude-(?:(?:sonnet|opus|haiku)-(?:5|[6-9])(?:-\d+)?|(?:fable|mythos)-[5-9](?:-\d+)?|mythos-preview|opus-4-[678]|sonnet-4-6)(?:-\d{8})?$/;
+function showsReasoning(id, model) {
+  if (id === 'openai') return apiEfforts('openai', model).length > 0;
+  if (id === 'anthropic') return ADAPTIVE.test(String(model).replace(/-\d{8}$/, ''));
+  return id === 'xai';
+}
+const SETTLEMENT_NOTE = '*Nyquest is still settling the charge for this reply. Check Usage before sending it again.*';
+function settled(result) {
+  if (result.settlement) result.text += '\n\n' + SETTLEMENT_NOTE;
+  delete result.settlement;
+  return result;
 }
 
 function apiEfforts(id, model) {
@@ -417,11 +443,16 @@ function toolReport({ id, tool, onStatus }, headers) {
 
 async function readAnswer(res, signal, options, turn) {
   const { id, onDelta, tool } = options;
-  const report = tool ? toolReport(options, res.headers) : null;
+  // Grok web search uses xAI's Responses API, read like OpenAI's.
+  const responses = id === 'openai' || options.responses === true;
+  const report = tool && tool !== 'imageGeneration' ? toolReport(responses ? { ...options, id: 'openai' } : options, res.headers) : null;
   const streaming = !/application\/(?:[\w.+-]+\+)?json/i.test(res.headers.get('content-type'));
   const source = streaming ? events(res, signal) : [await json(res, signal)];
-  const chat = id === 'nyquest' || id === 'local' || id === 'xai';
+  const chat = !responses && (id === 'nyquest' || id === 'local' || id === 'xai');
   const result = { text: '' };
+  if (id === 'nyquest' && res.headers.get('x-nyquest-settlement') === 'pending') result.settlement = true;
+  let reasoning = '';
+  const think = value => { if (options.reasoning === true && typeof value === 'string' && value && reasoning.length < 40000) reasoning += value; };
   let complete = false;
   let input, output, cached, written;
   for await (const event of source) {
@@ -458,14 +489,32 @@ async function readAnswer(res, signal, options, turn) {
     let delta;
     if (chat) {
       delta = choice?.delta?.content ?? choice?.message?.content;
-    } else if (id === 'openai') {
+      think(choice?.delta?.reasoning_content ?? choice?.message?.reasoning_content);
+    } else if (responses) {
       if (event.type === 'response.output_text.delta' || event.type === 'response.refusal.delta') delta = event.delta;
+      if (event.type === 'response.reasoning_summary_text.delta') think(event.delta);
+      if (event.type === 'response.reasoning_summary_text.done') think('\n\n');
       complete = event.type === 'response.completed';
-      if (!result.text && (complete || !streaming)) delta = item.output_text ?? textContent(item.output);
+      if (complete || !streaming) {
+        if (!result.text) delta = item.output_text ?? textContent(item.output);
+        for (const output of Array.isArray(item.output) ? item.output : []) {
+          if (output?.type === 'reasoning' && !reasoning) for (const s of output.summary || []) if (s?.type === 'summary_text') think(s.text + '\n\n');
+          // OpenAI's image tool returns the finished picture as base64 in the final output.
+          if (output?.type === 'image_generation_call' && typeof output.result === 'string' && output.result && tool === 'imageGeneration') {
+            result.image = { data: output.result, mime: { jpeg: 'image/jpeg', webp: 'image/webp' }[output.output_format] || 'image/png',
+              ...(typeof output.revised_prompt === 'string' && { prompt: output.revised_prompt.slice(0, 2000) }) };
+          }
+        }
+      }
     } else {
       if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') delta = event.delta.text;
       if (event.type === 'content_block_start' && event.content_block?.type === 'text') delta = event.content_block.text;
-      if (!streaming) delta = textContent(item.content);
+      if (event.type === 'content_block_delta' && event.delta?.type === 'thinking_delta') think(event.delta.thinking);
+      if (event.type === 'content_block_start' && event.content_block?.type === 'thinking' && reasoning) think('\n\n');
+      if (!streaming) {
+        delta = textContent(item.content);
+        for (const block of item.content || []) if (block?.type === 'thinking') think(block.thinking + '\n\n');
+      }
       complete = event.type === 'message_stop';
     }
     const before = result.text.length;
@@ -477,7 +526,10 @@ async function readAnswer(res, signal, options, turn) {
     if (complete) break;
   }
   if (streaming && !complete) throw new ApiError('Stream interrupted. Check usage before trying again.');
+  if (tool === 'imageGeneration' && !result.image) throw new ApiError('The provider returned no image. Check the model and your usage before trying again.');
+  if (!result.text.trim() && result.image) result.text = 'Generated an image.' + (result.image.prompt ? '\n\nPrompt used: ' + result.image.prompt : '');
   if (!turn && !result.text.trim()) throw new ApiError('Provider returned no text. Try a text model.');
+  if (reasoning.trim()) result.reasoning = reasoning.trim();
   if (report) result.text = report.finish(result.text);
   if ([input, output].every(n => Number.isSafeInteger(n) && n >= 0)) {
     result.usage = { input, output };
@@ -676,6 +728,8 @@ async function runTools(options, route, data) {
       }
       if (reply.model) result.model = reply.model;
       if (reply.quota) result.quota = reply.quota;
+      if (reply.reasoning) result.reasoning = (result.reasoning ? result.reasoning + '\n\n' : '') + reply.reasoning;
+      if (reply.settlement) result.settlement = true;
       if (reply.usage) {
         result.usage ??= { input: 0, output: 0 };
         for (const k of ['input', 'output', 'cached', 'written']) {
@@ -688,7 +742,7 @@ async function runTools(options, route, data) {
       const { calls, append } = turn.finish(reply.text);
       if (!calls.length) {
         if (!reply.text.trim()) throw new ApiError('Provider returned no text. Try a tool-capable model.');
-        return result;
+        return settled(result);
       }
       if (++round > roundLimit || seen.size + calls.length > callLimit)
         throw new ApiError('Tool limit reached for this message. Review completed actions before continuing.');
@@ -752,6 +806,77 @@ function withImages(id, data, images) {
   return images.reduce((n, image) => n + image.data.length, 0);
 }
 
+// PDFs sent as documents (0.55, Settings): OpenAI input_file and Claude document blocks
+// in the current user message, before its text. Other providers get the extracted text.
+const MAX_DOCUMENT_BYTES = 32 * 1024 * 1024;
+function validDocuments(id, list) {
+  if (list === undefined) return [];
+  if (!['openai', 'anthropic'].includes(id) || !Array.isArray(list) || list.length > 5) throw new ApiError('PDF documents can go only to OpenAI or Claude, up to 5 at a time.');
+  let total = 0;
+  for (const d of list) {
+    if (!d || typeof d.name !== 'string' || !/\.pdf$/i.test(d.name) || d.name.length > 255 || /[\x00-\x1f]/.test(d.name) ||
+        d.mime !== 'application/pdf' || typeof d.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(d.data) || !d.data.startsWith('JVBERi')) {
+      throw new ApiError('A PDF could not be prepared. Attach it again.');
+    }
+    total += d.data.length * 3 / 4;
+  }
+  if (total > MAX_DOCUMENT_BYTES) throw new ApiError('PDFs over 32 MB in total cannot be sent as documents. Turn the option off to send their text.');
+  return list;
+}
+function withDocuments(id, data, list) {
+  const docs = validDocuments(id, list);
+  if (!docs.length) return 0;
+  if (id === 'openai' && !Array.isArray(data.input)) data.input = [{ role: 'user', content: data.input }];
+  const messages = id === 'openai' ? data.input : data.messages;
+  const at = messages.findLastIndex(m => m.role === 'user');
+  const message = messages[at];
+  const text = typeof message.content === 'string' ? [{ type: id === 'openai' ? 'input_text' : 'text', text: message.content }] : message.content;
+  const parts = docs.map(d => id === 'openai'
+    ? { type: 'input_file', filename: d.name, file_data: 'data:application/pdf;base64,' + d.data }
+    : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.data }, title: d.name });
+  messages[at] = { ...message, content: [...parts, ...text] };
+  return docs.reduce((n, d) => n + d.data.length, 0);
+}
+
+// Grok Imagine (0.55): one picture for the current message, never the whole transcript.
+const GROK_IMAGE_MODEL = 'grok-imagine-image-2.0';
+const IMAGE_HOSTS = /(^|\.)(x\.ai|grok\.com)$/i;
+function imageType(bytes) {
+  if (bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length > 12 && bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  return '';
+}
+async function grokImage(options) {
+  const { question, onStatus, signal } = options;
+  if (typeof question !== 'string' || !question.trim() || question.length > 8000) throw new ApiError('Describe the picture in up to 8,000 characters.');
+  onStatus?.('Creating the picture with Grok Imagine…');
+  return request(options, '/images/generations', { model: GROK_IMAGE_MODEL, prompt: question.trim(), n: 1, response_format: 'b64_json' }, async (res, abort) => {
+    const body = await json(res, abort);
+    const item = Array.isArray(body?.data) ? body.data[0] : null;
+    let bytes;
+    if (typeof item?.b64_json === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(item.b64_json)) bytes = Buffer.from(item.b64_json, 'base64');
+    else if (typeof item?.url === 'string') {
+      let url;
+      try { url = new URL(item.url); } catch {}
+      if (!url || url.protocol !== 'https:' || url.username || url.password || !IMAGE_HOSTS.test(url.hostname)) throw new ApiError('Grok returned a picture link Nyquest Maxwell does not trust.');
+      const picture = await fetch(url, { redirect: 'error', credentials: 'omit', signal: abort });
+      if (!picture.ok) { await picture.body?.cancel().catch(() => {}); throw new ApiError('The picture could not be downloaded from Grok.'); }
+      const parts = [];
+      let size = 0;
+      for await (const chunk of picture.body) { size += chunk.byteLength; if (size > 20 * 1024 * 1024) throw new ApiError('The picture from Grok was larger than 20 MB.'); parts.push(Buffer.from(chunk)); }
+      bytes = Buffer.concat(parts);
+    }
+    const mime = bytes ? imageType(bytes) : '';
+    if (!mime) throw new ApiError('The provider returned no image. Check the model and your usage before trying again.');
+    const revised = typeof item.revised_prompt === 'string' ? item.revised_prompt.slice(0, 2000) : '';
+    onDelta(options, 'Generated an image with Grok Imagine.');
+    return { text: 'Generated an image with Grok Imagine.' + (revised ? '\n\nPrompt used: ' + revised : ''), model: GROK_IMAGE_MODEL,
+      image: { data: bytes.toString('base64'), mime, ...(revised && { prompt: revised }) } };
+  });
+}
+const onDelta = (options, text) => options.onDelta?.(text);
+
 async function runApi(options) {
   const { id, prompt, onStatus, effort = '', tool = '' } = options;
   if (!Object.hasOwn(defaults, id)) throw new ApiError('Choose an API provider.');
@@ -765,12 +890,23 @@ async function runApi(options) {
   const data = { model, stream: true };
   let route = '/chat/completions';
   const multi = !options.textMcp && !(id === 'nyquest' && tool === 'webSearch') ? structuredMessages(options) : null;
-  if (id === 'openai') {
+  // Grok images come from xAI's image endpoint, not the chat model (0.55).
+  if (id === 'xai' && tool === 'imageGeneration') return grokImage(options);
+  const responses = id === 'openai' || (id === 'xai' && tool === 'webSearch');
+  if (responses) {
     route = '/responses';
     data.input = multi || prompt;
     data.store = false;
-    if (effort) data.reasoning = { effort };
-    if (tool) {
+    if (id === 'openai' && effort) data.reasoning = { effort };
+    if (id === 'openai' && options.reasoning === true && showsReasoning(id, model)) data.reasoning = { ...data.reasoning, summary: 'auto' };
+    if (id === 'xai') {
+      // xAI chooses when to search; the reply notes when no search was confirmed.
+      data.tools = [{ type: 'web_search' }];
+      options = { ...options, responses: true };
+    } else if (tool === 'imageGeneration') {
+      data.tools = [{ type: 'image_generation' }];
+      data.tool_choice = { type: 'image_generation' };
+    } else if (tool) {
       data.tools = [tool === 'webSearch' ? { type: 'web_search' } :
         { type: 'code_interpreter', container: { type: 'auto', memory_limit: '1g' } }];
       data.tool_choice = 'required';
@@ -791,6 +927,7 @@ async function runApi(options) {
           : m);
       }
       if (effort) data.output_config = { effort };
+      if (options.reasoning === true && showsReasoning(id, model)) data.thinking = { type: 'adaptive', display: 'summarized' };
       if (tool) data.tools = [tool === 'webSearch'
         ? { type: 'web_search_20250305', name: 'web_search', max_uses: 3 }
         : { type: 'code_execution_20250825', name: 'code_execution' }];
@@ -817,13 +954,14 @@ async function runApi(options) {
   }
   let images;
   try { images = validRequestImages(options.images); } catch (error) { throw new ApiError(error.message); }
-  const pictureBytes = withImages(id, data, images);
+  // A Responses request (OpenAI, and Grok with web search) takes OpenAI's picture parts.
+  const pictureBytes = withImages(responses ? 'openai' : id, data, images) + withDocuments(id, data, options.documents);
   onStatus?.('Connecting…');
   if (options.toolbox) return runTools({ ...options, pictureBytes }, route, data);
-  return request(options, route, data, (res, signal) => {
+  return request(options, route, data, async (res, signal) => {
     onStatus?.('Receiving reply…');
-    return readAnswer(res, signal, options);
+    return settled(await readAnswer(res, signal, options));
   });
 }
 
-module.exports = { defaults, runApi, checkApi, apiEfforts, apiModels, validateTool };
+module.exports = { defaults, runApi, checkApi, apiEfforts, apiModels, validateTool, showsReasoning, imageType, PROVIDER_TOOLS, GROK_IMAGE_MODEL };

@@ -43,12 +43,12 @@ Nyquest Maxwell runs other companies' assistants. This plan lists what each plat
 |---|---|---|---|---|---|---|
 | Streamed chat, models, effort | Responses | Messages | Chat completions | `nyquest/auto` routing | `/v1/chat/completions` | Have |
 | Pictures in | `input_image` | image blocks | `image_url` | `image_url` | `image_url` | Have |
-| Web search | `web_search` | `web_search` tool | Live Search tools | `x-nyquest-web` | n/a | Have for OpenAI, Claude and Nyquest. **Phase 6**: Grok API search |
+| Web search | `web_search` | `web_search` tool | Live Search tools | `x-nyquest-web` | n/a | Have for OpenAI, Claude, Nyquest and (0.55) Grok, through xAI's Responses API |
 | Code execution | Code Interpreter | code execution | n/a | n/a | n/a | Have |
-| Reasoning shown | reasoning summaries | thinking summaries | reasoning content | n/a | n/a | **Phase 6**: optional, collapsed under the reply |
-| PDF and document input | `input_file` | document blocks | n/a | n/a | n/a | Nyquest Maxwell extracts text first (Have). **Phase 6**: send the PDF itself where supported |
-| Image generation | `image_generation` tool | n/a | image models | n/a | n/a | Google media through Create (Have). **Phase 6**: OpenAI and Grok images in chat |
-| Rate limits and funds | `Retry-After` | `Retry-After` | `Retry-After` | 402, `Retry-After`, `x-nyquest-settlement` | n/a | Have, except the Nyquest settlement notice: **Phase 6** |
+| Reasoning shown | reasoning summaries | thinking summaries | reasoning content | n/a | n/a | Have (0.55): Settings switch; OpenAI `reasoning.summary`, Claude adaptive thinking with `display: summarized`, Grok `reasoning_content`; collapsed above the reply, never handed off |
+| PDF and document input | `input_file` | document blocks | n/a | n/a | n/a | Have: Nyquest Maxwell extracts text, and (0.55, Settings) sends attached PDFs to OpenAI and Claude as documents |
+| Image generation | `image_generation` tool | n/a | image models | n/a | n/a | Have: Google media through Create, and (0.55) OpenAI image generation and Grok Imagine as tools, saved like Create's media |
+| Rate limits and funds | `Retry-After` | `Retry-After` | `Retry-After` | 402, `Retry-After`, `x-nyquest-settlement` | n/a | Have, including (0.55) a note when Nyquest reports `x-nyquest-settlement: pending` |
 | Function calling and MCP | tools | tools | tools | tools forwarded | tools | Have: Nyquest Maxwell's project tools and reviewed MCP |
 
 ## The consumer apps
@@ -60,7 +60,7 @@ ChatGPT, Claude.ai, Gemini and Grok on the web offer projects, memory, canvas or
 | Use the website, signed in, beside your chats | Have: Browser tabs, each in its own private session |
 | Bring conversations across | Have for ChatGPT and Claude exports. **Phase 7**: Gemini (Google Takeout) and Grok exports |
 | Deep research | Have: the Research swarm preset, and Codex, Claude and Gemini through their CLIs |
-| Images, video and music | Have: Create with Google's models. **Phase 6** adds OpenAI and Grok images |
+| Images, video and music | Have: Create with Google's models, and (0.55) OpenAI and Grok pictures from the Tool library |
 | Screen and camera sharing, computer-use agents | Out: they act on the user's machine with provider-side control |
 
 ## Phases
@@ -74,7 +74,7 @@ Each phase: build it, add unit tests for every new option on every assistant, ru
 | 3 · Grok sessions and efforts · **done** | 0.52.0 | Import Grok Build sessions; Grok effort menus from its model cache. Skills were already covered; Grok usage and Antigravity import are recorded above with the reason | Parser on a synthetic session and the real session format, effort menu from a cache file and its fallback |
 | 4 · Cloud tasks · **done** | 0.53.0 | Codex Cloud chats; Claude cloud sessions (message one, or start one on a self-hosted environment) with recent links kept on the chat. Antigravity remote agents recorded above with the reason | Simulated cloud CLI runs and results, flags Codex Cloud refuses, targets and links checked, confirmation before every cloud send, session keys and forks |
 | 5 · ACP approvals · **done** | 0.54.0 | An ACP client for Antigravity's per-command review: initialize, session new or resume, Default mode, model, prompt, permission requests and cancel. Grok Build recorded above with the reason | A scripted in-process ACP agent: approvals, denials, the permission policy, resume and missing sessions, Stop during an approval |
-| 6 · API platform tools | 0.55.0 | Grok API search, reasoning summaries (OpenAI, Claude, Grok), PDF input (OpenAI, Claude), OpenAI and Grok image generation in chat, the Nyquest settlement notice | Simulated HTTP streams for each provider and tool |
+| 6 · API platform tools · **done** | 0.55.0 | Grok API search, reasoning summaries (OpenAI, Claude, Grok), PDF input (OpenAI, Claude), OpenAI and Grok image generation in chat, the Nyquest settlement notice | Simulated HTTP streams for each provider and tool |
 | 7 · Web app imports | 0.56.0 | Gemini (Takeout) and Grok conversation exports | Parsers on synthetic exports |
 
 Code signing through the SignPath Foundation stays a separate track. It ships in whichever release follows its approval.

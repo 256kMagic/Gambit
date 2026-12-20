@@ -16,6 +16,12 @@ const apiTools = [
     source: 'https://developers.openai.com/api/docs/guides/tools-code-interpreter'
   },
   {
+    id: 'openai', key: 'imageGeneration', group: 'Create', title: 'Image generation',
+    detail: 'Have OpenAI draw a picture for this message. It is saved in your Downloads folder.',
+    hint: 'Image and token fees apply. Uses this message and the chat as the description.',
+    source: 'https://developers.openai.com/api/docs/guides/tools-image-generation'
+  },
+  {
     id: 'anthropic', key: 'webSearch', group: 'Research', title: 'Web search',
     detail: 'Let Claude search the public web and cite its sources when needed.',
     hint: 'Up to 3 searches. Search and token fees apply. Queries may use chat context.',
@@ -26,6 +32,18 @@ const apiTools = [
     detail: 'Let Claude analyze data with Python or Bash in an Anthropic container.',
     hint: 'Token and possible runtime fees apply. Text answers only. No access to this PC.',
     source: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool'
+  },
+  {
+    id: 'xai', key: 'webSearch', group: 'Research', title: 'Web search',
+    detail: 'Let Grok search the public web and cite its sources when needed. Needs a Grok 4 model.',
+    hint: 'Search and token fees apply. Queries may use chat context.',
+    source: 'https://docs.x.ai/docs/guides/tools/search-tools'
+  },
+  {
+    id: 'xai', key: 'imageGeneration', group: 'Create', title: 'Grok Imagine picture',
+    detail: 'Turn this message into a picture with Grok Imagine. It is saved in your Downloads folder.',
+    hint: 'A flat fee per picture. Only this message is sent, not the chat.',
+    source: 'https://docs.x.ai/docs/guides/image-generations'
   },
   {
     id: 'nyquest', key: 'webSearch', group: 'Research', title: 'Live web data',

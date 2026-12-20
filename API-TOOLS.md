@@ -7,9 +7,12 @@ These tools use the selected API key. [OpenAI](https://help.openai.com/en/articl
 | Connection and tool | What happens on this send | What to expect |
 | --- | --- | --- |
 | OpenAI · Web search | [Responses web search](https://developers.openai.com/api/docs/guides/tools-web-search) with up to three built-in calls | The request requires a tool call. Look for HTTPS source links in the finished reply. |
+| OpenAI · Image generation | [The Responses image tool](https://developers.openai.com/api/docs/guides/tools-image-generation), forced for this send | The handoff is the description. The picture is saved in your Downloads folder as `Gambit-image-….png` and shown on the reply with **Preview image** and **Show file**. |
 | OpenAI · Code Interpreter | [Python in an OpenAI container](https://developers.openai.com/api/docs/guides/tools-code-interpreter) with 1 GB of memory and up to three calls | Ask for calculations, tables or an explanation in text. Each request uses automatic container allocation. |
 | Claude API · Web search | [Basic web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) with at most three searches | Claude decides whether to search. Ask explicitly for a search and citations. The organization may need to enable it. |
 | Claude API · Code execution | [Python or Bash in Anthropic’s container](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool) | Claude decides whether to execute code. The web search option is separate and uses the basic tool without code filtering. |
+| Grok · Web search | [xAI web search](https://docs.x.ai/docs/guides/tools/search-tools) through xAI's Responses API, Grok 4 models only | Grok decides whether to search. Look for HTTPS source links; a notice says when no search was confirmed. |
+| Grok · Grok Imagine picture | [Grok Imagine](https://docs.x.ai/docs/guides/image-generations) (`grok-imagine-image-2.0`) | Only the current message goes to Grok Imagine, not the chat. The picture is saved like OpenAI's. A picture link from Grok is downloaded only from x.ai or grok.com. |
 | Nyquest · Live web data | [Nyquest web grounding](https://nyquest.ai/how-it-works) through its [chat API](https://docs.nyquest.ai/developer-api/openai-compatibility) | Nyquest can search or fetch a public URL before routing. The current message is the search input. Retrieved URLs are labeled separately from citations. |
 
 ## What leaves this computer
@@ -33,5 +36,14 @@ Use the provider default if your selected model does not accept a tool. Nyquest 
 The text streams first. Final answers include provider-supplied HTTPS citations where available. OpenAI annotations identify positions in answer text. [Claude citation events](https://platform.claude.com/docs/en/build-with-claude/citations) identify text blocks. Source labels show the hostname. Verify the destination before opening a link. A notice flags missing confirmation, unusable citations or a reported tool error. An interrupted or paused response does not trigger an automatic retry. Check usage before resending.
 
 Nyquest's public guides describe web grounding and personal API key chat. The exact per-request switch was verified against Nyquest's local October 28 native router source, in `src/router/mod.rs`, `src/web/mod.rs` and `src/web/grounding.rs`. Nyquest Maxwell sends `x-nyquest-web: on` for this option and `off` for ordinary chat to avoid automatic searches of the handoff. It separates the current question into the final user message, checks the grounding status headers and reads `x-nyquest-web-urls` when provided. Hosted versions may differ.
+
+## Reasoning summaries and PDF documents
+
+Two switches in **Settings** (0.55) apply to every API send, not one tool:
+
+- **Show a summary of the reasoning** asks OpenAI reasoning models for `reasoning.summary: auto`, Claude models with adaptive thinking (Claude 4.6 and later) for `thinking: {type: adaptive, display: summarized}`, and reads Grok's `reasoning_content` when a model sends it. The summary sits collapsed above the reply and never goes to another assistant. OpenAI may ask you to verify your organization before it returns summaries.
+- **Send attached PDFs as documents** sends up to 5 attached PDFs (32 MB in total) to OpenAI as `input_file` and to Claude as `document` blocks, so the model sees pages, tables and pictures. Their extracted text stays out of that handoff. Other assistants still get the text.
+
+A Nyquest reply with `x-nyquest-settlement: pending` gets a note to check Usage before sending it again.
 
 The automated API tests use simulated HTTP responses, including split streaming events, malformed metadata and tool failures. No paid requests were sent to verify access or current hosted behavior.

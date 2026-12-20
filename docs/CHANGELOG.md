@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.55.0** — **API platform tools.** Grok gets **Web search** (Grok 4 models), and the Tool library adds **Image generation** (OpenAI) and **Grok Imagine picture**, saved in Downloads and shown on the reply. In **Settings**, *Show a summary of the reasoning* adds a collapsed **Reasoning summary** above OpenAI, Claude and Grok API replies, and *Send attached PDFs to OpenAI and Claude as documents* lets them read the pages themselves. A pending Nyquest charge gets a note. Sixth phase of [platform parity](PLATFORM-PARITY.md).
+
 **New in 0.54.0** — **Antigravity asks before each command.** With **Project edits** and the command option in the access dialog, Antigravity now works through the Agent Client Protocol: each terminal command it wants to run waits for your **Approve** or **Deny** on the usual approval card (Telegram too), and it runs only what you approve. File reads and edits inside the project go ahead; anything outside it and Antigravity's own MCP tools are refused. Fifth phase of [platform parity](PLATFORM-PARITY.md).
 
 **New in 0.53.0** — **Cloud tasks.** **Codex Cloud** in a Codex chat's ✦ options runs each reply in Codex Cloud, in your default environment or one you name, and continues the same cloud thread; Nyquest Maxwell asks before every send, and the run has no access to your folder. **Cloud session…** in a Claude Code chat sends a message to one of your Claude cloud sessions, or starts one on a self-hosted environment, and keeps the claude.ai/code links. Fourth phase of [platform parity](PLATFORM-PARITY.md).

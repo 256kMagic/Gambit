@@ -61,7 +61,7 @@ function readText(file, maxBytes) {
   return source;
 }
 function keyFor(chat, p, model, tool) {
-  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id), p.agentOptions || null])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id), p.agentOptions || null, ...(p.documents?.length ? [p.documents.map(d => d.name + ':' + d.size)] : [])])).digest('hex');
 }
 // A CLI's own session only stays in step with the Nyquest Maxwell transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
@@ -329,6 +329,12 @@ class Host {
       require('./api.cjs').validateTool(chat.id, tool, this.config(chat.id).model || defaults[chat.id].model);
     }
     const projected = workspace.shared(this,chat);
+    // PDFs sent as documents (0.55): OpenAI and Claude read the file itself, so its extracted text stays out.
+    const documents=this.pdfDocuments(chat,tool,contextOnly);
+    if(documents.length){
+      const sent=new Set(documents.map(d=>d.path.toLowerCase()));
+      projected.chat={...projected.chat,files:projected.chat.files.map(f=>f.sourcePath&&sent.has(path.resolve(f.sourcePath).toLowerCase())?{...f,text:'(Sent with this message as the PDF document itself.)'}:f)};
+    }
     const report = packet(projected.chat, field(input, 32000), capFor(this.db.prefs, chat.id));
     report.contextOnly=contextOnly;
     // buildCopy is supplied internally by the isolated reader build only.
@@ -345,6 +351,7 @@ class Host {
     report.commandReview=!contextOnly && (reviewAgents.includes(chat.id)||report.projectTools==='edit') && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
     report.images=images.summary(this.images.get(chat.uuid)||[]);
+    if(documents.length)report.documents=documents.map(({name,size})=>({name,size}));
     check(!report.images.length||!report.agentOptions?.cloud,'Codex Cloud takes text only from Nyquest Maxwell. Remove the pictures, or turn off Codex Cloud in Assistant options.');
     check(!report.images.length || chat.id!=='antigravity',
       'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.');
@@ -398,6 +405,28 @@ class Host {
   }
   // Where an agent works for this chat: its own branch folder when it has one.
   workFolder(chat){return chat.folder&&chat.worktree?chat.worktree.folder:chat.folder||'';}
+  // Attached PDFs that go to OpenAI or Claude as documents (Settings, 0.55): up to 5 and 32 MB.
+  pdfDocuments(chat,tool='',contextOnly=false){
+    if(this.db.prefs.pdfDocuments!==true||!['openai','anthropic'].includes(chat.id)||contextOnly||tool==='imageGeneration')return [];
+    const out=[];let total=0;
+    for(const f of chat.files||[]){
+      if(out.length>=5||typeof f.sourcePath!=='string'||!/\.pdf$/i.test(f.sourcePath))continue;
+      const stat=fs.statSync(f.sourcePath,{throwIfNoEntry:false});
+      if(!stat?.isFile()||total+stat.size>32*1024*1024)continue;
+      total+=stat.size;
+      out.push({name:String(f.name||path.basename(f.sourcePath)).replace(/[\x00-\x1f]/g,'').slice(0,200).replace(/(\.pdf)?$/i,'.pdf'),path:path.resolve(f.sourcePath),size:stat.size});
+    }
+    return out;
+  }
+  readDocuments(chat,tool,contextOnly,expected){
+    const list=this.pdfDocuments(chat,tool,contextOnly);
+    check(JSON.stringify(list.map(d=>[d.name,d.size]))===JSON.stringify(expected.map(d=>[d.name,d.size])),'An attached PDF changed. Preview again before sending.');
+    return list.map(d=>{
+      const bytes=fs.readFileSync(d.path);
+      check(bytes.length===d.size&&bytes.subarray(0,5).toString('latin1')==='%PDF-','An attached file is not a readable PDF. Turn off sending PDFs as documents, or attach it again.');
+      return {name:d.name,mime:'application/pdf',data:bytes.toString('base64')};
+    });
+  }
   agentCwd(chat,contextOnly){
     if(chat.folder&&!contextOnly)return chat.folder;
     check(/^[a-f0-9-]{36}$/.test(chat.uuid),'Invalid chat identifier.');
@@ -487,6 +516,9 @@ class Host {
         ...(id==='antigravity' && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
         ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
         ...(p.review && {review:true}),
+        // 0.55: reasoning summaries (Settings) and PDFs as documents, for API assistants only.
+        ...(!agent && this.db.prefs.showReasoning===true && {reasoning:true}),
+        ...(!agent && p.documents?.length && {documents:this.readDocuments(chat,tool,contextOnly,p.documents)}),
         ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume,...(p.native.fork&&{fork:true})}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
       let toolbox;
@@ -532,6 +564,8 @@ class Host {
       }
       controller.signal.throwIfAborted();
       check(response?.text?.trim(), 'The assistant returned an empty reply.');
+      // A generated picture (0.55) is saved like Create's media; its bytes never enter the chat.
+      if(response.image){ response.asset=studio.saveImage(this,response.image,token.request); delete response.image; }
       this.quota(id, response.quota);
       if (agent) this.sessions[id] = true;
     } catch (e) {
@@ -600,6 +634,8 @@ class Host {
         this.extensions.skills.delete(skillScope);
       }
       if(!failure&&history.length)target.turns.at(-1).mcp=history;
+      if(!failure&&response.asset)target.turns.at(-1).asset=response.asset;
+      if(!failure&&typeof response.reasoning==='string'&&response.reasoning.trim())target.turns.at(-1).reasoning=response.reasoning.trim().slice(0,40000);
       if(!failure&&checked)target.turns.at(-1).check=checked;
       if(!failure&&fixing)target.turns.at(-1).autoFix=target.fixRound||1;
       if(!failure&&target.switching)target.turns.at(-1).switchedFrom={id:target.switching.from,at:target.switching.at};
@@ -1179,6 +1215,8 @@ class Host {
             if(typeof data.toolBridge==='boolean')db.prefs.toolBridge=data.toolBridge;
             if(['ask','gambit','browser'].includes(data.linkTarget))db.prefs.linkTarget=data.linkTarget;
             if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
+            if(typeof data.showReasoning==='boolean')db.prefs.showReasoning=data.showReasoning;
+            if(typeof data.pdfDocuments==='boolean')db.prefs.pdfDocuments=data.pdfDocuments;
             if(data.fallback!==undefined)db.prefs.fallback=fallback.checkOrder(data.fallback);
             if(data.localContext!==undefined){
               check(Number.isInteger(data.localContext)&&data.localContext>=2048&&data.localContext<=262144,'Enter the local model’s context size in tokens, from 2,048 to 262,144.');

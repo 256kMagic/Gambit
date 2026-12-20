@@ -242,7 +242,8 @@ test('Cancellation works before dispatch and between events, including multiple 
 test('the renderer only advertises tools supported by the default API models', () => {
   const source = require('node:fs').readFileSync(require.resolve('../src/api-tools.js'), 'utf8');
   const rows = require('node:vm').runInNewContext(source + '\napiTools');
-  assert.equal(rows.length, 5);
+  // 0.55 adds OpenAI image generation, Grok web search and Grok Imagine.
+  assert.equal(rows.length, 8);
   for (const row of rows) {
     assert(row.title && row.detail && row.hint && row.group);
     assert.equal(new URL(row.source).protocol, 'https:');
@@ -434,7 +435,9 @@ test('Grok API uses the official xAI endpoint with a bearer key, streams Chat Co
   assert.deepEqual(body.messages, [{ role: 'user', content: 'Say hello' }]);
   assert.equal(body.reasoning_effort, undefined, 'no effort Nyquest Maxwell is unsure of');
   assert.deepEqual(apiEfforts('xai', 'grok-4'), []);
-  assert.throws(() => validateTool('xai', 'webSearch', 'grok-4'), /does not support/);
+  // 0.55: Grok web search (Grok 4 models) and Grok Imagine; no code execution.
+  validateTool('xai', 'webSearch', 'grok-4');
+  assert.throws(() => validateTool('xai', 'codeInterpreter', 'grok-4'), /does not support/);
   await assert.rejects(runApi({ id: 'xai', apiKey: 'xai-fixture', prompt: 'x', baseUrl: 'https://api.x.ai.evil.test/v1' }), /official endpoint/);
   assert.equal(requests.length, 1);
 });
