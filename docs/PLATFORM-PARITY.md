@@ -4,7 +4,7 @@ Nyquest Maxwell runs other companies' assistants. This plan lists what each plat
 
 **Sources, checked 2026-12-20.** The help output of the CLIs installed on the development PC: Codex CLI 0.179.0, Claude Code 2.1.353, Antigravity CLI 1.6.1 and Grok Build 1.0.116. Also the [Codex changelog](https://learn.chatgpt.com/docs/changelog), the [Claude Code changelog](https://code.claude.com/docs/en/changelog), the [Antigravity CLI README](https://github.com/google-antigravity/antigravity-cli), the [Grok Build README](https://github.com/xai-org/grok-build) and the [Nyquest API guide](https://docs.nyquest.ai/developer-api/openai-compatibility). Flags change often. Nyquest Maxwell checks each CLI's `--help` before it uses an optional flag, and leaves an option off when the installed version lacks it.
 
-**Status key.** **Have**: works in Nyquest Maxwell today. **Phase N**: planned below. **Browser**: use the platform's own website in a Nyquest Maxwell browser tab. **Out**: deliberately not integrated, with the reason.
+**Status key.** **Have**: works in Nyquest Maxwell today. **Waiting**: the platform does not offer it to other apps yet; the row says what Nyquest Maxwell will use when it does. **Browser**: use the platform's own website in a Nyquest Maxwell browser tab. **Out**: deliberately not integrated, with the reason.
 
 ## The coding CLIs
 
@@ -58,7 +58,7 @@ ChatGPT, Claude.ai, Gemini and Grok on the web offer projects, memory, canvas or
 | Feature | Nyquest Maxwell today |
 |---|---|
 | Use the website, signed in, beside your chats | Have: Browser tabs, each in its own private session |
-| Bring conversations across | Have for ChatGPT and Claude exports. **Phase 7**: Gemini (Google Takeout) and Grok exports |
+| Bring conversations across | Have for ChatGPT and Claude exports, and (0.56) Grok exports (`prod-grok-backend.json`, newest branch of each conversation) and Gemini activity from Google Takeout (`MyActivity.json`, grouped into chats by their gemini.google.com link). Takeout keeps no other chat structure, so a prompt without a link becomes its own chat, and attached files are named but not included |
 | Deep research | Have: the Research swarm preset, and Codex, Claude and Gemini through their CLIs |
 | Images, video and music | Have: Create with Google's models, and (0.55) OpenAI and Grok pictures from the Tool library |
 | Screen and camera sharing, computer-use agents | Out: they act on the user's machine with provider-side control |
@@ -75,6 +75,8 @@ Each phase: build it, add unit tests for every new option on every assistant, ru
 | 4 · Cloud tasks · **done** | 0.53.0 | Codex Cloud chats; Claude cloud sessions (message one, or start one on a self-hosted environment) with recent links kept on the chat. Antigravity remote agents recorded above with the reason | Simulated cloud CLI runs and results, flags Codex Cloud refuses, targets and links checked, confirmation before every cloud send, session keys and forks |
 | 5 · ACP approvals · **done** | 0.54.0 | An ACP client for Antigravity's per-command review: initialize, session new or resume, Default mode, model, prompt, permission requests and cancel. Grok Build recorded above with the reason | A scripted in-process ACP agent: approvals, denials, the permission policy, resume and missing sessions, Stop during an approval |
 | 6 · API platform tools · **done** | 0.55.0 | Grok API search, reasoning summaries (OpenAI, Claude, Grok), PDF input (OpenAI, Claude), OpenAI and Grok image generation in chat, the Nyquest settlement notice | Simulated HTTP streams for each provider and tool |
-| 7 · Web app imports | 0.56.0 | Gemini (Takeout) and Grok conversation exports | Parsers on synthetic exports |
+| 7 · Web app imports · **done** | 0.56.0 | Gemini (Takeout) and Grok conversation exports | Parsers on synthetic exports |
+
+All seven phases shipped in 0.50.0 to 0.56.0. Everything not integrated is recorded in the tables above as waiting on the platform or out, each with its reason, and is checked again when an assistant ships a new version.
 
 Code signing through the SignPath Foundation stays a separate track. It ships in whichever release follows its approval.

@@ -49,6 +49,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.56.0': 'Grok and Gemini chat imports; platform parity complete. ',
   '0.55.0': 'API search, pictures, reasoning summaries and PDF documents. ',
   '0.54.0': 'Antigravity runs its own commands with your approval. ',
   '0.53.0': 'Codex Cloud chats and Claude cloud sessions. ',

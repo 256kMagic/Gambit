@@ -1,6 +1,6 @@
 # Build Nyquest Maxwell on Windows
 
-The local v0.55.0 installer adds Grok web search, OpenAI and Grok pictures, reasoning summaries and PDF documents for API assistants, and includes 0.50.0 to 0.54.0 (platform parity phases 1 to 5). From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.55.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.55.0-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
+The local v0.56.0 installer imports Grok exports and Gemini activity from Google Takeout, completing platform parity, and includes 0.50.0 to 0.55.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.56.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.56.0-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/Nyquest-ai/nyquest-maxwell/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

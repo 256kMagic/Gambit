@@ -2,9 +2,11 @@
 const { randomUUID, createHash } = require('node:crypto');
 const labels = {
   codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity', grok: 'Grok Build', nyquest: 'Nyquest',
-  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Nyquest Maxwell Swarm'
+  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Nyquest Maxwell Swarm',
+  // Imported Gemini chats (0.56). Not a connection.
+  gemini: 'Gemini'
 };
-const providers = Object.keys(labels).filter(id => !['imported','chatgpt','google','gambit'].includes(id));
+const providers = Object.keys(labels).filter(id => !['imported','chatgpt','google','gambit','gemini'].includes(id));
 // The coding assistants that run as local CLIs; the rest are API connections.
 const agents = ['codex', 'claude', 'antigravity', 'grok'];
 const cap = 64000;

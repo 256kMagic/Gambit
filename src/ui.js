@@ -1091,7 +1091,7 @@ async function findChats() {
   $('#results').innerHTML=list.map(x=>btn('match','chat','<span><b>'+esc(x.title)+'</b><small>'+esc(x.snippet)+'</small></span>','','',x.uuid+'/'+x.index)).join('')||'<p>No matching chats.</p>';
 }
 function guide() {
-  modal('How handoffs work',`<div class="guide"><h3>1. Start or import a chat</h3><p>Choose an assistant on the right. Import a ChatGPT or Claude export, an individual Codex, Claude Code or Grok Build session, or a text transcript. Check the imported conversation before sharing.</p>
+  modal('How handoffs work',`<div class="guide"><h3>1. Start or import a chat</h3><p>Choose an assistant on the right. Import a ChatGPT, Claude or Grok export, Gemini activity from Google Takeout, an individual Codex, Claude Code or Grok Build session, or a text transcript. Check the imported conversation before sharing.</p>
   <h3>Run chats together</h3><p>Press Ctrl + N for another chat with the same assistant. While a reply is running, choose any assistant on the right to start a separate chat. Ctrl + Tab cycles through open conversations. Stop affects only the selected reply. Closing a finished tab keeps it in history.</p>
   <h3>2. Keep important details close</h3><p>Pin notes and attach text snapshots. Reattach changed files. A project folder lets coding assistants work with the current files. Only select trusted folders. Hosted assistants process messages remotely.</p>
   <h3>3. Change assistants</h3><p>Choose another assistant and send your next message. Review exactly what Nyquest Maxwell passes along. Return to any assistant and it receives the intervening conversation. Long histories are excerpted with a warning.</p>
