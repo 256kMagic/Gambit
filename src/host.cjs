@@ -298,7 +298,7 @@ class Host {
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
     return { ...workspace.view(this),version,prefs, configs, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
-      colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
+      colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null, updateFailed:this.updateFailed||null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
       mcp:this.extensions.summary(), media: studio.mediaStatus(this), usage: summarize(this.db, this.meters), running: !!this.active, labels,
       spend: costs.summary(this.db), chatCost: costs.chatCost(rawChat, this.db.prefs), schedules: this.scheduler.list(), projectCheck: projectChecks.rule(this.db, rawChat.folder), compares: compare.summary(this.db, rawChat), inbox: inbox.items(this).length,
@@ -769,7 +769,7 @@ class Host {
     }
     if (op === 'view') return this.view();
     if (op === 'updateView') return this.updateView();
-    if (op === 'dismissUpdated') { this.updated = null; return this.view(); }
+    if (op === 'dismissUpdated') { this.updated = null; this.updateFailed = null; return this.view(); }
     if (op === 'updateSettings' || op === 'updateCheck' || op === 'updateDownload' || op === 'updateFolder') {
       if (op === 'updateFolder') return { folder: (await this.runForeground(() => this.dialog.directory())) || '' };
       if (op === 'updateSettings') {

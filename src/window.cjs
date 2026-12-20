@@ -33,8 +33,10 @@ async function createWindow(host, show = true) {
   Menu.setApplicationMenu(null);
   const theme = host.view().prefs.theme;
   const mode = resolveTheme(theme,require('electron').nativeTheme.shouldUseDarkColors);
+  // Test windows (show=false) always use the default size.
+  const place = show && host.dir ? require('./window-state.cjs').load(host.dir, require('electron').screen.getAllDisplays()) : {};
   const win = new BrowserWindow({
-    width: 1440, height: 940, minWidth: 870, minHeight: 620, show: false, frame: false,
+    width: place.width || 1440, height: place.height || 940, ...(place.x === undefined ? {} : { x: place.x, y: place.y }), minWidth: 870, minHeight: 620, show: false, frame: false,
     title: 'Gambit', backgroundColor:colors[mode], icon:path.join(__dirname,'marks',mode+'.png'),
     webPreferences: { preload:path.join(__dirname,'preload.cjs'), sandbox:true, offscreen:!show,
       contextIsolation:true, nodeIntegration:false, webSecurity:true, devTools:!app.isPackaged }
@@ -111,12 +113,19 @@ async function createWindow(host, show = true) {
           const ready=host.update?.ready;
           if(!ready||!require('node:fs').existsSync(ready.file))throw Error('Download the update first.');
           if(host.workingCount)throw Error('Wait for running replies to finish before updating.');
-          const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Close and update'],defaultId:1,cancelId:0,
-            message:'Close Gambit and install '+ready.version+'?',detail:'Setup backs up the current version first. Your chats and settings stay in your profile.'});
-          if(result.response!==1)break;
+          const updater=require('./updater.cjs');
+          // The installed copy updates in one step: Gambit closes, Setup shows
+          // only its progress and Gambit reopens where it was. A portable or
+          // source copy gets the full Setup, which installs a separate copy.
+          const reopen=updater.copyKind()==='installed';
+          if(!reopen){
+            const result=await dialog.showMessageBox(win,{type:'question',title:'Gambit',buttons:['Cancel','Close and open Setup'],defaultId:1,cancelId:0,
+              message:'Close Gambit and open Setup for '+ready.version+'?',detail:'This copy is not the installed one, so Setup installs Gambit in your Programs folder. Open Gambit from the new shortcut afterwards. Chats and settings are shared.'});
+            if(result.response!==1)break;
+          }
           // Gambit stays open if the waiter could not start, and says where Setup is.
-          await require('./updater.cjs').launchInstaller(ready.file);
-          require('electron').app.quit();
+          await updater.launchInstaller(ready.file,process.pid,undefined,process.execPath,{reopen});
+          app.quit();
           break;
         }
         case 'copyMenu': return { value:await showCopyMenu(win,data,Menu) };
@@ -136,13 +145,14 @@ async function createWindow(host, show = true) {
     else if(host.stopAll)host.stopAll();
     else host.active?.abort();
   });
+  if (show && host.dir) win.on('close', e => { if (!e.defaultPrevented) require('./window-state.cjs').save(host.dir, win); });
   win.on('closed', () => { ipcMain.removeHandler('relay');host.extensions?.close();host.voice?.close?.(); });
   require('./native.cjs').attachNative(win, host);
   host.mountGemini = require('./sites.cjs').attachSites(win,host);
   web.on('render-process-gone',()=>{host.webJob?.abort();host.extensions?.close();});
   web.on('did-start-navigation',event=>{if(event.isMainFrame&&!event.isSameDocument){host.webJob?.abort();if(host.voice?.active?.())host.voice.close();}});
   await win.loadFile(path.join(__dirname,'index.html'));
-  if (show) win.show();
+  if (show) { if (place.maximized) win.maximize(); win.show(); }
   return win;
 }
 module.exports = { createWindow };

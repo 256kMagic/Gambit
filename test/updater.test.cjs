@@ -142,10 +142,25 @@ test('the installer waiter is started through WMI and waits for every Gambit pro
   assert.match(waiter, /Wait-Process -Id 4321 .*Get-Process -Name 'Gambit' .*\$_\.Path -eq \$exe .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe'/);
   assert.ok(waiter.includes("$exe='" + exe + "'"));
   assert.ok(waiter.includes(path.join(path.dirname(file), 'launch.log')));
+  assert.doesNotMatch(waiter, /\/UPDATE|--gambit-update/, 'without reopen Setup shows its pages and Gambit stays closed');
+  calls.length = 0;
+  await updater.launchInstaller(file, 4321, fake(0), exe, { reopen: true });
+  const quick = Buffer.from(/-EncodedCommand ([A-Za-z0-9+/=]+)/.exec(calls[0].args.at(-1))[1], 'base64').toString('utf16le');
+  assert.match(quick, /Wait-Process -Id 4321 .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe' -ArgumentList '\/UPDATE' -PassThru .*WaitForExit\(\); \$code = \$p\.ExitCode/);
+  assert.match(quick, /Start-Process -FilePath \$exe -ArgumentList \('--gambit-update=' \+ \$code\)/);
+  assert.ok(quick.indexOf('WaitForExit') < quick.indexOf("Start-Process -FilePath $exe"), 'Gambit reopens only after Setup ends');
   await assert.rejects(updater.launchInstaller(file, 4321, fake(9), exe), /Setup could not be started \(code 9\)\. Run .*Gambit-Setup-0\.19\.0-x64\.exe/);
   await assert.rejects(updater.launchInstaller(path.join(os.tmpdir(), "it's", 'Gambit-Setup-0.19.0-x64.exe'), 1, fake(0), exe), /Invalid update file/);
   await assert.rejects(updater.launchInstaller(path.join(os.tmpdir(), 'other.exe'), 1, fake(0), exe), /Invalid update file/);
   await assert.rejects(updater.launchInstaller(file, 1, fake(0), path.join(os.tmpdir(), '$x', 'Gambit.exe')), /Invalid update file/);
+});
+
+test('a reopened Gambit reads the Setup result from its command line', () => {
+  assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=0']), { code: 0 });
+  assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=5']), { code: 5 });
+  assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=-1']), { code: -1 });
+  assert.equal(updater.updateResult(['Gambit.exe']), null);
+  assert.equal(updater.updateResult(['Gambit.exe', '--gambit-update=abc', '--gambit-update=123456']), null);
 });
 
 test('the real waiter outlives the process that started it and logs each step', { skip: process.platform !== 'win32' }, async t => {

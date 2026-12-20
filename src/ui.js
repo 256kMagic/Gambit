@@ -268,22 +268,30 @@ function chatHistory(){
       'quickProject','Open project · '+p.name,p.key)).join(''):'';
   replaceChoices($('#chats'),marks()+shortcuts+'<div class="eyebrow">Conversations</div>'+list.map(t=>chatButton(t,'history')).join(''));
 }
+// The sidebar shows the everyday places. The rest sit behind More, which
+// stays open or closed as you left it, and Ctrl K finds every one of them.
+const navKey='gambit.navMore.v1';
+const navOpen=()=>{try{return localStorage.getItem(navKey)==='1';}catch{return false;}};
 function sidebar() {
+  const more=navOpen();
   $('#nav').innerHTML=btn('new','plus','New chat <kbd>Ctrl N</kbd>','primary')+
-    btn('inbox','inbox','Inbox'+(state.inbox?'<small id="inboxBadge">'+state.inbox+'</small>':''),state.inbox?'selected':'')+
-    btn('files','folder','Open files <kbd>Ctrl O</kbd>')+
     btn('palette','search','Search <kbd>Ctrl K</kbd>')+
+    btn('inbox','inbox','Inbox'+(state.inbox?'<small id="inboxBadge">'+state.inbox+'</small>':''),state.inbox?'selected':'')+
     btn('projects','folders','Projects'+(state.project?'<small class="ell">'+esc(state.project.name)+'</small>':'<kbd>Ctrl P</kbd>'))+
-    btn('swarm','swarm','Swarm'+(swarmActive()?'<small id="swarmBadge">Live</small>':'<kbd>Ctrl G</kbd>'),swarmActive()?'selected':'')+btn('studio','spark','Create')+btn('library','grid','Tool library <kbd>Ctrl J</kbd>')+btn('schedules','clock','Scheduled')+btn('usage','usage','Usage')+
+    btn('swarm','swarm','Swarm'+(swarmActive()?'<small id="swarmBadge">Live</small>':'<kbd>Ctrl G</kbd>'),swarmActive()?'selected':'')+
+    btn('navMore','down',more?'Less':'More','navMore'+(more?' open':''),'Show or hide more places')+
+    '<div id="navExtra"'+(more?'':' hidden')+'>'+
+    btn('files','folder','Open files <kbd>Ctrl O</kbd>')+btn('studio','spark','Create')+btn('library','grid','Tool library <kbd>Ctrl J</kbd>')+
+    btn('schedules','clock','Scheduled')+btn('usage','usage','Usage')+
     btn('extensions','box','Plugins &amp; MCP <kbd>Ctrl Shift M</kbd>')+
-    btn('sites','globe','Browser <kbd>Ctrl Shift B</kbd>')+btn('connect','plug','Connections')+btn('import','import','Import chat');
+    btn('sites','globe','Browser <kbd>Ctrl Shift B</kbd>')+btn('connect','plug','Connections')+btn('import','import','Import chat')+'</div>';
   chatHistory();
   $('#foot').innerHTML=btn('themes','theme','Themes <small>'+gambitThemes[state.prefs.theme][0]+'</small>')+btn('prefs','settings','Settings')+
     '<div class="secure">'+icon('lock',14)+' Encrypted on this PC</div>';
 }
 function topbar() {
   $('#thread-title').innerHTML=mini('side','panel','Toggle history')+btn('menu','', '<b class="ell">'+esc(state.chat.title)+'</b>'+icon('down',14),'title','Chat actions');
-  $('#win').innerHTML=mini('guide','info','How handoffs work')+mini('themes','theme','Themes')+mini('inspect','inspect','Toggle assistant panel')+'<span class="sep"></span>'+mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Gambit');
+  $('#win').innerHTML=mini('guide','info','How handoffs work')+mini('inspect','inspect','Toggle assistant panel')+'<span class="sep"></span>'+mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Gambit');
 }
 function bar(value) {
   return '<span class="bar"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></span>';
@@ -298,9 +306,11 @@ function providerRow(id) {
 }
 function inspector() {
   const {chat:c}=state;
+  const rows=assistantList(),ready=rows.filter(id=>state.connections[id].available||c.id===id),setup=rows.length-ready.length;
   $('#inspector').innerHTML=`<section><div class="sectionhead"><h3>${state.running&&!state.exclusive&&!swarmActive()?'Start another chat':'Assistants'}</h3>${mini('connect','settings','Manage connections')}</div>
-    <div class="providers">${assistantList().map(providerRow).join('')}
+    <div class="providers">${ready.map(providerRow).join('')}
     <div class="provider-block">${btn('openChatGPT','',logo('chatgpt',25)+'<span class="line"><strong>ChatGPT</strong><small>Web app</small></span>','provider website','Open ChatGPT in a separate website session')+mini('library','grid','Browse ChatGPT tools','chatgpt')}</div></div>
+    ${setup?btn('connect','plug','Set up '+setup+' more assistant'+(setup===1?'':'s'),'link'):''}
     ${btn('usage','usage','Usage details'+icon('right',14),'link')}
     ${colabUI.inspector()}
     </section>
@@ -410,7 +420,8 @@ function notices() {
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
   if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Gambit updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
     (state.updated.items.length?btn('whatsNew','book','What’s new'):'')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
-  if(state.update&&!state.running)html+='<div class="notice">'+esc('Gambit '+state.update.version+' is available.')+btn('updates','sync','Update')+'</div>';
+  if(state.updateFailed&&!state.running)html+='<div class="notice warn">'+esc(updateFailText(state.updateFailed.code))+btn('updateNow','sync','Try again')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
+  if(state.update&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Gambit '+state.update.version+' is available.')+btn('updateNow','up','Update now')+btn('updates','','Details')+'</div>';
   $('#notices').innerHTML=html;
 }
 function rich(text) {
@@ -870,7 +881,12 @@ async function updates(refresh=true){
       (f.notes?'<pre class="paper">'+esc(f.notes)+'</pre>':''):'<div class="notice">You have the latest version, '+esc(u.current)+'.</div>'):'';
   const copy=u.copy==='portable'?'<div class="notice"><b>This Gambit runs from '+esc(u.copyFolder||'a folder')+', not from an installed copy.</b> Setup installs Gambit in your Programs folder, and that copy is the one that updates. Chats and settings are shared between them. If Gambit shortcuts already exist, Setup asks before replacing them. Open Gambit from the new shortcut afterwards.</div>'
     :u.copy==='source'?'<div class="notice">This Gambit runs from source. Setup installs a separate copy in your Programs folder.</div>':'';
-  modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>${copy}
+  const newer=u.ready||f?.newer,installed=u.copy==='installed';
+  modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>${copy}${result}
+    ${u.ready?'<div class="notice">Gambit '+esc(u.ready.version)+' is downloaded and verified.</div>':''}
+    ${newer&&installed?'<p>Update now closes Gambit, installs the update and reopens Gambit with your chats and tabs where they were. No Setup pages to click through.</p>':''}
+    <div id="updProgress" role="status"></div>
+    <details class="upd-source"><summary>Update settings · ${github?'GitHub Releases':'a folder'}</summary>
     <label>Get updates from<select id="updSource"><option value="github" ${github?'selected':''}>GitHub Releases</option><option value="folder" ${github?'':'selected'}>A folder, such as a network share or OneDrive</option></select></label>
     <div id="updGithub" ${github?'':'hidden'}><label>Repository<input id="updRepo" maxlength="140" value="${esc(u.repo)}"></label>
     <label>GitHub token (optional)<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'Not needed. Gambit uses this PC’s git sign-in'}"></label>
@@ -879,9 +895,9 @@ async function updates(refresh=true){
     <div id="updFolder" ${github?'hidden':''}><label>Folder<input id="updPath" value="${esc(u.folder)}" placeholder="Folder with Gambit-Setup-x.y.z-x64.exe and its .sha256 file"></label>${btn('updateFolder','folder','Choose folder','outline')}</div>
     <label class="toggle"><input id="updAuto" type="checkbox" ${u.auto?'checked':''}> Check for updates when Gambit starts</label>
     <p>Gambit installs an update only after its download matches the release checksum. Setup backs up the current version first.</p>
-    <div id="updProgress" role="status"></div>${result}${u.ready?'<div class="notice">Gambit '+esc(u.ready.version)+' is downloaded and verified.</div>':''}</div>`,
-    btn('updateSave','check','Save','outline')+btn('updateCheck','sync','Check now','outline')+
-    (u.ready?btn('updateInstall','up','Close and update','primary'):f?.newer?btn('updateDownload','import','Download '+esc(f.version),'primary'):btn('dismiss','','Done','primary')),true);
+    ${btn('updateSave','check','Save settings','outline')}</details></div>`,
+    btn('updateCheck','sync','Check now','outline')+
+    (newer?btn('updateNow','up',installed?'Update now':'Download and open Setup','primary'):btn('dismiss','','Done','primary')),true);
   $('#updSource').onchange=e=>{$('#updGithub').hidden=e.target.value!=='github';$('#updFolder').hidden=e.target.value==='github';};
 }
 // Summarize the earlier turns of a long chat with its own assistant.
@@ -902,6 +918,42 @@ async function updateAction(op){
     state.update=updateInfo.found?.newer?{version:updateInfo.found.version}:null;notices();return updates(false);}
   if(op==='updateDownload'){document.querySelector('[data-do=updateDownload]')?.setAttribute('disabled','');say('Downloading the update…');updateInfo=await call('updateDownload');return updates(false);}
   if(op==='updateInstall'){await saveDraft();return call('updateInstall');}
+  if(op==='updateNow')return updateNow();
+}
+// One step: check if needed, download and verify, then close, install and reopen.
+let updateBusy=false;
+async function updateNow(){
+  if(updateBusy)return say('The update is already under way.');
+  updateBusy=true;
+  document.querySelectorAll('[data-do=updateNow]').forEach(b=>b.setAttribute('disabled',''));
+  try{
+    let info=await call('updateView');
+    if(!info.ready){
+      if(!info.found?.newer){say('Checking for updates…');info=await call('updateCheck');}
+      if(!info.found?.newer){
+        updateInfo=info;state.update=null;state.updateFailed=null;notices();
+        if($('#updSource'))await updates(false);
+        return say('You have the latest version, '+info.current+'.');
+      }
+      say('Downloading Gambit '+info.found.version+'…');
+      info=await call('updateDownload');
+    }
+    updateInfo=info;
+    say(info.copy==='installed'?'Installing Gambit '+info.ready.version+'. Gambit reopens when it is done.':'Setup for Gambit '+info.ready.version+' is ready.');
+    await saveDraft();
+    await call('updateInstall');
+  }finally{
+    updateBusy=false;
+    document.querySelectorAll('[data-do=updateNow]').forEach(b=>b.removeAttribute('disabled'));
+  }
+}
+function updateFailText(code){
+  const tail=' Gambit '+(state.updateFailed?.version||'')+' is still in place.';
+  if(code===5)return 'The update did not install because Gambit was still closing.'+tail;
+  if(code===3)return 'Setup found a changed installation and left it alone.'+tail;
+  if(code===2||code===4)return 'Windows could not write the update. Check free space.'+tail;
+  if(code===-1)return 'Setup did not start.'+tail;
+  return 'The update did not finish (Setup code '+code+').'+tail;
 }
 function preferences() {
   const p=state.prefs, capValue=p.contextCap||64000;
@@ -1090,7 +1142,18 @@ async function act(op,arg='') {
   if(webId==='generation')return geminiControl(op,arg);
   if(op.startsWith('site') || op==='allowSave' || op==='browser' || op==='openChatGPT')
     return browserWorkspace.action(op,arg);
-  if(op==='side'||op==='inspect') { $('#layout').classList.toggle(op==='side'?'fold':'hide'); return; }
+  if(op==='side'||op==='inspect') {
+    const l=$('#layout');l.classList.toggle(op==='side'?'fold':'hide');
+    try{localStorage.setItem(layoutKey,JSON.stringify({fold:l.classList.contains('fold'),hide:l.classList.contains('hide')}));}catch{}
+    return;
+  }
+  if(op==='navMore') {
+    try{localStorage.setItem(navKey,navOpen()?'0':'1');}catch{}
+    const open=navOpen(),b=$('#nav [data-do=navMore]');
+    $('#navExtra').hidden=!open;
+    b.classList.toggle('open',open);b.innerHTML=icon('down')+(open?'Less':'More');
+    return;
+  }
   if(op==='dismiss'&&!generating&&!planningBusy()) {
     if(projectPending()&&!$('#discardBrief')){
       const discard=document.createElement('button');discard.type='button';discard.id='discardBrief';discard.dataset.do='discardBrief';discard.textContent='Discard edits';
@@ -1126,7 +1189,7 @@ async function act(op,arg='') {
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
   const waits=['folder','setFolder','clearFolder','edits','saveAccess','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
-  const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
+  const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','memory','rememberReply','saveMemory'];
@@ -1328,7 +1391,7 @@ async function act(op,arg='') {
     case 'dismissUpdated':return change('dismissUpdated');
     case 'whatsNew':return modal('What’s new in Gambit '+esc(state.updated.version),'<ul class="whatsnew">'+state.updated.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>',
       btn('dismissUpdated','check','Got it','primary'));
-    case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':return updateAction(op);
+    case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':case 'updateNow':return updateAction(op);
     case 'diffRevert':keepComments();return revertDiff(arg);
     case 'diffComment':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
     case 'voice':{
@@ -1537,12 +1600,14 @@ document.addEventListener('drop',e=>{
   if(!pictures.length)return say('Drop pictures here. Use Attach for other files.');
   addPictures(pictures).catch(error=>say(error.message));
 });
+const layoutKey='gambit.layout.v1';
+try{const l=JSON.parse(localStorage.getItem(layoutKey)||'{}');$('#layout').classList.toggle('fold',l.fold===true);$('#layout').classList.toggle('hide',l.hide===true);}catch{}
 window.relay.onEvent((key,value)=>{
   if(key==='update'&&state){state.update=value;notices();return;}
   if(key==='schedules'){scheduleUI.update(value);return;}
   if(key==='updateProgress'){
-    const el=document.getElementById('updProgress');
-    if(el)el.textContent='Downloading… '+(value.total?Math.floor(100*value.done/value.total)+'% · ':'')+(value.done/1048576).toFixed(1)+' MB';
+    const el=document.getElementById('updProgress'),text='Downloading the update… '+(value.total?Math.floor(100*value.done/value.total)+'% · ':'')+(value.done/1048576).toFixed(1)+' MB';
+    if(el)el.textContent=text;else if(updateBusy)say(text);
     return;
   }
   if(key==='openChat'&&state){if(value?.uuid&&value.uuid!==state.chat.uuid)invoke('open',value.uuid);return;}

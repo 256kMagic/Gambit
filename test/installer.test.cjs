@@ -45,6 +45,20 @@ test('existing shortcuts without an install ask before replacing, and silent Set
   assert(!/IfFileExists "\$DESKTOP\\Gambit\.lnk" occupied/.test(nsi));
 });
 
+test('/UPDATE skips the Welcome and Finish pages and closes only after a successful install', () => {
+  assert.match(nsi, /!include "FileFunc\.nsh"/);
+  assert.match(nsi, /\$\{GetOptions\} \$R0 "\/UPDATE" \$R1\s*\n\s*\$\{IfNot\} \$\{Errors\}\s*\n\s*StrCpy \$quick 1/);
+  for (const page of ['MUI_PAGE_WELCOME', 'MUI_PAGE_FINISH']) {
+    const at = lines.findIndex(l => l.includes('!insertmacro ' + page));
+    const before = lines.slice(Math.max(0, at - 4), at).join('\n');
+    assert.match(before, /MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate/, page);
+  }
+  assert.match(nsi, /Function skipForUpdate\s*\n\s*\$\{If\} \$quick == 1\s*\n\s*Abort/);
+  const close = nsi.indexOf('SetAutoClose true');
+  assert.equal(nsi.indexOf('SetAutoClose true', close + 1), -1, 'one SetAutoClose');
+  assert(close > nsi.indexOf('\nfinished:') && close < nsi.indexOf('SectionEnd', nsi.indexOf('\nfinished:')));
+});
+
 test('the updater tells an installed copy from a portable or source one', () => {
   const env = { LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' };
   assert.equal(updater.copyKind('C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\app\\Gambit.exe', env), 'installed');

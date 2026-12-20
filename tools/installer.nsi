@@ -7,6 +7,7 @@ ManifestDPIAware true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 !include "release.nsh"
 !addplugindir /x86-unicode "${plugins}"
 !define key "Software\Microsoft\Windows\CurrentVersion\Uninstall\local.gambit.workspace"
@@ -27,8 +28,12 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
 !define MUI_WELCOMEPAGE_TITLE "Install or update Gambit ${version}"
 !define MUI_WELCOMEPAGE_TEXT "Close Gambit first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
+; Gambit's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
+; only the progress page, which closes by itself. Gambit reopens afterwards.
+!define MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate
 !define MUI_FINISHPAGE_RUN "${app}"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_FINISHPAGE_RUN_TEXT "Open Gambit"
@@ -37,9 +42,23 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+Var quick
+Function skipForUpdate
+  ${If} $quick == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   SetShellVarContext current
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Gambit"
+  StrCpy $quick 0
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    StrCpy $quick 1
+  ${EndIf}
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "Gambit requires 64-bit Windows." /SD IDOK
     Abort
@@ -303,6 +322,10 @@ occupied:
   SetErrorLevel 3
   Abort
 finished:
+  ; Only a successful /UPDATE closes by itself. Errors stay on screen.
+  ${If} $quick == 1
+    SetAutoClose true
+  ${EndIf}
 SectionEnd
 
 Function un.onInit

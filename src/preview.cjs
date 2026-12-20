@@ -100,11 +100,22 @@ function createPreviews({ host, parent, openViewer }) {
     return true;
   }
 
+  // A preview opened a moment ago may not have drawn yet, and Chromium then
+  // fails the capture (UnknownVizError) or returns an empty picture. Try a few times.
+  async function capture(win) {
+    for (let i = 0; i < 6; i++) {
+      if (win.isDestroyed()) break;
+      try { const image = await win.webContents.capturePage(); if (!image.isEmpty()) return image; } catch {}
+      await new Promise(r => setTimeout(r, 300));
+    }
+    throw Error('The preview has not finished drawing. Try Screenshot again in a moment.');
+  }
+
   async function shot(uuid) {
     const item = windows.get(uuid);
     if (!item || item.win.isDestroyed()) throw Error('Open a preview first.');
     const url = item.win.webContents.getURL();
-    const { bytes, ext } = encodeShot(await item.win.webContents.capturePage());
+    const { bytes, ext } = encodeShot(await capture(item.win));
     const picture = host.attachPicture(uuid, bytes, shotName(url, ext));
     changed(uuid, { images: picture.images, message: 'Screenshot attached to ' + (picture.title || 'the chat') });
     return picture;

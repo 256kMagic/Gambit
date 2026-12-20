@@ -181,7 +181,11 @@ async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir()
 // the download. Windows ends a plain child when Gambit quits, and PowerShell
 // started detached exits without running, so WMI starts the waiter outside
 // Gambit's process tree. Resolves once the waiter is running.
-function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, exe = process.execPath) {
+// With reopen (the installed copy's "Update now"), Setup runs with /UPDATE,
+// which shows only its progress page, and the waiter opens Gambit again when
+// Setup ends. A failed Setup restores the previous version, so Gambit opens
+// either way, with --gambit-update=<exit code> so it can say what happened.
+function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, exe = process.execPath, { reopen = false } = {}) {
   const unsafe = p => !path.isAbsolute(p) || /['"`$]/.test(p);
   if (!SETUP.test(path.basename(file)) || unsafe(file) || unsafe(exe)) return Promise.reject(Error('Invalid update file.'));
   const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -196,6 +200,11 @@ function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, ex
     "$end = (Get-Date).AddSeconds(60)",
     "while (" + open + " -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 250 }",
     "if (" + open + ") { Note 'Gambit still open after 60 seconds' } else { Note 'Gambit closed' }",
+    reopen ? [
+      "$code = -1",
+      "try { $p = Start-Process -FilePath '" + file + "' -ArgumentList '/UPDATE' -PassThru -ErrorAction Stop; $null = $p.Handle; Note 'Setup started'; $p.WaitForExit(); $code = $p.ExitCode; Note ('Setup finished with code ' + $code) } catch { Note ('Setup did not start: ' + $_.Exception.Message) }",
+      "try { Start-Process -FilePath $exe -ArgumentList ('--gambit-update=' + $code) -WorkingDirectory (Split-Path -Parent $exe) -ErrorAction Stop; Note 'Gambit reopened' } catch { Note ('Gambit did not reopen: ' + $_.Exception.Message) }"
+    ].join('; ') :
     "try { Start-Process -FilePath '" + file + "' -ErrorAction Stop; Note 'Setup started' } catch { Note ('Setup did not start: ' + $_.Exception.Message) }"
   ].join('; ');
   const encoded = Buffer.from(waiter, 'utf16le').toString('base64');
@@ -209,6 +218,16 @@ function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, ex
   });
 }
 
+// Gambit reopened by the waiter gets --gambit-update=<Setup exit code>.
+// 0 means installed; anything else means the previous version is still in place.
+function updateResult(argv = process.argv) {
+  for (const arg of argv) {
+    const m = /^--gambit-update=(-?\d{1,4})$/.exec(String(arg));
+    if (m) return { code: Number(m[1]) };
+  }
+  return null;
+}
+
 // Setup installs Gambit in %LOCALAPPDATA%\Programs\Gambit and updates only
 // that copy. A portable folder or a source checkout can still download Setup,
 // but Setup installs a separate copy, so say so before it runs.
@@ -218,4 +237,4 @@ function copyKind(exe = process.execPath, env = process.env) {
   return installed && path.resolve(exe).toLowerCase() === path.resolve(installed).toLowerCase() ? 'installed' : 'portable';
 }
 
-module.exports = { copyKind, compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };
+module.exports = { updateResult, copyKind, compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };

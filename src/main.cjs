@@ -30,6 +30,9 @@ else {
     // A missing or unavailable external library shouldn't block ordinary chats.
     try {require('./projects.cjs').ensureRoot(require('./workspace.cjs').root(host));} catch { /* Projects shows the specific issue. */ }
     await host.scan();
+    // Reopened by "Update now": a non-zero Setup result means this version stayed in place.
+    const result = require('./updater.cjs').updateResult();
+    if (result && result.code !== 0) host.updateFailed = { code: result.code, version: require('../package.json').version };
     const win = await createWindow(host);
     if (host.recovered) {
       const { backup, damaged } = host.recovered;

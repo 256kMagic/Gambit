@@ -62,7 +62,12 @@ function fakeViewer(opened) {
     const win = new EventEmitter(), web = new EventEmitter();
     let url = options.url, destroyed = false;
     Object.assign(web, { getURL: () => url, loadURL: async next => { url = next; }, reload: () => { web.reloads = (web.reloads || 0) + 1; },
-      capturePage: async () => ({ toPNG: () => PNG, toJPEG: () => PNG, resize: () => ({ toJPEG: () => PNG }) }) });
+      // web.failures lets a test make the first captures fail as a preview that has not drawn yet does.
+      capturePage: async () => {
+        const next = web.failures?.shift();
+        if (next === 'throw') throw Error('UnknownVizError');
+        return { isEmpty: () => next === 'empty', toPNG: () => PNG, toJPEG: () => PNG, resize: () => ({ toJPEG: () => PNG }) };
+      } });
     Object.assign(win, { webContents: web, isDestroyed: () => destroyed, isMinimized: () => false, restore() {}, focus() { win.focused = true; },
       close() { destroyed = true; win.emit('closed'); } });
     opened.push({ options, win });
@@ -86,8 +91,11 @@ test('a chat has one preview window; it attaches screenshots to that chat and re
   assert.deepEqual(host.view().previews, [{ url: 'http://localhost:3000/about', host: 'localhost:3000' }]);
   assert.deepEqual(pushed.at(-1), ['previews', { uuid, previews: host.view().previews }]);
 
+  // A preview that has not drawn yet fails once and gives an empty picture once; Gambit tries again.
+  opened[0].win.webContents.failures = ['throw', 'empty'];
   const picture = await previews.shot(uuid);
   assert.equal(picture.images.length, 1);
+  assert.deepEqual(opened[0].win.webContents.failures, []);
   assert.match(picture.images[0].name, /^Preview localhost-3000 \d\d-\d\d-\d\d\.png$/);
   assert.equal(host.view().chat.images[0].mime, 'image/png');
   assert.match(pushed.at(-1)[1].message, /^Screenshot attached to /);
