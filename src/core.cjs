@@ -226,6 +226,10 @@ function restore(db) {
   if (db.prefs.notifications !== undefined && typeof db.prefs.notifications !== 'boolean') delete db.prefs.notifications;
   if (db.prefs.linkTarget !== undefined && !['ask','gambit','browser'].includes(db.prefs.linkTarget)) delete db.prefs.linkTarget;
   if (db.projectChecks !== undefined && (!db.projectChecks || typeof db.projectChecks !== 'object' || Array.isArray(db.projectChecks))) delete db.projectChecks;
+  if (db.projectMemory !== undefined) {
+    if (!db.projectMemory || typeof db.projectMemory !== 'object' || Array.isArray(db.projectMemory)) delete db.projectMemory;
+    else for (const [key, m] of Object.entries(db.projectMemory)) if (!/^[a-f0-9]{64}$/.test(key) || typeof m?.text !== 'string' || m.text.length > 6000) delete db.projectMemory[key];
+  }
   if (db.prefs.apiProjectTools !== undefined && typeof db.prefs.apiProjectTools !== 'boolean') delete db.prefs.apiProjectTools;
   if (db.prefs.fallback !== undefined && !(Array.isArray(db.prefs.fallback) && db.prefs.fallback.length <= 3 && db.prefs.fallback.every(id => providers.includes(id)))) delete db.prefs.fallback;
   if (db.prefs.localContext !== undefined && localContext(db.prefs) !== db.prefs.localContext) delete db.prefs.localContext;

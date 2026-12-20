@@ -84,7 +84,28 @@ function projects(host){
   catch(e){project={...summary(host),error:e.message};}
   return {root:base,items,project,error,report:catalog.index(host).report};
 }
+// Per-project memory (0.43): notes the user keeps for a folder, in the encrypted
+// profile (not in the folder), keyed by the folder's identity like access levels.
+const MEMORY_LIMIT=6000;
+function memory(db,chat){
+  const key=folderKey(chat.folder),saved=key&&db.projectMemory?.[key];
+  return {key:key||'',text:saved?.text||'',updated:saved?.updated||0,name:chat.folder?path.basename(chat.folder):''};
+}
+function saveMemory(db,chat,text){
+  const key=folderKey(chat.folder);
+  check(key,'Choose a project folder first.');
+  check(typeof text==='string'&&text.isWellFormed()&&!text.includes('\0'),'Use plain text for project memory.');
+  const value=text.replace(/\r\n?/g,'\n').trim();
+  check(value.length<=MEMORY_LIMIT,'Keep project memory under '+MEMORY_LIMIT.toLocaleString('en-US')+' characters.');
+  db.projectMemory||={};
+  if(value)db.projectMemory[key]={text:value,updated:Date.now()};
+  else delete db.projectMemory[key];
+  return memory(db,chat);
+}
+const memoryNote=m=>m.text?'Project memory for '+m.name+' (notes the user keeps for this folder)\n'+m.text+'\nEnd of project memory':'';
 function shared(host,chat) {
+  const remembered=memoryNote(memory(host.db,chat));
+  if(remembered)chat={...chat,notes:[remembered,chat.notes].filter(Boolean).join('\n\n')};
   if(!chat.projectDir)return {chat};
   const p=context(host);
   // Read on each request. A changed brief must be reviewed again, even if
@@ -219,4 +240,4 @@ function view(host){
   return {project,projectRoot:root(host),swarms,quickProjects:catalog.quick(host),projectChatCount,
     folderEmpty:folderEmpty(folder)};
 }
-module.exports={root,projects,location,context,shared,view,prepare,command,detach,access,levelFor,setAccess,inheritAccess,folderKey};
+module.exports={root,projects,location,context,shared,view,prepare,command,detach,access,levelFor,setAccess,inheritAccess,folderKey,memory,saveMemory,MEMORY_LIMIT};

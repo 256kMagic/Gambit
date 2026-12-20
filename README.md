@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.42.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.43.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.43.0** — **Project memory.** Keep notes for a project folder, such as how to run the tests, where things live and decisions you have made. Every assistant gets them in every chat that uses that folder, ahead of the chat's pinned notes, so you stop repeating yourself. Open **Project memory** under **Shared context** (or with **Ctrl + K**), or select part of a reply and choose **Remember for this project**. Memory is stored encrypted in your Gambit profile, not in the folder, and is limited to 6,000 characters per folder.
 
 **New in 0.42.0** — **Pictures in Word files.** **Open files** shows the pictures in a Word document where they appear, with their alt text. **Attach** under a picture (or **Attach all pictures** for up to six) adds it to your next message like a pasted picture, so an assistant can see charts and screenshots from the document. PNG, JPEG, GIF and WebP pictures are shown; others, such as Windows metafiles, are named in the text.
 
@@ -202,6 +204,7 @@ API connections use saved keys or `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `NYQUES
 | Item | Limit in this build |
 |---|---|
 | Chat input and pinned notes | 32,000 and 8,000 characters respectively |
+| Project memory | 6,000 characters per folder |
 | Attached snapshots | Up to 12 reviewed text excerpts totaling 40,000 characters |
 | Chat imports | 32 MiB per file. Supported structured imports select visible text and exclude tool payloads. Plain text is included verbatim. |
 | Outgoing text | 64,000, 128,000 or 256,000 characters, chosen in **Settings**. Local models get less, to fit the context window set in **Settings** (8,192 tokens unless you change it). The preview shows an estimate of the tokens. |

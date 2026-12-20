@@ -307,6 +307,7 @@ function inspector() {
     <section class="context"><div class="sectionhead"><h3>Shared context</h3>${mini('preview','eye','Preview outgoing context')}</div>
     ${btn('folder','folder','<span class="ell">'+(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Choose project')+'</span>', '', c.folder||'Select working folder for coding assistants')}
     ${btn('notes','pin',c.notes?'Pinned notes':'Add notes',c.notes?'accent':'')}
+    ${c.folder?btn('memory','book',state.memory?'Project memory':'Add project memory',state.memory?'accent':'','Notes every assistant gets in chats that use '+leaf(c.folder)):''}
     ${btn('attach','attach','Attach files <span class="count">'+c.files.length+'</span>')}
     ${c.formatProof&&c.turns.length===1&&c.id==='codex'&&!c.formatBuild?btn('readerBuild','edit','Build reader in a copy','outline'):''}
     ${btn('preview','hand','Preview handoff','outline')}
@@ -478,7 +479,7 @@ function turnKey(c,t,n,prevId) {
   const hasSwarm=!!(t.swarm&&state.swarms?.some(r=>r.uuid===t.swarm));
   return [c.uuid,n,t.at||0,t.id,prevId||'',t.manual?1:0,(t.question||'').length,(t.answer||'').length,
     t.model||'',t.effort||'',t.tool||'',t.skill||'',t.mcp?.length||0,t.verification?1:0,
-    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0,t.images?.length||0,t.checkpoint?.after||''].join('|');
+    hasSwarm?t.swarm:'',t.asset?.hash||t.asset?.kind||'',t.activity?1:0,t.images?.length||0,t.checkpoint?.after||'',c.folder?1:0].join('|');
 }
 // Counts and edited project files recorded from the agent's own event stream.
 function activityTrace(a) {
@@ -646,7 +647,7 @@ function renderTurnHtml(c,t,n,prevId) {
       (t.verification.proof?'MCP code matched':t.verification.called?'MCP ran · Code missing or incorrect':'MCP code missing')+' · '+(t.verification.skill?'Skill followed':'Skill marker missing')+'</div>':''}
     ${t.mcp?.length?'<div class="extTrace">'+icon('plug',15)+esc(t.mcp.map(x=>x.title).join(' · '))+'</div>':''}
     ${changesButton(t.checkpoint,n)}${checkChip(t,n)}${activityTrace(t.activity)}
-    <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
+    <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+(c.folder?mini('rememberReply','book','Remember for this project · select part of the reply first to keep just that',n):'')+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
       localLinks((t.answer||'')+'\n'+(t.check?.output||'')).map(u=>btn('previewOpen','eye','Preview '+esc(linkHost(u)),'link','Open '+u+' in a Gambit preview window',u)).join('')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
@@ -957,6 +958,23 @@ function choose() {
     all.map(id=>btn('switch','',logo(id,25)+'<span><b>'+metalabel(id)+'</b><small>'+esc(model(id))+'</small></span><small>'+status(id)+'</small>'+(id===state.chat.id?icon('check'):''),id===state.chat.id?'selected':'','',id)).join('')+
     btn('openChatGPT','',logo('chatgpt',25)+'<span><b>ChatGPT</b><small>Web app · separate session and manual handoff</small></span>'+icon('globe'))+'</div>',btn('connect','plug','Connections','outline'));
 }
+// Per-project memory (0.43): notes for every chat that uses this folder.
+async function projectMemory(extra=''){
+  const m=await call('projectMemory');
+  const value=[m.text,extra.trim()].filter(Boolean).join('\n\n');
+  if(value.length>m.limit)throw Error('That is too long for project memory. Select a shorter part of the reply first.');
+  modal('Project memory · '+esc(m.name),'<p>Gambit adds these notes to every request in chats that use <b>'+esc(m.name)+'</b>, for any assistant. Keep facts, conventions and decisions here. They are stored encrypted in your Gambit profile, not in the folder.</p>'+
+    '<textarea autofocus rows="10" id="memoryText" maxlength="'+m.limit+'" placeholder="For example: Run npm test before committing. The API lives in server/. Use British spelling in the docs.">'+esc(value)+'</textarea>'+
+    (m.updated?'<p class="hint">Last saved '+esc(new Date(m.updated).toLocaleString())+'</p>':''),btn('saveMemory','check','Save project memory','primary'));
+  const box=$('#memoryText');if(box&&extra){box.focus();box.setSelectionRange(box.value.length,box.value.length);box.scrollTop=box.scrollHeight;}
+}
+// The text selected inside one reply, if any.
+function replySelection(n){
+  const sel=getSelection(),article=document.getElementById('turn-'+n);
+  if(!sel||sel.isCollapsed||!article)return '';
+  const range=sel.getRangeAt(0);
+  return article.contains(range.commonAncestorContainer)?sel.toString().trim():'';
+}
 function notes(extra='') {
   const value=[state.chat.notes,extra].filter(Boolean).join('\n\n');
   if(value.length>8000) throw Error('That reply is too long. Copy a shorter excerpt into notes.');
@@ -1103,7 +1121,7 @@ async function act(op,arg='') {
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice'];
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
   if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
@@ -1319,6 +1337,13 @@ async function act(op,arg='') {
     case 'refreshSnapshot':return change('refreshSnapshot',{uuid:arg}).then(()=>say('Snapshot refreshed from disk'));
     case 'notes':return notes();
     case 'pinReply':return notes(c.turns[Number(arg)].answer);
+    case 'memory':return projectMemory();
+    case 'rememberReply':return projectMemory(replySelection(Number(arg))||c.turns[Number(arg)].answer.slice(0,1500));
+    case 'saveMemory':{
+      const next=await call('projectMemorySave',{uuid:c.uuid,text:$('#memoryText').value});
+      dlg.close();state.memory=next.memory;inspector();
+      return say(next.memory?'Project memory saved for '+leaf(c.folder):'Project memory cleared');
+    }
     case 'saveNotes':return change('notes',{text:$('#notes').value});
     case 'preview':return preview();
     case 'retryContext':return preview(true,true);

@@ -296,7 +296,7 @@ class Host {
     const pictures=this.images.get(rawChat.uuid), refreshable=rawChat.files?.some(f=>f.sourcePath);
     const chat=pictures||refreshable ? {...rawChat, ...(pictures && {images:images.summary(pictures)}),
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
-    return { ...workspace.view(this),version,prefs, configs, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], ...access, edits: access.accessLevel!=='read',
+    return { ...workspace.view(this),version,prefs, configs, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
@@ -857,10 +857,13 @@ class Host {
     // keep working. Settings also work during a swarm, plan or media job.
     const waits=['switch','selection','delete','folder','edits','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
-    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
     if (op === 'queue' || op === 'queueClear' || op === 'interrupt') return this.followUp(op, data);
+    // Per-project memory: read or replace the notes for the open chat's folder.
+    if (op === 'projectMemory') { const m = workspace.memory(this.db, chat); check(m.key, 'Choose a project folder first.'); return { text: m.text, name: m.name, updated: m.updated, limit: workspace.MEMORY_LIMIT }; }
+    if (op === 'projectMemorySave') { check(data?.uuid === chat.uuid, 'Chat changed.'); workspace.saveMemory(this.db, chat, data.text); this.save(); return this.view(); }
     if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
       'Wait for replies from '+labels[id]+' before changing this connection.');
     if(op==='checkChat')return require('./chat-check.cjs').checkChat(this,data);
