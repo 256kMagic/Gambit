@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.41.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.42.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.42.0** — **Pictures in Word files.** **Open files** shows the pictures in a Word document where they appear, with their alt text. **Attach** under a picture (or **Attach all pictures** for up to six) adds it to your next message like a pasted picture, so an assistant can see charts and screenshots from the document. PNG, JPEG, GIF and WebP pictures are shown; others, such as Windows metafiles, are named in the text.
 
 **New in 0.41.0** — **PDF text without extra tools.** **Open files** now shows the text of a PDF page by page, so you can select part of it and **Attach excerpt…** to a message. It is read by a built-in copy of Mozilla's PDF.js in a separate, time-limited process; nothing is sent anywhere. Scanned pages have no text layer and still open in the PDF viewer. The optional Python document tools are now only needed for page pictures and older Office formats.
 

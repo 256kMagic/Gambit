@@ -11,6 +11,8 @@ const MiB = 1024 * 1024;
 const MAX_FILE = 96 * MiB, MAX_PART = 48 * MiB, MAX_TOTAL = 160 * MiB;
 const MAX_SHEETS = 40, MAX_ROWS = 2000, MAX_COLS = 80, MAX_CELL = 2000;
 const MAX_SLIDES = 400, MAX_TEXT = 900_000;
+// Pictures in Word files (0.42): PNG, JPEG, GIF and WebP only, identified by their bytes.
+const MAX_PICTURES = 30, MAX_PICTURE = 8 * MiB, MAX_PICTURES_TOTAL = 24 * MiB;
 const FORMATS = {
   docx: 'word', docm: 'word', dotx: 'word', dotm: 'word',
   xlsx: 'sheet', xlsm: 'sheet', xltx: 'sheet', xltm: 'sheet',
@@ -46,8 +48,15 @@ function openZip(buffer) {
   return {
     has: name => entries.has(name.toLowerCase()),
     text(name) {
+      const data = this.bytes(name);
+      return data && data.toString('utf8').replace(/^\uFEFF/, '');
+    },
+    // A part's bytes, or null. Parts over max are refused before inflating.
+    bytes(name, max = MAX_PART) {
       const e = entries.get(name.toLowerCase());
       if (!e) return null;
+      // Text parts over the limit are refused; an oversized picture is only skipped.
+      if (e.bytes > max) { check(max !== MAX_PART); return null; }
       check(e.bytes <= MAX_PART && (total += e.bytes) <= MAX_TOTAL);
       check(e.local + 30 <= buffer.length && buffer.readUInt32LE(e.local) === 0x04034b50);
       const start = e.local + 30 + buffer.readUInt16LE(e.local + 26) + buffer.readUInt16LE(e.local + 28);
@@ -58,7 +67,7 @@ function openZip(buffer) {
       else if (e.method === 8) data = zlib.inflateRawSync(raw, { maxOutputLength: MAX_PART });
       else check(false, 'This Office file uses an unsupported compression method.');
       check(data.length <= MAX_PART);
-      return data.toString('utf8').replace(/^﻿/, '');
+      return data;
     }
   };
 }
@@ -162,9 +171,54 @@ function paragraph(xml) {
   for (const m of xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g)) out += m[1] !== undefined ? decode(m[1]) : m[2] === 'tab' ? '\t' : '\n';
   return out;
 }
+// The kind of picture from its first bytes; anything else is not shown.
+function pictureType(b) {
+  if (b.length > 8 && b.readUInt32BE(0) === 0x89504e47) return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 6 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) return 'image/gif';
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return '';
+}
+const KIND_NAMES = { emf: 'a Windows metafile', wmf: 'a Windows metafile', svg: 'an SVG drawing', tif: 'a TIFF picture', tiff: 'a TIFF picture', bmp: 'a BMP picture' };
 function document_(zip) {
   const xml = zip.text('word/document.xml');
   check(xml, 'This Word file has no document body.');
+  const rels = relations(zip, 'word/document.xml');
+  const pictures = [], seen = new Map();
+  let pictureBytes = 0;
+  // One entry per distinct picture part, numbered in order of first use.
+  function picture(id, alt) {
+    const target = rels.get(id);
+    if (!target) return null;
+    if (seen.has(target)) return seen.get(target);
+    const n = pictures.length + 1, name = target.split('/').pop().slice(0, 120), ext = name.split('.').pop().toLowerCase();
+    const item = { n, name, alt };
+    if (n > MAX_PICTURES) item.skipped = 'over the limit of ' + MAX_PICTURES + ' pictures';
+    else {
+      const data = zip.bytes(target, MAX_PICTURE);
+      const mime = data ? pictureType(data) : '';
+      if (!data) item.skipped = zip.has(target) ? 'larger than 8 MB' : 'missing';
+      else if (!mime) item.skipped = KIND_NAMES[ext] || 'an unsupported picture type';
+      else if ((pictureBytes += data.length) > MAX_PICTURES_TOTAL) item.skipped = 'over the 24 MB preview limit';
+      else Object.assign(item, { mime, size: data.length, data: data.toString('base64') });
+    }
+    pictures.push(item);
+    seen.set(target, item);
+    return item;
+  }
+  const pictureLine = p => '[Picture ' + p.n + (p.alt ? ': ' + p.alt : '') + (p.skipped ? ' (not shown: ' + p.skipped + ')' : '') + ']';
+  function picturesIn(block) {
+    const found = [];
+    for (const m of block.matchAll(/<w:drawing\b[\s\S]*?<\/w:drawing>|<w:pict\b[\s\S]*?<\/w:pict>|<w:object\b[\s\S]*?<\/w:object>/g)) {
+      const id = /<a:blip\b[^>]*\br:embed="([^"]*)"/.exec(m[0])?.[1] || /<v:imagedata\b[^>]*\br:id="([^"]*)"/.exec(m[0])?.[1];
+      if (!id) continue;
+      const doc = /<wp:docPr\b[^>]*>/.exec(m[0])?.[0] || '';
+      const alt = (attr(doc, 'descr') || attr(doc, 'title')).replace(/[\[\]\s]+/g, ' ').trim().slice(0, 120);
+      const p = picture(decode(id), alt);
+      if (p && !found.includes(p)) found.push(p);
+    }
+    return found;
+  }
   const body = /<w:body\b[^>]*>([\s\S]*)<\/w:body>/.exec(xml)?.[1] || '';
   const lines = [];
   let tables = 0;
@@ -197,17 +251,22 @@ function document_(zip) {
     const text = paragraph(block).trim();
     const style = /<w:pStyle\b[^>]*w:val="([^"]*)"/.exec(block)?.[1] || '';
     const level = /^(?:Heading|berschrift|Titre|Titolo)\s?([1-6])$/i.exec(style)?.[1] || (/^Title$/i.test(style) ? '1' : '');
-    if (!text) { lines.push(''); continue; }
+    const drawn = picturesIn(block);
+    for (const p of text ? [] : drawn) lines.push('', pictureLine(p), '');
+    if (!text) { if (!drawn.length) lines.push(''); continue; }
     if (level) lines.push('', '#'.repeat(Number(level)) + ' ' + text, '');
     else if (/<w:numPr\b/.test(block)) lines.push('- ' + text);
     else lines.push(text, '');
+    for (const p of drawn) lines.push('', pictureLine(p), '');
     if (lines.length > 200_000) break;
   }
   let text = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   const truncated = text.length > MAX_TEXT;
   if (truncated) text = text.slice(0, MAX_TEXT);
   const words = text.split(/\s+/).filter(Boolean).length;
-  return { text, markdown: true, detail: words.toLocaleString('en-US') + ' words' + (tables ? ' · ' + tables + (tables === 1 ? ' table' : ' tables') : ''), truncated };
+  return { text, markdown: true, detail: words.toLocaleString('en-US') + ' words' + (tables ? ' · ' + tables + (tables === 1 ? ' table' : ' tables') : '') +
+    (pictures.length ? ' · ' + pictures.length + (pictures.length === 1 ? ' picture' : ' pictures') : ''), truncated,
+    ...(pictures.length && { pictures }) };
 }
 
 // PowerPoint: each slide's text in presentation order.

@@ -73,3 +73,11 @@
 .sheetGrid thead th:first-child{left:0;z-index:2}
 .sheetGrid td.num{text-align:right;font-variant-numeric:tabular-nums}
 .sheetNote{padding:14px 20px;color:var(--sub);font-size:13px}
+
+/* Pictures inside Word files (0.42). */
+#readerBody .readerRich .docPicture{margin:14px 0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#readerBody .readerRich .docPicture img{max-width:100%;max-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:zoom-in}
+#readerBody .readerRich .docPicture img.zoomed{max-height:none;cursor:zoom-out}
+#readerBody .readerRich .docPicture figcaption{font-size:12px;color:var(--muted)}
+#readerBody .readerRich .docPicture figcaption button{font-size:12px;padding:0 4px}
+.readerActions .fileMessage.ok{color:var(--good)}

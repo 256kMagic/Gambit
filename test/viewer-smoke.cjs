@@ -25,7 +25,7 @@ function zip(files) {
   const locals = [], central = [];
   let offset = 0;
   for (const [name, text] of Object.entries(files)) {
-    const data = Buffer.from(text), packed = zlib.deflateRawSync(data), n = Buffer.from(name);
+    const data = Buffer.isBuffer(text) ? text : Buffer.from(text), packed = zlib.deflateRawSync(data), n = Buffer.from(name);
     const head = Buffer.alloc(30), dir = Buffer.alloc(46);
     head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(8, 8); head.writeUInt32LE(zlib.crc32(data), 14);
     head.writeUInt32LE(packed.length, 18); head.writeUInt32LE(data.length, 22); head.writeUInt16LE(n.length, 26);
@@ -61,7 +61,11 @@ async function run() {
       'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Region</t></is></c><c r="B1" t="inlineStr"><is><t>Sales</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>West</t></is></c><c r="B2"><v>1250</v></c></row></sheetData></worksheet>',
       'xl/worksheets/sheet2.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Checked by Lee</t></is></c></row></sheetData></worksheet>'
     }),
-    'plan.docx': zip({ 'word/document.xml': '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Launch plan</w:t></w:r></w:p><w:p><w:r><w:t>Ship the viewer.</w:t></w:r></w:p></w:body></w:document>' }),
+    'plan.docx': zip({ 'word/document.xml': '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Launch plan</w:t></w:r></w:p><w:p><w:r><w:t>Ship the viewer.</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="Picture 1" descr="Release chart"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId9"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>',
+      'word/_rels/document.xml.rels': '<Relationships><Relationship Id="rId9" Target="media/chart.png"/></Relationships>',
+      // A 4 x 4 green PNG.
+      'word/media/chart.png': Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEklEQVR4nGNgYPiPhJA5DAwAAKAdA/3TCs3OAAAAAElFTkSuQmCC', 'base64') }),
     'notes.md': '# Notes\n\nSome **bold** text and a [link](https://example.com).\n\n| A | B |\n|---|---|\n| 1 | 2 |\n',
     'people.csv': 'Name,City\n"Smith, J",Boston\nLee,Austin\n',
     'page.html': '<!doctype html><html><head><title>Static page</title></head><body><h1>Hello</h1><script>document.title="scripts ran"</script></body></html>',
@@ -100,6 +104,16 @@ async function run() {
   await choose(1);
   await until('document.querySelector(".readerRich h1")?.textContent==="Launch plan"', 'Word as formatted text');
   console.log('PASS Word as formatted text');
+  // 0.42: its picture shows in place and attaches to the next message.
+  await until('document.querySelector(".readerRich .docPicture img")?.naturalWidth===4', 'Word picture');
+  assert.equal(await js('document.querySelector(".readerRich .docPicture img").alt'), 'Release chart');
+  assert.match(await js('document.querySelector(".readerRich .docPicture figcaption").textContent'), /^Picture 1 · Release chart · /);
+  assert.ok(await js('document.querySelector(".readerRich .docPicture img").src.startsWith("data:image/png;base64,")'));
+  await click('.docPicture [data-file="attachPicture"]');
+  await until('document.querySelector(".fileMessage")?.textContent.includes("Picture 1 attached")', 'picture attached');
+  assert.deepEqual(host.view().chat.images.map(i => [i.name, i.mime]), [['plan · chart.png', 'image/png']]);
+  await shot('viewer-word-picture');
+  console.log('PASS Word picture shown in place and attached to the next message');
   await choose(2);
   await until('document.querySelector(".readerRich strong")?.textContent==="bold"', 'Markdown rendered');
   assert.equal(await js('document.querySelectorAll(".readerRich table td").length'), 2);

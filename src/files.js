@@ -7,6 +7,27 @@ viewer.id='filesView';
 viewer.setAttribute('aria-label','Local file viewer');
 document.body.append(viewer);
 const within=selector=>viewer.querySelector(selector);
+// Pictures from a Word file (0.42) go where their [Picture n] line is.
+const PICTURE_TYPES=['image/png','image/jpeg','image/gif','image/webp'], ATTACH_MAX=3932160;
+const shownPictures=f=>(f.pictures||[]).filter(p=>p.data&&PICTURE_TYPES.includes(p.mime));
+function placePictures(page,f){
+  for(const para of page.querySelectorAll('p')){
+    const m=/^\[Picture (\d+)(?:: [^\]]*)?\]$/.exec(para.textContent.trim());
+    const p=m&&shownPictures(f).find(x=>x.n===Number(m[1]));
+    if(!p)continue;
+    const figure=document.createElement('figure');
+    figure.className='docPicture';
+    const img=document.createElement('img');
+    img.src='data:'+p.mime+';base64,'+p.data;
+    img.alt=p.alt||'Picture '+p.n;
+    img.onclick=()=>img.classList.toggle('zoomed');
+    const caption=document.createElement('figcaption');
+    caption.textContent='Picture '+p.n+(p.alt?' · '+p.alt:'')+' · '+sizeText(p.size)+' ';
+    if(p.size<=ATTACH_MAX)caption.insertAdjacentHTML('beforeend',fileAction('attachPicture','Attach','link','data-index="'+p.n+'"'));
+    figure.append(img,caption);
+    para.replaceWith(figure);
+  }
+}
 const fileAction=(action,title,cls='',attrs='')=>'<button type="button" data-file="'+action+'" class="'+cls+'" '+attrs+'>'+title+'</button>';
 const sizeText=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?Math.ceil(n/1024)+' KB':n+' bytes';
 const timeLabel=n=>[Math.floor(n/3600),Math.floor(n/60)%60,Math.floor(n)%60].map((v,i)=>i?String(v).padStart(2,'0'):v).join(':');
@@ -29,7 +50,7 @@ function closeFiles(){
 }
 viewer.addEventListener('cancel',e=>{e.preventDefault();closeFiles();});
 const closeFilesBtn=()=>fileAction('close',icon('close'),'mini','aria-label="Close file viewer"');
-function fileError(text){const message=within('.fileMessage');if(message)message.textContent=text;else say(text);}
+function fileError(text,ok=false){const message=within('.fileMessage');if(message){message.textContent=text;message.classList.toggle('ok',ok);}else say(text);}
 async function openFiles(dropped) {
   if(!state||state.running||sending||fileLoading||webId||dlg.open)return;
   if(viewer.open)closeFiles();
@@ -56,12 +77,13 @@ function drawFiles(index=fileIndex){
     fileAction('other','Choose files','outline')+closeFilesBtn()+'</div>'+
     '<div class="readerGrid"><aside><div class="eyebrow">Selected · '+fileItems.length+'</div>'+
     fileItems.map((v,i)=>fileAction('choose','<span class="formatTile">'+esc(v.format.toUpperCase().slice(0,5))+'</span><span class="ell"><b class="ell">'+esc(v.name)+'</b><small>'+esc(v.kind)+' · '+sizeText(v.size)+'</small></span>',i===index?'selected':'','data-index="'+i+'" title="'+esc(v.name)+'"')).join('')+
-    '<p>Opening a file shares nothing. Only the text you attach joins future messages.</p></aside>'+
+    '<p>Opening a file shares nothing. Only the text or pictures you attach join future messages.</p></aside>'+
     '<section class="readerMain"><div class="readerInfo"><h3 title="'+esc(f.name)+'">'+esc(f.name)+'</h3>'+
     '<div>'+esc([f.format.toUpperCase(),sizeText(f.size),f.detail,f.truncated?'Partial preview':''].filter(Boolean).join(' · '))+'</div></div>'+
     '<div id="readerBody"></div><div class="readerActions"><span class="fileMessage" role="status"></span>'+
     (!f.blocked&&!f.error?fileAction('research','Research format','link'):'')+
     (f.viewer&&!f.error?fileAction('view',f.viewer==='pdf'?'Open in PDF viewer':'Open page (scripts off)','outline'):'')+
+    (shownPictures(f).length>1&&shownPictures(f).length<=6&&shownPictures(f).every(p=>p.size<=ATTACH_MAX)&&!f.error?fileAction('attachPictures','Attach all '+shownPictures(f).length+' pictures','outline'):'')+
     (f.text&&!f.error?fileAction('attach','Attach excerpt…','primary'):'')+'</div></section></div>';
   const body=within('#readerBody');
   if(f.error){
@@ -90,6 +112,7 @@ function drawFiles(index=fileIndex){
       page.className='readerRich answer';
       page.tabIndex=0;page.id='readerText';
       page.innerHTML=rich(f.text);
+      if(f.pictures)placePictures(page,f);
       body.append(page);
     }
     return;
@@ -247,6 +270,18 @@ async function runFileAction(button){
       return;
     }
     case 'attach':return chooseExcerpt(f);
+    case 'attachPicture':case 'attachPictures':{
+      // Pictures join the chat's next message, checked again by Gambit like pasted ones.
+      const list=action==='attachPicture'?shownPictures(f).filter(p=>p.n===Number(button.dataset.index)):shownPictures(f);
+      if(!list.length)return;
+      button.disabled=true;
+      try{
+        const next=await call('imageAdd',{uuid:scopeId,items:list.map(p=>({data:p.data,name:f.name.replace(/\.[^.]+$/,'')+' · '+p.name}))});
+        draw(next);
+        fileError(list.length===1?'Picture '+list[0].n+' attached. Nothing has been sent.':list.length+' pictures attached. Nothing has been sent.',true);
+      }finally{button.disabled=false;}
+      return;
+    }
     case 'commit':{
       button.disabled=true;
       try{

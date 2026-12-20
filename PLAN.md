@@ -1,6 +1,6 @@
 # Gambit plan
 
-**Windows x64 · public on GitHub · current release 0.41.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.42.0.** This file is the shared plan for everyone working on Gambit, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Gambit works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
 The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
 
@@ -50,7 +50,9 @@ Both PCs run 0.36.0. Continue with Stage 4, in this order, one release each so u
 
 **0.41.0 · PDF text without Python** — done. `src/pdf-text.cjs` runs vendored PDF.js 6.5.438 (legacy build, which Node needs; `vendor/pdfjs` with cmaps) in a child Gambit.exe with `ELECTRON_RUN_AS_NODE=1`, `--max-old-space-size=768`, a 60 s limit and an environment of only the file path and SystemRoot; `isEvalSupported: false`, no font faces, no XFA. Up to 500 pages and 200,000 characters, `[Page n]` markers like the Python reader. `src/file-reader.cjs` uses it first and the Python reader only as a fallback for text; page pictures still come from Python. Verified that the packaged Gambit.exe loads PDF.js from inside `app.asar`. Tested by `test/pdf-text.test.cjs` (fixtures from `test/pdf-fixture.cjs`) and `test/viewer-smoke.cjs`.
 
-**Then:** pictures inside Word files, per-project memory, Grok Build pictures (`--prompt-json`) and effort levels once Grok lists them, Colab phases A and B, and code signing once a certificate or Azure Trusted Signing is chosen.
+**0.42.0 · Pictures inside Word files** — done. `src/office-reader.cjs` finds `a:blip r:embed` and `v:imagedata r:id` in each top-level paragraph, resolves them through `word/_rels/document.xml.rels` (external targets ignored), and unpacks PNG, JPEG, GIF and WebP identified by their bytes (30 pictures, 8 MB each, 24 MB in all; larger parts are skipped before inflating). The Markdown gets `[Picture n: alt]` lines, with the reason for any picture not shown; `src/files.js` replaces those lines with the pictures (data URLs) and an **Attach** button that uses the existing `imageAdd` op, so Gambit checks the bytes again. Pictures inside tables, headers and text boxes are not extracted yet. Tested in `test/office-reader.test.cjs` and `test/viewer-smoke.cjs`.
+
+**Then:** per-project memory, Grok Build pictures (`--prompt-json`) and effort levels once Grok lists them, Colab phases A and B, and code signing once a certificate or Azure Trusted Signing is chosen.
 
 **Open questions for Mike:** code-signing route (certificate or Azure Trusted Signing); whether the 0.36.0 xAI key was rotated (it was pasted in a chat).
 

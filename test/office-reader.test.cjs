@@ -13,7 +13,7 @@ function zip(files, { store = false, encrypted = false } = {}) {
   const locals = [], central = [];
   let offset = 0;
   for (const [name, text] of Object.entries(files)) {
-    const data = Buffer.from(text, 'utf8');
+    const data = Buffer.isBuffer(text) ? text : Buffer.from(text, 'utf8');
     const packed = store ? data : zlib.deflateRawSync(data);
     const nameBytes = Buffer.from(name);
     const head = Buffer.alloc(30);
@@ -118,4 +118,53 @@ test('CSV parsing keeps quoted commas, doubled quotes and line breaks inside a f
   assert.equal(truncated, false);
   assert.deepEqual(parseDelimited('a\tb\nc\td', '\t').rows, [['a', 'b'], ['c', 'd']]);
   assert.equal(parseDelimited('1\n2\n3\n4\n', ',', 2).truncated, true);
+});
+
+// 0.42: pictures inside Word files.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+const drawing = (id, descr) => '<w:r><w:drawing><wp:inline><wp:docPr id="1" name="Picture"' + (descr ? ' descr="' + descr + '"' : '') + '/>' +
+  '<a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="' + id + '"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+test('Word pictures appear where they are, numbered, with alt text, and only as PNG, JPEG, GIF or WebP', async t => {
+  const file = save(t, 'pictures.docx', zip({
+    'word/document.xml': '<w:document ' + W + '><w:body>' +
+      '<w:p><w:r><w:t>Before the chart</w:t></w:r></w:p>' +
+      '<w:p>' + drawing('rId5', 'Sales chart [Q1]') + '</w:p>' +
+      '<w:p><w:r><w:t>Logo inline:</w:t></w:r>' + drawing('rId6') + '</w:p>' +
+      '<w:p>' + drawing('rId5') + '</w:p>' +
+      '<w:p>' + drawing('rId7', 'Diagram') + '</w:p>' +
+      '<w:p><w:r><w:pict><v:shape><v:imagedata r:id="rId8" o:title=""/></v:shape></w:pict></w:r></w:p>' +
+      '<w:p>' + drawing('rId9', 'Web') + '</w:p>' +
+      '<w:p>' + drawing('rIdMissing') + '</w:p>' +
+      '</w:body></w:document>',
+    'word/_rels/document.xml.rels': rels([['rId5', 'media/image1.png'], ['rId6', 'media/logo.jpeg'], ['rId7', 'media/image3.emf'],
+      ['rId8', 'media/fake.png'], ['rId9', 'https://example.com/x.png', 'External']]),
+    'word/media/image1.png': PNG, 'word/media/logo.jpeg': JPEG,
+    'word/media/image3.emf': Buffer.from([1, 0, 0, 0, 0x6c, 0, 0, 0]), 'word/media/fake.png': Buffer.from('<script>alert(1)</script>')
+  }));
+  const doc = await readOffice(file, 'docx');
+  assert.equal(doc.text, 'Before the chart\n\n[Picture 1: Sales chart Q1]\n\nLogo inline:\n\n[Picture 2]\n\n[Picture 1: Sales chart Q1]\n\n' +
+    '[Picture 3: Diagram (not shown: a Windows metafile)]\n\n[Picture 4 (not shown: an unsupported picture type)]');
+  assert.match(doc.detail, /· 4 pictures$/);
+  assert.deepEqual(doc.pictures.map(p => [p.n, p.name, p.mime || '', p.size || 0, p.skipped || '']), [
+    [1, 'image1.png', 'image/png', PNG.length, ''], [2, 'logo.jpeg', 'image/jpeg', JPEG.length, ''],
+    [3, 'image3.emf', '', 0, 'a Windows metafile'], [4, 'fake.png', '', 0, 'an unsupported picture type']]);
+  assert.deepEqual(Buffer.from(doc.pictures[0].data, 'base64'), PNG);
+  assert.equal(doc.pictures[2].data, undefined);
+});
+
+test('Word picture limits: oversized pictures are listed but not unpacked, and documents without pictures are unchanged', async t => {
+  const big = Buffer.alloc(9 * 1024 * 1024);
+  PNG.copy(big);
+  const file = save(t, 'big.docx', zip({
+    'word/document.xml': '<w:document ' + W + '><w:body><w:p>' + drawing('rId1', 'Huge') + '</w:p></w:body></w:document>',
+    'word/_rels/document.xml.rels': rels([['rId1', 'media/huge.png']]),
+    'word/media/huge.png': big
+  }));
+  const doc = await readOffice(file, 'docx');
+  assert.equal(doc.text, '[Picture 1: Huge (not shown: larger than 8 MB)]');
+  assert.equal(doc.pictures[0].data, undefined);
+  const plain = await readOffice(save(t, 'plain.docx', zip({ 'word/document.xml': '<w:document ' + W + '><w:body><w:p><w:r><w:t>Hi</w:t></w:r></w:p></w:body></w:document>' })), 'docx');
+  assert.equal(plain.pictures, undefined);
+  assert.equal(plain.detail, '1 words');
 });
