@@ -7,7 +7,9 @@ const paletteUI=(()=>{
   const ACTIONS=[
     ['new','plus','New chat','start conversation'],['files','folder','Open files','viewer read document pdf word excel'],
     ['projects','folders','Projects','library brief'],['compareNew','compare','Compare assistants','branches side by side'],
-    ['swarm','swarm','Swarm','team parallel workers'],['inbox','inbox','Inbox','approvals finished replies'],
+    ['swarm','swarm','Swarm','team parallel workers'],['swarm','swarm','Swarm · Ask the room','team parallel compare answers','ask'],
+    ['swarm','swarm','Swarm · Code on branches','team parallel git worktree coding','code'],['swarm','swarm','Swarm · Build + Review','team build reviewer','review'],
+    ['swarm','swarm','Swarm · Deep research','team parallel research report','research'],['inbox','inbox','Inbox','approvals finished replies'],
     ['schedules','clock','Scheduled tasks','timer recurring'],['usage','usage','Usage','limits quota tokens'],
     ['spending','usage','Spending','cost money budget dollars'],['prefs','settings','Settings','preferences options'],
     ['themes','theme','Themes','appearance colours dark light'],['telegram','chat','Telegram','phone approvals tasks bot'],

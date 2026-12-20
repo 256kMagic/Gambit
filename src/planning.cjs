@@ -2,7 +2,7 @@
 
 const { randomUUID, createHash } = require('node:crypto');
 const { current, agents, providers, labels } = require('./core.cjs');
-const { usageOf, problem } = require('./swarm.cjs');
+const { usageOf, problem, runContext } = require('./swarm.cjs');
 
 function check(ok, message) {
   if (!ok) throw Error(message);
@@ -20,7 +20,7 @@ function preview(host, input) {
     new Set(ids).size === ids.length && [...ids].every(id => providers.includes(id)),
     'Choose one to seven distinct workers.');
   check(ids.includes(planner), 'Choose a planner from the selected team.');
-  const {dir, brief} = host.projectContext();
+  const {dir, source, brief} = runContext(host);
   const {connections, usage, configs} = host.view();
   const connection = connections[planner];
   check(connection?.available && connection.signedIn !== false, 'Connect ' + labels[planner] + ' before planning.');
@@ -41,7 +41,7 @@ function preview(host, input) {
   ].join('\n');
   // Bind the reviewed prompt to a project, chat and account without including
   // any secret, folder or current draft in the provider message.
-  const signature = createHash('sha256').update(JSON.stringify([current(host.db).uuid, dir, planner, prompt,
+  const signature = createHash('sha256').update(JSON.stringify([current(host.db).uuid, dir || source, planner, prompt,
     cfg, model, effort, connection.signedIn, meter.used, warning, threshold])).digest('hex');
   return {prompt, model, effort, signature, warning};
 }

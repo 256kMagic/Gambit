@@ -123,6 +123,18 @@ async function branchConflicts(wt, uncommitted) {
   return conflicts(wt.root, uncommitted ? await pending(wt) : wt.branch);
 }
 
+// The branch's changes as text: committed and uncommitted edits against the
+// starting commit, plus the names of new untracked files.
+async function diffText(wt, limit = 200000) {
+  check(wt);
+  const opts = { cwd: wt.path };
+  const [stat, diff, untracked] = await Promise.all([git(['diff', '--stat', wt.base], opts), git(['diff', wt.base], opts),
+    git(['ls-files', '--others', '--exclude-standard'], opts)]);
+  const added = lines(untracked).slice(0, 100);
+  const text = [stat.trim(), added.length ? 'New files not yet added to git:\n' + added.join('\n') : '', diff.trim()].filter(Boolean).join('\n\n');
+  return text.length > limit ? text.slice(0, limit) + '\n… [diff truncated]' : text;
+}
+
 async function merge(wt, { message } = {}) {
   check(wt);
   const text = typeof message === 'string' && message.trim() ? message.trim() : 'Gambit: work on ' + wt.branch;
@@ -192,4 +204,4 @@ async function plan(items) {
   return rows;
 }
 
-module.exports = { hasCommits, plan, branchConflicts, pendingCommit: pending, inspect, create, status, merge, remove, valid, conflicts, commitAll, slug, same, PREFIX };
+module.exports = { hasCommits, plan, branchConflicts, pendingCommit: pending, inspect, create, status, merge, remove, valid, diffText, conflicts, commitAll, slug, same, PREFIX };

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SMOKES = ['smoke', 'parallel-chat-smoke', 'parallel-tools-smoke', 'extensions-smoke', 'picture-smoke', 'undo-smoke',
-  'update-smoke', 'viewer-smoke', 'palette-smoke', 'preview-smoke', 'diagrams-smoke', 'voice-smoke', 'memory-smoke', 'swarm-smoke'];
+  'update-smoke', 'viewer-smoke', 'palette-smoke', 'preview-smoke', 'diagrams-smoke', 'voice-smoke', 'memory-smoke', 'swarm-smoke', 'easy-swarm-smoke'];
 const TIMEOUT = 5 * 60_000;
 const root = path.resolve(__dirname, '..');
 

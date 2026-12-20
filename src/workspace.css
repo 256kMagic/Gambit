@@ -243,3 +243,35 @@
  #popup .team-bar button{padding-inline:8px}
  #popup:is(.work-modal,.team-modal) .dlgfoot button{font-size:13px;padding-inline:8px}
 }
+/* Easy Swarms (0.46): presets, context, assistant chips and quick branch actions */
+.preset-pills{display:flex;flex-wrap:wrap;gap:6px}
+.preset-pill{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;background:var(--bg)}
+.preset-pill:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.preset-pill.on{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.preset-pill:disabled{opacity:.45;cursor:not-allowed}
+.team-context{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px;min-width:0}
+.ctx-badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--well);border:1px solid var(--line);color:var(--sub);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx-badge.ok{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
+.ctx-badge.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:var(--warning)}
+.worker-chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 4px}
+.worker-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);max-width:240px;min-width:0;text-align:left}
+.worker-chip span{font-weight:600;display:flex;flex-direction:column;line-height:1.2}
+.worker-chip span small{font-weight:500;color:var(--accent);font-size:11px}
+.worker-chip>small{color:var(--muted);font-size:11.5px;min-width:0}
+.worker-chip:not(.on){opacity:.62}
+.worker-chip.on{background:var(--soft);border-color:var(--accent);opacity:1}
+.worker-chip:hover{opacity:1;border-color:var(--accent)}
+.quick-toggles{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:6px}
+#popup .quick-toggles label{margin:0;display:inline-flex;align-items:center;gap:7px}
+#popup .quick-toggles select{width:auto;max-width:220px}
+#team .swarm-custom{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+#team .swarm-custom>summary{cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;color:var(--sub);padding:4px 0;list-style:none}
+#team .swarm-custom>summary::-webkit-details-marker{display:none}
+#team .swarm-custom[open]>summary .i{transform:rotate(180deg)}
+.branch-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:8px;min-width:0}
+.branch-line small{color:var(--muted);font-size:11.5px}
+.branch-check{margin-top:6px;font-size:12px}
+.branch-check>summary{cursor:pointer;display:flex;align-items:center;gap:5px}
+.branch-check.ok>summary{color:var(--good)}
+.branch-check.warn>summary{color:var(--bad)}
+.branch-check pre{max-height:180px;overflow:auto;font-size:11.5px}

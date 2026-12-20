@@ -1,6 +1,6 @@
 # Build Gambit on Windows
 
-The local v0.45.0 installer is the first open-source release, under the Apache License 2.0. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.45.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
+The local v0.46.0 installer makes swarms quick to start from any chat, with presets and one-click branch merges. From 0.20.0, use **Settings → Updates**. Otherwise close Gambit and run `Gambit-Setup-0.46.0-x64.exe` to install it or update any installed Gambit from 0.17.2.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/256kMagic/Gambit/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

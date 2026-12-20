@@ -191,7 +191,9 @@ async function smoke() {
     await click('swarm');
     await present('#swarmGoal');
     if (write) {
-      assert.equal(await run(q('#swarmInspect') + '.checked'), false);
+      // Ask the room (the default preset) lets coding assistants read the project, read only.
+      assert.equal(await run(q('#swarmInspect') + '.checked'), true);
+      assert.equal(await run(q('#swarmWrite') + '.checked'), false);
       await click('swarmAll');
       for (const id of ids) await until(q('[data-worker="' + id + '"]') + '?.checked');
     }
@@ -342,6 +344,9 @@ async function smoke() {
     return {text:JSON.stringify([{id:'claude',task:'Check the weekly targets.'},{id:'codex',task:'Draft a launch memo.'}])};
   };
   await click('swarm');await present('#swarmGoal');
+  // A chat with turns is included by default; this run leaves it out.
+  assert(await run(q('#swarmChat')+'.checked'));
+  await check('#swarmChat',false);
   await click('swarmNone');
   for(const id of ['codex','claude'])await check('#team [data-worker="'+id+'"]',true);
   await input('#swarmGoal','Plan next week.');

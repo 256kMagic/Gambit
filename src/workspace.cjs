@@ -10,6 +10,8 @@ function check(ok,message='Unknown project action.') {if(!ok)throw Error(message
 const same=(a,b)=>a && b && (process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b);
 const root=host=>host.db.prefs.projectRoot||host.projectRoot;
 const sourceFor=(host,dir)=>host.db.links?.find(p=>same(p.dir,dir))?.source;
+// Swarm runs outside a library project (0.46) belong to the chat's folder, or to no folder.
+const storeRun=(run,folder)=>!!run.store&&(folder?same(run.folder,folder):!run.folder);
 
 // Bind stored decisions to both the selected path and its directory identity.
 // A different folder later mounted or created at the same path starts read-only.
@@ -140,6 +142,12 @@ function runFor(host,data){
 }
 function location(host,data) {
   if(data.area==='library')return files.ensureRoot(root(host));
+  if(!summary(host)&&(data.area==='run'||data.area==='worker')){
+    const run=(host.db.swarms||[]).find(s=>s.uuid===data.runId&&storeRun(s,current(host.db).folder));
+    check(run,'Choose a run from this chat\'s folder.');
+    if(data.worker!==undefined)check(providers.includes(data.worker)&&run.workers.some(w=>w.id===data.worker),'Choose a participant in this run.');
+    return files.location(run.project,data.area,data.runId,data.worker);
+  }
   const p=summary(host);
   check(p,'Choose a project first.');
   files.verifyProject(p.dir);
@@ -234,8 +242,8 @@ function folderEmpty(folder){
 }
 function view(host){
   const project=summary(host);
-  const swarms=project?(host.db.swarms||[]).filter(run=>same(run.project,project.dir)):[];
   const {folder,id}=current(host.db);
+  const swarms=(host.db.swarms||[]).filter(run=>project?same(run.project,project.dir):storeRun(run,folder));
   const projectChatCount=folder?host.db.threads.filter(t=>same(t.folder,folder)).length:0;
   return {project,projectRoot:root(host),swarms,quickProjects:catalog.quick(host),projectChatCount,
     folderEmpty:folderEmpty(folder)};

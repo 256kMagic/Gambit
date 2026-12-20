@@ -1010,6 +1010,14 @@ async function prepareMessage(confirmed,asChat){
     if(/project$/i.test(text.trim()))return colabUI.project();
     return extensionUI.action('ext:colab');
   }
+  // /swarm [ask|code|review|research] <goal> opens the Swarm launcher with the goal filled in.
+  const swarming=/^\/swarm(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  if(!confirmed&&swarming){
+    box.value='';resize();await saveDraft();
+    if(uuid!==state.chat.uuid)return;
+    const m=/^(ask|code|review|research)\b\s*([\s\S]*)$/i.exec((swarming[1]||'').trim());
+    return swarmAction('swarm',{preset:m?.[1].toLowerCase(),goal:(m?m[2]:swarming[1]||'').trim()});
+  }
   const comparing=/^\/compare(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if(!confirmed&&comparing){
     box.value='';resize();await saveDraft();

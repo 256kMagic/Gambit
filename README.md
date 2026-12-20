@@ -1,6 +1,8 @@
 # Gambit for Windows
 
-Gambit 0.45.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+Gambit 0.46.0 is a local, unsigned Windows x64 prototype. Run independent chats at the same time, or keep one conversation going across Codex, Claude Code, Antigravity, Grok and Nyquest.
+
+**New in 0.46.0** — **Easy swarms.** Start a swarm from any chat in one or two clicks: type `/swarm` and a goal (or `/swarm code …`, `review`, `research`), press **Ctrl + G**, or use **Ctrl + K**. Choose a preset (**Ask the room**, **Code on branches**, **Build + Review** or **Research**), click assistants on or off, and **Start swarm**. No project is needed: a chat's folder is the source, and a chat without a folder runs read only. The prompt review opens only when an assistant is near its usage warning or you ask for it, and Gambit remembers your team. When the run ends, each branch shows whether it merges cleanly, with **Run check**, **Merge** and **Discard** on the worker's card. In **Build + Review**, the reviewer sees the builder's diff. See [Projects and swarms](PROJECTS-AND-SWARMS.md#start-a-swarm-in-one-or-two-clicks).
 
 **New in 0.45.0** — **Open source.** Gambit is now licensed under the [Apache License 2.0](LICENSE); [NOTICE](NOTICE) lists the libraries it includes. See the [privacy statement](#privacy-statement) for every connection Gambit makes, the [code signing policy](#code-signing-policy), and [SECURITY.md](SECURITY.md) to report a security problem privately. For contributors, `npm run smoke:all` runs every packaged UI test in one go.
 

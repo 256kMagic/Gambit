@@ -816,6 +816,11 @@ class Host {
       chat: costs.chatCost(chat, this.db.prefs), prices: costs.settings(this.db.prefs).prices };
     if (op === 'swarmStop') return swarm.stop(this,data.worker);
     if (op === 'swarmBranches') return swarm.branches(this, data);
+    if (op === 'swarmInfo') return swarm.launchInfo(this);
+    if (op === 'swarmBranchCheck') {
+      check(!this.lock, 'Finish the current action first.');
+      return this.runForeground(async () => ({ check: await swarm.branchCheck(this, data), view: this.view() }));
+    }
     if (op === 'swarmBranchMerge' || op === 'swarmBranchRemove') {
       check(!this.lock, 'Finish the current action first.');
       return this.runForeground(async () => {
@@ -857,12 +862,13 @@ class Host {
     // keep working. Settings also work during a swarm, plan or media job.
     const waits=['switch','selection','delete','folder','edits','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
-    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
     if (op === 'queue' || op === 'queueClear' || op === 'interrupt') return this.followUp(op, data);
     // Per-project memory: read or replace the notes for the open chat's folder.
     if (op === 'projectMemory') { const m = workspace.memory(this.db, chat); check(m.key, 'Choose a project folder first.'); return { text: m.text, name: m.name, updated: m.updated, limit: workspace.MEMORY_LIMIT }; }
+    if (op === 'swarmPrefs') { const saved = swarm.savePrefs(this, data); this.save(); return saved; }
     if (op === 'projectMemorySave') { check(data?.uuid === chat.uuid, 'Chat changed.'); workspace.saveMemory(this.db, chat, data.text); this.save(); return this.view(); }
     if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
       'Wait for replies from '+labels[id]+' before changing this connection.');

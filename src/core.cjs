@@ -17,6 +17,20 @@ function resolveCap(limit) {
 // of a longer prompt. Size their handoff to the window set in Settings, with
 // about 3 characters per token, leaving the rest for the reply.
 const localContextDefault = 8192;
+// Remembered Swarm launcher choices (0.46): a preset, a team, a lead and two switches.
+const SWARM_PRESETS = ['ask', 'code', 'review', 'research'];
+function checkSwarmPrefs(value) {
+  const ok = value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).every(k => ['preset', 'workers', 'lead', 'autoSplit', 'reviewBeforeStart'].includes(k)) &&
+    SWARM_PRESETS.includes(value.preset) && Array.isArray(value.workers) && value.workers.length <= providers.length &&
+    new Set(value.workers).size === value.workers.length && value.workers.every(id => providers.includes(id)) &&
+    (value.lead === '' || value.lead === 'chat' || providers.includes(value.lead)) &&
+    typeof value.autoSplit === 'boolean' && typeof value.reviewBeforeStart === 'boolean';
+  if (!ok) throw Error('Invalid Swarm settings.');
+  const { preset, workers, lead, autoSplit, reviewBeforeStart } = value;
+  return { preset, workers: [...workers], lead, autoSplit, reviewBeforeStart };
+}
+
 function localContext(prefs = {}) {
   const t = prefs.localContext;
   return Number.isInteger(t) && t >= 2048 && t <= 262144 ? t : localContextDefault;
@@ -234,6 +248,7 @@ function restore(db) {
   if (db.prefs.fallback !== undefined && !(Array.isArray(db.prefs.fallback) && db.prefs.fallback.length <= 3 && db.prefs.fallback.every(id => providers.includes(id)))) delete db.prefs.fallback;
   if (db.prefs.localContext !== undefined && localContext(db.prefs) !== db.prefs.localContext) delete db.prefs.localContext;
   if (db.prefs.lastVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(db.prefs.lastVersion)) delete db.prefs.lastVersion;
+  if (db.prefs.swarm !== undefined) { try { db.prefs.swarm = checkSwarmPrefs(db.prefs.swarm); } catch { delete db.prefs.swarm; } }
   for (const c of db.threads) {
     const n = c.native;
     if (n !== undefined && !(n && agents.includes(n.provider) && typeof n.session === 'string' &&
@@ -274,4 +289,4 @@ function markdown(chat) {
   for (const f of chat.files) parts.push('## File snapshot · ' + f.name + '\n\n' + f.text);
   return parts.join('\n\n') + '\n';
 }
-module.exports = { labels, providers, agents, contextCaps, capFor, localContext, estimateTokens, turnsKey, validSummary, describe, thread, initial, current, packet, start, finish, restore, summarize, markdown };
+module.exports = { SWARM_PRESETS, checkSwarmPrefs, labels, providers, agents, contextCaps, capFor, localContext, estimateTokens, turnsKey, validSummary, describe, thread, initial, current, packet, start, finish, restore, summarize, markdown };

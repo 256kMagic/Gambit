@@ -44,6 +44,27 @@ In Gambit 0.8.0, open **Create → Image, Video or Music → Google account** or
 
 One result can return to chat automatically. **Take over → Import file** lets you choose a saved result. Both routes save a copy in the project library, even with a linked source folder. Future handoffs can include the prompt and filename. Media bytes stay on disk. Without a shared project, or when using the separate Gemini API, the destination is `Downloads\Gambit`.
 
+## Start a swarm in one or two clicks
+
+From 0.46.0 a swarm works from any chat; a project is optional. Choose **Swarm** (or **Ctrl + G**), type `/swarm <goal>` in the message box, or pick a Swarm preset in **Ctrl + K**. The goal box starts with your message text. Pick a preset, check the team and choose **Start swarm** (or press **Ctrl + Enter**).
+
+| Preset | What happens |
+|---|---|
+| **Ask the room** | Up to three assistants answer the same goal independently, read only. Coding assistants can read the chat's folder. |
+| **Code on branches** | Coding assistants (Codex, Claude Code, Antigravity, Grok Build) each edit their own git branch of the folder. In a folder without git it becomes **Code in task folders**. |
+| **Build + Review** | One coding assistant builds on a branch. One or two others study the code read only and list risks and tests; the first reviewer writes the final report, and sees the builder's changes as a git diff. |
+| **Research** | Parallel lines of inquiry. The chat's own assistant writes the final report. |
+
+`/swarm ask …`, `/swarm code …`, `/swarm review …` and `/swarm research …` choose the preset. Click an assistant chip to add or remove it. **Final report**, **Include this chat** (on when the chat has messages) and **Auto-split tasks** sit under the chips, with one line that says what each assistant may do. **Auto-split tasks** asks one assistant to draft the tasks first (one extra request), then starts.
+
+Where the run lives:
+
+- **A project chat** works as before: brief, `Swarm` folder and **Publish** to `Deliverables`.
+- **A chat with a plain folder** uses that folder as the source. Branches need a git repository with at least one commit. Reports and task folders are kept in Gambit's profile (`Swarm runs`), and **History** lists the runs for that folder.
+- **A chat without a folder** can run **Ask the room** and **Research** only; **Choose folder** enables the coding presets.
+
+**Start swarm** starts straight away. The review screen with every prompt opens first when an assistant is close to its usage warning, or when you turn on **Review prompts before starting** (or choose **Review prompts**). Gambit remembers the preset, team, final report and switches for next time. **Customize tasks, files and access** opens the full controls below.
+
 ## Assign work
 
 - **All connected** selects usable coding and API connections. The local model must have a checked connection, a saved key or previous usage to be selected automatically. You can select it manually. Connect missing accounts in **Connections**.
@@ -72,14 +93,14 @@ All selected workers receive the goal, saved brief and assignment list. API work
 | **Add project files** | Select UTF-8 project files or linked source files. This adds snapshots to the chat. Select the same file again to refresh its snapshot. The chat limit is 12 files and 40,000 characters. |
 | **Include attached text** | Send all attached snapshots with the team prompt, independent of chat history. |
 | **Include this chat** | Send the current conversation, pinned notes and attached text. Long histories may be excerpted. |
-| **Inspect project files** | Allow coding clients to inspect the working folder. In a write-enabled run they receive its path as a reference, which their own restrictions can block. Use snapshots for specific files every worker needs. |
+| **Read project files** | Allow coding clients to inspect the working folder. In a write-enabled run they receive its path as a reference, which their own restrictions can block. Use snapshots for specific files every worker needs. |
 | **Create files** | Start each coding client in a separate task directory and enable its edit mode there. API workers still return text. No automatic source merge takes place. |
 
 ### Swarms on branches
 
 When the project is linked to a source folder in a git repository, turn on **Create files** and **Work on branches**. Each coding assistant then gets its own new `gambit/swarm-…` branch of that repository, checked out in a separate folder in Gambit's profile, and edits the project there. API workers still return text. Your checkout is not changed during the run.
 
-When the run finishes, choose **Branches** in the Swarm window. For each branch, Gambit lists the changed files, asks git whether merging it into your checked-out branch would conflict, including work the agent did not commit, and notes files that another worker also changed. It suggests an order: clean merges first, then smaller changes. **Merge** commits the branch's uncommitted work with your git name and hooks, then merges it if there are no conflicts. Your project folder must have no uncommitted changes to tracked files. After each merge, the others are checked again. **Keep branch** removes the branch folder and keeps the branch. **Discard** deletes both. Nothing is pushed.
+When the run finishes, each worker's card shows its branch: changed files, whether it merges cleanly, and **Run check**, **Merge** and **Discard**. **Run check** runs the folder's saved check (set in **Change access**) in that branch folder after you confirm the command, and shows pass or fail with the output. For several branches, choose **Branches** in the Swarm window. For each branch, Gambit lists the changed files, asks git whether merging it into your checked-out branch would conflict, including work the agent did not commit, and notes files that another worker also changed. It suggests an order: clean merges first, then smaller changes. **Merge** commits the branch's uncommitted work with your git name and hooks, then merges it if there are no conflicts. Your project folder must have no uncommitted changes to tracked files. After each merge, the others are checked again. **Keep branch** removes the branch folder and keeps the branch. **Discard** deletes both. Nothing is pushed.
 
 Use only trusted folders. The separate directories help avoid conflicting writes. Actual tool and filesystem access depends on the installed clients and Windows permissions. Check reports and generated files before running code. Briefs, reports and deliverables are ordinary Windows files. Your encrypted Gambit profile stores the local transcript, run history and connection secrets. Website histories, downloads and scheduled jobs remain separate.
 
@@ -89,4 +110,4 @@ The [Swarm board](dist/preview/swarm-running.png) tracks each task. Stop one wor
 
 Successful work joins the current chat for future handoffs. The [results board](dist/preview/swarm-done.png) lets you copy individual replies, open the run folder and publish selected results locally. Publishing verifies the report digest and copies the current contents of that worker's folder without overwriting an existing delivery. Each publication supports 128 MiB including the report, 1,024 entries and 16 nested folder levels. Links and junctions are rejected.
 
-**History** shows runs for the current project. **Reuse tasks** and **Retry unfinished** prepare a new draft with file and chat permissions reset. Check current models and limits before launching. Interrupted runs are marked when Gambit restarts. They do not resend automatically. Deleting a chat leaves the project files and project run history intact.
+**History** shows runs for the current project, or for the chat's folder when there is no project. **Reuse tasks** and **Retry unfinished** prepare a new draft with file and chat permissions reset. Check current models and limits before launching. Interrupted runs are marked when Gambit restarts. They do not resend automatically. Deleting a chat leaves the project files and project run history intact.
