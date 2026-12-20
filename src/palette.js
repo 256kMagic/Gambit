@@ -23,6 +23,7 @@ const paletteUI=(()=>{
   const CHAT_ACTIONS=c=>[
     ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
     ...(c.folder?[['memory','book','Project memory','remember notes facts conventions folder']]:[]),
+    ...(agents.includes(c.id)?[['agentOptions','spark','Assistant options','plan mode web search subagents memory']]:[]),
     ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],
     ...(c.turns.length>=4?[['compactChat','sync','Summarize earlier turns','compact summary','{uuid}']]:[]),
     ...(agents.includes(c.id)?[['terminal','terminal','Open terminal','cli interactive']]:[]),

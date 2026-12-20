@@ -1,0 +1,80 @@
+# Platform parity plan
+
+Nyquest Maxwell runs other companies' assistants. This plan lists what each platform offers on its own, what Nyquest Maxwell does with it today, and the phase that closes each gap. Each phase is one release, with its own tests, and ships only after `npm run verify` passes.
+
+**Sources, checked 2026-12-20.** The help output of the CLIs installed on the development PC: Codex CLI 0.179.0, Claude Code 2.1.353, Antigravity CLI 1.6.1 and Grok Build 1.0.116. Also the [Codex changelog](https://learn.chatgpt.com/docs/changelog), the [Claude Code changelog](https://code.claude.com/docs/en/changelog), the [Antigravity CLI README](https://github.com/google-antigravity/antigravity-cli), the [Grok Build README](https://github.com/xai-org/grok-build) and the [Nyquest API guide](https://docs.nyquest.ai/developer-api/openai-compatibility). Flags change often. Nyquest Maxwell checks each CLI's `--help` before it uses an optional flag, and leaves an option off when the installed version lacks it.
+
+**Status key.** **Have**: works in Nyquest Maxwell today. **Phase N**: planned below. **Browser**: use the platform's own website in a Nyquest Maxwell browser tab. **Out**: deliberately not integrated, with the reason.
+
+## The coding CLIs
+
+| Feature | Codex | Claude Code | Antigravity | Grok Build | Nyquest Maxwell today |
+|---|---|---|---|---|---|
+| Headless turn with streamed JSON | `exec --json` | `-p --output-format stream-json` | `-p --output-format stream-json` | `-p --output-format streaming-json` | Have |
+| Model and reasoning effort | `-m`, `model_reasoning_effort` | `--model`, `--effort` | `--model`, `--effort` | `--model`, `--reasoning-effort` | Have; Grok Build effort since 0.50 (low, medium, high) |
+| Resume a session | `exec resume` | `--resume` | `--conversation` | `--resume` | Have |
+| Pictures | `--image` | stream-json image blocks | none in print mode | `--prompt-file` (ACP blocks) | Have for Codex, Claude and Grok; Antigravity has no picture input in print mode |
+| Access levels and sandbox | `--sandbox`, `-a` | `--tools`, `--permission-mode` | `--settings` rules, `--sandbox` | `--tools`, `--allow`, `--deny` | Have (Read only, Project edits, Full access) |
+| Web search | `--search` | `WebSearch`, `WebFetch` tools | `read_url` | on unless `--disable-web-search` | Have (0.50): **Web search** option below Full access; Antigravity reads pages at every level |
+| Native plan mode | none in `exec` | `--permission-mode plan` | `--mode plan` | plan mode (`--no-plan` turns it off) | Have (0.50): **Plan mode** option for all four; read only plus a plan request, and `--mode plan` for Antigravity. A plan arrives as reply text for every assistant, which Claude's native plan mode would not give in print mode |
+| Subagents | `--subagents` | `Agent` tool, `--agents` | `--agent` | spawns subagents unless `--no-subagents` | Have (0.50): **Subagents** option, at Project edits (Full access for Grok Build) |
+| Cross-session memory | memory import | auto memory (`MEMORY.md`) | n/a | `--no-memory` | Have: Nyquest Maxwell's project memory for all, and (0.50) the **Grok memory** option |
+| Spending cap per reply | `/status` warnings | `--max-budget-usd` | n/a | n/a | Out: Claude Code on a subscription is not billed per dollar, and Nyquest Maxwell's spending limits cover billed API connections, so a dollar cap would stop subscription replies for no reason |
+| Code review | `exec review --uncommitted / --base / --commit` | `/code-review`, `ultrareview` (cloud, billed) | n/a | n/a | Cross-assistant review of changes. **Phase 2**: native Codex review |
+| Fork a session | `exec fork` | `--resume --fork-session` | n/a | `--resume --fork-session` | Branch copies the chat and starts a new session. **Phase 2**: branch with the native fork |
+| Structured output | `--output-schema` | `--json-schema` | `--json-schema` | `--json-schema` | **Phase 2**: swarm planning asks for JSON through the schema flag |
+| Usage and limits | app-server rate limits | utilization in turns | `usage --json` | `usage` | Have for Codex, Claude and Antigravity. **Phase 3**: Grok |
+| Model catalog | app-server | built-in list | `models` | `models` | Have |
+| Import sessions | `~/.codex/sessions` | `~/.claude/projects` | `conversations` | `sessions`, `export` | Have for Codex and Claude. **Phase 3**: Antigravity and Grok |
+| Skills and slash commands | `$skill` | `/skill`, plugins | skills, plugins | skills, plugins | Inventories shown under Plugins & MCP. **Phase 3**: run a skill from the composer |
+| MCP servers | `mcp` | `--mcp-config` | `mcp` | `mcp` | Have: shared, reviewed MCP tools |
+| Git worktrees | `--worktree` | `--worktree` | n/a | `--worktree` | Have: Nyquest Maxwell's own worktrees for every assistant |
+| Cloud tasks | `exec --cloud --env` | `--cloud`, `--environment`, `--teleport` | `--remote-agent` | n/a | **Phase 4**: start, track and bring back cloud tasks |
+| Background sessions | `agents` | `--bg`, `agents`, `attach` | `agentview` | `dashboard` | Have: every chat runs in the background with an Inbox |
+| Native approval prompts | `--approve-for-me` | `--permission-prompts` | ACP | ACP | Access rules decided up front. **Phase 5**: ACP for Antigravity and Grok, so their prompts reach Nyquest Maxwell's review |
+| Remote control from a phone | `remote-control` | `remote-control` | `remote-control` | n/a | Out: Telegram approvals and tasks cover this without a hosted relay |
+| Voice | realtime voice | n/a | `mic-serve` | n/a | Out: Windows dictation (Have) |
+| Hooks | hooks | hooks | hooks | hooks | Out: they run inside each CLI from the user's own settings. Nyquest Maxwell starts Codex with `--ignore-user-config` and Claude with `--restricted` for predictable access, so hooks apply only in the CLIs' own terminals |
+| IDE and desktop apps | Codex app | Desktop, VS Code | Antigravity 2.0 | Cursor worker | Out: Nyquest Maxwell is the desktop app |
+
+## The API connections
+
+| Feature | OpenAI API | Claude API | Grok API | Nyquest | Local (Ollama and others) | Nyquest Maxwell today |
+|---|---|---|---|---|---|---|
+| Streamed chat, models, effort | Responses | Messages | Chat completions | `nyquest/auto` routing | `/v1/chat/completions` | Have |
+| Pictures in | `input_image` | image blocks | `image_url` | `image_url` | `image_url` | Have |
+| Web search | `web_search` | `web_search` tool | Live Search tools | `x-nyquest-web` | n/a | Have for OpenAI, Claude and Nyquest. **Phase 6**: Grok API search |
+| Code execution | Code Interpreter | code execution | n/a | n/a | n/a | Have |
+| Reasoning shown | reasoning summaries | thinking summaries | reasoning content | n/a | n/a | **Phase 6**: optional, collapsed under the reply |
+| PDF and document input | `input_file` | document blocks | n/a | n/a | n/a | Nyquest Maxwell extracts text first (Have). **Phase 6**: send the PDF itself where supported |
+| Image generation | `image_generation` tool | n/a | image models | n/a | n/a | Google media through Create (Have). **Phase 6**: OpenAI and Grok images in chat |
+| Rate limits and funds | `Retry-After` | `Retry-After` | `Retry-After` | 402, `Retry-After`, `x-nyquest-settlement` | n/a | Have, except the Nyquest settlement notice: **Phase 6** |
+| Function calling and MCP | tools | tools | tools | tools forwarded | tools | Have: Nyquest Maxwell's project tools and reviewed MCP |
+
+## The consumer apps
+
+ChatGPT, Claude.ai, Gemini and Grok on the web offer projects, memory, canvas or artifacts, deep research, agents that use a browser or the screen, voice and video, and shopping or plugin stores. These run on the providers' servers under the user's subscription and have no supported API for a desktop client to drive.
+
+| Feature | Nyquest Maxwell today |
+|---|---|
+| Use the website, signed in, beside your chats | Have: Browser tabs, each in its own private session |
+| Bring conversations across | Have for ChatGPT and Claude exports. **Phase 7**: Gemini (Google Takeout) and Grok exports |
+| Deep research | Have: the Research swarm preset, and Codex, Claude and Gemini through their CLIs |
+| Images, video and music | Have: Create with Google's models. **Phase 6** adds OpenAI and Grok images |
+| Screen and camera sharing, computer-use agents | Out: they act on the user's machine with provider-side control |
+
+## Phases
+
+Each phase: build it, add unit tests for every new option on every assistant, run `npm run verify` (unit tests, build and all packaged UI tests), commit, push, and wait for green CI. Paid or account-changing calls are never made by the automated tests; they use simulated CLI output and HTTP responses, and live checks are listed for the user to run.
+
+| Phase | Release | Scope | Tests |
+|---|---|---|---|
+| 1 · Native switches · **done** | 0.50.0 | A per-chat **Assistant options** panel: Web search, Plan mode, Subagents and Grok memory, each shown only for assistants that support it; Grok reasoning effort | Arguments for each switch on each CLI, flag detection from `--help`, access rules still deny what the access level forbids |
+| 2 · Review, fork and schemas | 0.51.0 | Native Codex review of uncommitted changes, a branch or a commit; branch a chat with the native fork for Claude, Codex and Grok; swarm planning through `--json-schema` | Review arguments and parsing, fork arguments and fallback when the session is gone, schema validation |
+| 3 · Sessions, usage and skills | 0.52.0 | Grok usage meter; import Antigravity conversations and Grok sessions; run a listed skill from the composer | Parsers on recorded fixtures, usage parsing, skill invocation per CLI |
+| 4 · Cloud tasks | 0.53.0 | Start a Codex Cloud task or a Claude cloud session from a chat, list and follow it, and bring the result back; Antigravity remote agents | Simulated cloud CLI output, cancellation, confirmation before any billed start |
+| 5 · ACP approvals | 0.54.0 | A generic ACP client for Antigravity (`agy acp`) and Grok Build, so their own permission requests appear in Nyquest Maxwell's review cards | A local ACP test server: requests, approvals, denials, timeouts |
+| 6 · API platform tools | 0.55.0 | Grok API search, reasoning summaries (OpenAI, Claude, Grok), PDF input (OpenAI, Claude), OpenAI and Grok image generation in chat, the Nyquest settlement notice | Simulated HTTP streams for each provider and tool |
+| 7 · Web app imports | 0.56.0 | Gemini (Takeout) and Grok conversation exports | Parsers on synthetic exports |
+
+Code signing through the SignPath Foundation stays a separate track. It ships in whichever release follows its approval.

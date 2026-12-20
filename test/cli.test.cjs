@@ -808,7 +808,9 @@ test('Grok Build runs headless with the prompt on stdin, its native tool list an
   assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--session-id') + 1], '11111111-1111-4111-8111-111111111111');
   await assert.rejects(runCli({ id: 'grok', prompt, cwd, accessLevel: 'read', session: { mode: 'resume', id: '22222222-2222-4222-8222-222222222222' } }), /did not finish/);
   assert.equal(calls.at(-1).args[calls.at(-1).args.indexOf('--resume') + 1], '22222222-2222-4222-8222-222222222222');
-  assert.throws(() => cliModelArgs('grok', 'grok-4.6', 'high'), /Unsupported reasoning effort/);
+  // Grok Build takes --effort (0.50); levels outside the model's menu are refused.
+  assert.deepEqual(cliModelArgs('grok', 'grok-4.7', 'high'), ['--model', 'grok-4.7', '--effort', 'high']);
+  assert.throws(() => cliModelArgs('grok', 'grok-4.7', 'ultra'), /Unsupported reasoning effort/);
   assert.deepEqual(cliModelArgs('grok', 'grok-4.6'), ['--model', 'grok-4.6']);
 });
 
@@ -913,4 +915,22 @@ test('Grok Build sign-in is read from its model list, opens its own login, and t
 test('a signed-out Grok Build asks the user to sign in instead of failing vaguely', async t => {
   installMock(t, child => child.stdin.on('finish', () => { child.stderr.write('Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n'); child.finish(1); }));
   await assert.rejects(runCli({ id: 'grok', prompt: 'hi', cwd, accessLevel: 'read' }), /Check sign-in by running grok/);
+});
+
+test('Assistant options reach each CLI run: Plan mode note, read-only access and switches (0.50)', async t => {
+  const calls = installMock(t, child => child.stdin.on('finish', () => child.finish(1)));
+  for (const id of ['codex', 'claude', 'grok']) {
+    await assert.rejects(runCli({ id, prompt, cwd, allowEdits: true, accessLevel: 'full', agentOptions: { plan: true } }));
+    const { args, input } = calls.at(-1);
+    assert.match(input, /Plan mode is on in Nyquest Maxwell/, id);
+    if (id === 'codex') assert.equal(args[args.indexOf('--sandbox') + 1], 'read-only');
+    if (id === 'claude') assert.equal(args[args.indexOf('--tools') + 1], 'Read,Glob,Grep');
+    if (id === 'grok') assert.equal(args[args.indexOf('--tools') + 1], 'read_file,grep,list_dir');
+  }
+  await assert.rejects(runCli({ id: 'codex', prompt, cwd, accessLevel: 'read', agentOptions: { web: true } }));
+  assert.equal(calls.at(-1).args[0], '--search');
+  assert.doesNotMatch(calls.at(-1).input, /Plan mode/);
+  // Switches an assistant does not offer are ignored, not passed on.
+  await assert.rejects(runCli({ id: 'codex', prompt, cwd, accessLevel: 'read', agentOptions: { memory: true } }));
+  assert.ok(!calls.at(-1).args.includes('--search'));
 });

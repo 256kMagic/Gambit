@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.50.0** — **Assistant options.** The ✦ button beside the access level (or **Ctrl + K** → *Assistant options*) turns on features of the coding assistant itself for one chat: **Plan mode** (all four; a numbered plan, nothing edited), **Web search** below Full access (Codex, Claude Code, Grok Build), **Subagents** (Codex, Claude Code, Grok Build) and **Grok memory**. None goes beyond the chat's access level. Grok Build also gets **reasoning effort** (low, medium, high). First phase of [platform parity](PLATFORM-PARITY.md).
+
 **New in 0.49.0** — **Ctrl + K forgives typos.** Search finds prefixes and near misses (`spendng` finds Spending), ranks the closest match first, and covers pinned notes and project memory as well as every message. It uses MiniSearch (MIT) and keeps its index in memory only. **Colab guardrails:** an idle-runtime reminder after 15 minutes without a cell (5 to 120, or off), an optional CU/hr estimate shown beside, never instead of, your manual balance, a daily cell-run cap, a confirmation before GPU or TPU cells on a low balance, and the project and assistant that own the connection. **For contributors:** `npm run verify` runs every check before a release, and an installer can be prepared only after it passes.
 
 **New in 0.48.1** — **Fix:** installing Claude Code, Antigravity or Grok Build from **Connections** stopped with "The term 'else' is not recognized" in the install window, since Gambit 0.26.1. WinGet now runs as intended, and the tests check every install script with PowerShell's own parser.

@@ -17,7 +17,7 @@
 
 ![Nyquest Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Nyquest Maxwell 0.49.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Nyquest Maxwell 0.50.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Gambit is now Nyquest Maxwell.** Same app, new name and logo. Updating from Gambit keeps your chats, settings, projects and shortcuts. See [Coming from Gambit](#coming-from-gambit).
 
@@ -105,7 +105,7 @@ Gambit 0.47.0 and earlier find this release under **Settings → Updates** as us
 | [Projects and swarms](PROJECTS-AND-SWARMS.md) | Shared projects, swarm presets and branches |
 | [Plugins & MCP](EXTENSIONS.md) | MCP servers, tool sharing and review |
 | [Files](FILES.md) · [Web tools](WEB-TOOLS.md) · [API tools](API-TOOLS.md) · [CLI tools](CLI-TOOLS.md) · [Google media](Google-Media.md) | Reference for each area |
-| [Plan](PLAN.md) | Roadmap and design decisions |
+| [Plan](PLAN.md) · [Platform parity](docs/PLATFORM-PARITY.md) | Roadmap, design decisions, and what each assistant's own platform offers |
 
 ## Storage and privacy
 

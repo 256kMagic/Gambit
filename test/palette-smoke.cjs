@@ -134,6 +134,33 @@ async function smoke() {
   await until('!state.running');
   console.log('PASS · during a reply the palette opens Settings and still blocks folder changes');
 
+  // 0.50: Assistant options from the palette. Plan mode shows on the composer and reaches the run.
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('plan mode');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Assistant options")');
+  await key('Return');
+  await until('document.querySelector("[data-option=plan]")');
+  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','plan','subagents']);
+  await run('document.querySelector("[data-option=plan]").click()');
+  await click('saveAgentOptions');
+  await until('document.querySelector("[data-do=agentOptions]")?.textContent.includes("Plan")');
+  const optionsChat=await run("state.chat.uuid");
+  assert.deepEqual(host.db.threads.find(t=>t.uuid===optionsChat).agentOptions,{plan:true});
+  let seen=null;const before=cli.runCli;cli.runCli=async o=>{seen=o;return {text:'1. Read the parser.'};};
+  await run('document.querySelector("#message").value="plan it";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  await click('send');
+  if(await run('!!document.querySelector("[data-do=confirm]")'))await click('confirm');
+  await until('!state.running&&state.chat.turns.at(-1)?.answer?.includes("Read the parser")');
+  assert.deepEqual(seen.agentOptions,{plan:true});
+  cli.runCli=before;
+  await click('agentOptions');
+  await until('document.querySelector("[data-option=plan]")?.checked');
+  await run('document.querySelector("[data-option=plan]").click()');
+  await click('saveAgentOptions');
+  await until('!document.querySelector("[data-do=agentOptions]")?.textContent.includes("Plan")');
+  console.log('PASS · Assistant options open from Ctrl+K, Plan mode shows on the composer and reaches the run');
+
   // Code files in the file viewer are highlighted by extension.
   await click('files');
   await until('document.querySelector("#readerText code.hljs")');

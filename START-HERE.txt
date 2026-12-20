@@ -1,7 +1,7 @@
 NYQUEST MAXWELL FOR WINDOWS   /   SECOND PC TEST
 =================================================
 
-For the v0.49.0 installer, close Nyquest Maxwell, run Nyquest-Maxwell-Setup-0.49.0-x64.exe,
+For the v0.50.0 installer, close Nyquest Maxwell, run Nyquest-Maxwell-Setup-0.50.0-x64.exe,
 and open Nyquest Maxwell from Start. Right-click a reply to copy it, then select
 part of it and right-click Copy. Continue at step 3. The terminal and
 bundled media tools are optional and omitted from this installer.

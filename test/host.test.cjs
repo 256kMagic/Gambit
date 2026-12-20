@@ -750,3 +750,29 @@ test('link confirmation accepts only standard HTTPS and rejects arbitrary deskto
   for (const u of ['file:///C:/users','http://example.com','javascript:alert()','https://a@b/','https://a:222/','https://a\nb/'])assert.throws(()=>webLink(u));
   for(const id of ['__proto__','constructor','some.exe',null])await assert.rejects(openDesktop(id));
 });
+
+test('Assistant options are saved per chat, shown in the preview and sent with the reply (0.50)', async t => {
+  const { cmd, preview, send, calls } = fixture(t);
+  await cmd('scan');
+  await cmd('folder');
+  await cmd('edits', { uuid: (await cmd('view')).chat.uuid, level: 'edit' });
+  const uuid = (await cmd('view')).chat.uuid;
+  await assert.rejects(cmd('agentOptions', { uuid: 'other', options: { plan: true } }), /coding assistant chat/);
+  await assert.rejects(cmd('agentOptions', { uuid, options: { root: true } }), /Unknown assistant option/);
+  await cmd('agentOptions', { uuid, options: { plan: true, web: true, memory: true } });
+  assert.deepEqual((await cmd('view')).chat.agentOptions, { plan: true, web: true });
+  const packet = await preview('Plan the change.');
+  assert.equal(packet.accessLevel, 'read');
+  assert.deepEqual(packet.agentOptions, { plan: true, web: true });
+  await send('Plan the change.');
+  assert.deepEqual(calls.at(-1).agentOptions, { plan: true, web: true });
+  assert.equal(calls.at(-1).accessLevel, 'read');
+  await cmd('agentOptions', { uuid, options: { plan: false, web: false } });
+  const plain = await preview('Now do it.');
+  assert.equal(plain.accessLevel, 'edit');
+  assert.equal(plain.agentOptions, undefined);
+  await send('Now do it.');
+  assert.equal(calls.at(-1).agentOptions, undefined);
+  await cmd('switch', { id: 'local' });
+  await assert.rejects(cmd('agentOptions', { uuid: (await cmd('view')).chat.uuid, options: { web: true } }), /coding assistant chat/);
+});

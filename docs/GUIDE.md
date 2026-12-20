@@ -102,6 +102,19 @@ To set the same level across a project, wait for active replies to finish and ch
 
 With **Full access**, Codex gets search and network access in its workspace-write sandbox. Claude Code gets shell and web tools in automatic permission mode. Antigravity can run commands without prompting, even when the Windows sandbox is unavailable. These commands can reach files outside your project and the network with your Windows account’s permissions. Only use Full access for trusted projects. Antigravity’s built-in URL reader can read eligible HTTPS hosts you include in the current prompt. Provider rules can still block actions. Websites, API connections, terminals and swarms have separate controls. [MCP tools](../EXTENSIONS.md#saved-tool-selections) require review at every level and can act outside the project. [Colab](../EXTENSIONS.md#google-colab) also requires browser consent.
 
+### Assistant options
+
+The ✦ button beside the access level holds switches for features of the coding assistant itself, saved for the chat. You can also find them with **Ctrl + K** → *Assistant options*. None of them goes beyond the chat's access level.
+
+| Option | Assistants | What it does |
+|---|---|---|
+| **Plan mode** | Codex, Claude Code, Antigravity, Grok Build | The assistant investigates and replies with a numbered plan. Nothing is edited and no commands run, whatever the access level; Antigravity uses its own plan mode. The button shows **Plan** while it is on. Turn it off and say *go* to carry the plan out. |
+| **Web search** | Codex, Claude Code, Grok Build | Web search and page reads at Read only and Project edits. Full access always has them. Codex searches without opening its sandbox to the network. |
+| **Subagents** | Codex, Claude Code, Grok Build | The assistant may start helper agents for parts of the task. Needs Project edits; Grok Build needs Full access. Uses more of your plan. |
+| **Grok memory** | Grok Build | Grok Build keeps and recalls its own notes across sessions on this PC. Nyquest Maxwell's project memory works either way. |
+
+Antigravity reads web pages at every level except chat-only, so it has no Web search switch. [Platform parity](PLATFORM-PARITY.md) lists every feature of each assistant and when Nyquest Maxwell adds it.
+
 ### Check after edits
 
 Click the access level beside the message box and enter **Check after edits**, such as `npm test` or `dotnet test`. It is saved for that folder. When a reply changes files there, Nyquest Maxwell runs the check in the chat’s working folder (its branch folder when it has one), for up to 10 minutes, and shows **Check passed** or **Check failed** under the reply, with the last 4,000 characters of output.

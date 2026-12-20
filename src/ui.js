@@ -324,6 +324,27 @@ function inspector() {
     </section>`;
 }
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
+// Assistant options (0.50): switches for each coding CLI's own features.
+// The host keeps the same list in src/agent-options.cjs and ignores the rest.
+const AGENT_OPTIONS={codex:['web','plan','subagents'],claude:['web','plan','subagents'],antigravity:['plan'],grok:['web','plan','subagents','memory']};
+const OPTION_TEXT={
+  plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
+  web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
+  subagents:['Subagents','Let the assistant start helper agents for parts of the task. Needs Project edits, or Full access for Grok Build. Uses more of your plan.'],
+  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Nyquest Maxwell’s project memory works either way.']};
+function optionsButton(c){
+  const keys=AGENT_OPTIONS[c.id];
+  if(!keys)return '';
+  const on=keys.filter(k=>c.agentOptions?.[k]);
+  const label=on.includes('plan')?'<span>Plan</span>':on.length?'<b>'+on.length+'</b>':'';
+  return btn('agentOptions','spark',label,'folder branchBtn'+(on.length?' selected':''),'Assistant options'+(on.length?' · '+on.map(k=>OPTION_TEXT[k][0]).join(', '):''));
+}
+function agentOptionsDialog(c){
+  const keys=AGENT_OPTIONS[c.id]||[];
+  modal(metalabel(c.id)+' options','<p>Features of '+esc(metalabel(c.id))+' itself, for this chat. None of them goes beyond the chat’s access level.</p>'+
+    keys.map(k=>'<label class="toggle"><input type="checkbox" data-option="'+k+'" '+(c.agentOptions?.[k]?'checked':'')+'><span>'+esc(OPTION_TEXT[k][0])+'<small>'+esc(OPTION_TEXT[k][1])+'</small></span></label>').join(''),
+    btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
+}
 // API assistants use Nyquest Maxwell's project tools for a linked folder unless turned off in Settings.
 const projectCapable=id=>agents.includes(id)||state.prefs.apiProjectTools!==false;
 function accessDialog(c){
@@ -377,6 +398,7 @@ function composer() {
     (projectCapable(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^gambit\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
     (projectCapable(id)&&c.folder&&!c.worktree?btn('compareNew','compare','','folder branchBtn','Compare · send one task to two or three assistants, each on its own branch'):'')+
     (projectCapable(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
+    optionsButton(c)+
     '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open interactive CLI'):'')+
     (followUp?btn('queueSend','clock','<span>Send next</span>','followUp','Send after this reply finishes · Enter')+btn('interrupt','hand','<span>Stop &amp; send</span>','followUp','Stop this reply and send your update with what it has done so far'):'')+
     (running?btn('stop','stop','','send stop','Stop reply'):btn('send','up','','send primary','Send message'));
@@ -1187,7 +1209,7 @@ async function act(op,arg='') {
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
-  const waits=['folder','setFolder','clearFolder','edits','saveAccess','choose','remove','delete','compactChat','compactClear',
+  const waits=['folder','setFolder','clearFolder','edits','saveAccess','saveAgentOptions','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
@@ -1375,6 +1397,12 @@ async function act(op,arg='') {
     case 'setFolder':return change('folder');
     case 'clearFolder':return change('folder',{clear:true});
     case 'edits':return accessDialog(c);
+    case 'agentOptions':return agentOptionsDialog(c);
+    case 'saveAgentOptions':{
+      const options=Object.fromEntries([...document.querySelectorAll('[data-option]')].map(b=>[b.dataset.option,b.checked]));
+      await change('agentOptions',{uuid:arg,options});
+      return say(options.plan?'Plan mode on: replies propose a plan and change nothing':'Assistant options saved');
+    }
     case 'saveAccess':{
       const defaults=$('#accessDefault');
       const checkCommand=$('#checkCommand').value.trim();

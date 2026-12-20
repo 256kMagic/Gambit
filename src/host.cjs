@@ -9,6 +9,7 @@ const swarm = require('./swarm.cjs');
 const studio = require('./studio.cjs');
 const { parseChats } = require('./import.cjs');
 const colabUsage = require('./colab-usage.cjs');
+const agentOptions = require('./agent-options.cjs');
 const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
 const worktrees = require('./worktrees.cjs');
@@ -60,7 +61,7 @@ function readText(file, maxBytes) {
   return source;
 }
 function keyFor(chat, p, model, tool) {
-  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id)])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id), p.agentOptions || null])).digest('hex');
 }
 // A CLI's own session only stays in step with the Nyquest Maxwell transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
@@ -328,6 +329,12 @@ class Host {
     report.contextOnly=contextOnly;
     // buildCopy is supplied internally by the isolated reader build only.
     report.accessLevel=contextOnly?'read':buildCopy&&chat.formatBuild&&chat.folder&&chat.id==='codex'?'edit':workspace.access(this).accessLevel;
+    // Assistant options (0.50). Plan mode runs read only, so the preview says so.
+    if(agents.includes(chat.id)&&!contextOnly&&!buildCopy){
+      const o=agentOptions.normalize(chat.id,chat.agentOptions);
+      if(Object.keys(o).length)report.agentOptions=o;
+      if(o.plan)report.accessLevel='read';
+    }
     // API assistants work on a linked project through Nyquest Maxwell's project tools.
     report.projectTools=!agents.includes(chat.id)&&chat.folder&&!contextOnly&&!tool&&this.db.prefs.apiProjectTools!==false?report.accessLevel:'';
     report.commandReview=!contextOnly && (reviewAgents.includes(chat.id)||report.projectTools==='edit') && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
@@ -465,6 +472,7 @@ class Host {
       const request={ ...options, prompt, ...(messages && { messages }), ...(pictures.length && { images: images.forRequest(pictures) }), ...(tool && {tool, question:text.trim()}), cwd, allowEdits,accessLevel,formatSearch,
         ...(id==='antigravity'&&accessLevel==='full'&&{question:text.trim()}),
         ...(id==='antigravity' && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
+        ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
         ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
       let toolbox;
@@ -844,7 +852,7 @@ class Host {
     // While the open chat replies, only changes to that reply's chat, folder,
     // access or undo history wait. Settings, themes, other chats and the rest
     // keep working. Settings also work during a swarm, plan or media job.
-    const waits=['switch','selection','delete','folder','edits','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
+    const waits=['switch','selection','delete','folder','edits','agentOptions','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
     const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
@@ -1187,6 +1195,10 @@ class Host {
             if(fresh)workspace.inheritAccess(db,chat);
             break;
           }
+          case 'agentOptions':
+            check(agents.includes(chat.id)&&data?.uuid===chat.uuid,'Choose a coding assistant chat first.');
+            agentOptions.save(chat,data.options);
+            break;
           case 'edits':
             workspace.setAccess(this,data);
             if(data.reviewCommands!==undefined){
