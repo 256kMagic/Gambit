@@ -141,7 +141,8 @@ async function smoke() {
   await until('document.querySelector(".palRow.selected")?.textContent.includes("Assistant options")');
   await key('Return');
   await until('document.querySelector("[data-option=plan]")');
-  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','plan','subagents']);
+  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','plan','subagents','cloud']);
+  assert.ok(await run('!!document.querySelector("#cloudEnv")'));
   await run('document.querySelector("[data-option=plan]").click()');
   await click('saveAgentOptions');
   await until('document.querySelector("[data-do=agentOptions]")?.textContent.includes("Plan")');
@@ -160,6 +161,30 @@ async function smoke() {
   await click('saveAgentOptions');
   await until('!document.querySelector("[data-do=agentOptions]")?.textContent.includes("Plan")');
   console.log('PASS · Assistant options open from Ctrl+K, Plan mode shows on the composer and reaches the run');
+
+  // 0.53: Codex Cloud shows on the composer and every send waits for confirmation.
+  await click('agentOptions');
+  await until('document.querySelector("[data-option=cloud]")');
+  await run('document.querySelector("[data-option=cloud]").click();document.querySelector("#cloudEnv").value="env_smoke"');
+  await click('saveAgentOptions');
+  await until('document.querySelector("[data-do=agentOptions]")?.textContent.includes("Cloud")');
+  assert.deepEqual(host.db.threads.find(t=>t.uuid===optionsChat).agentOptions,{cloud:true,cloudEnv:'env_smoke'});
+  seen=null;cli.runCli=async o=>{seen=o;return {text:'Cloud OK'};};
+  await run('document.querySelector("#message").value="in the cloud";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  await click('send');
+  await until('document.querySelector("[data-do=confirm]")&&document.querySelector("dialog")?.textContent.includes("Codex Cloud runs this reply in the cloud environment env_smoke")');
+  assert.equal(seen,null);
+  await click('confirm');
+  await until('!state.running&&state.chat.turns.at(-1)?.answer?.includes("Cloud OK")');
+  assert.deepEqual(seen.agentOptions,{cloud:true,cloudEnv:'env_smoke'});
+  assert.equal(seen.accessLevel,'read');
+  cli.runCli=before;
+  await click('agentOptions');
+  await until('document.querySelector("[data-option=cloud]")?.checked');
+  await run('document.querySelector("[data-option=cloud]").click()');
+  await click('saveAgentOptions');
+  await until('!document.querySelector("[data-do=agentOptions]")?.textContent.includes("Cloud")');
+  console.log('PASS · Codex Cloud shows on the composer and each cloud send is confirmed first');
 
   // Code files in the file viewer are highlighted by extension.
   await click('files');
