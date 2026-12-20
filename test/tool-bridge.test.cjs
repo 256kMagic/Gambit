@@ -1,6 +1,6 @@
 'use strict';
 // The per-reply tool bridge: the MCP server a CLI starts (tool-bridge.cjs) and
-// Nyquest Fusion's side of the named pipe (bridge-host.cjs).
+// Nyquest Maxwell's side of the named pipe (bridge-host.cjs).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
@@ -48,10 +48,10 @@ test('calls run through the toolbox one at a time, up to the limit, and errors c
   const replies = await Promise.all([ask(bridge, { method: 'call', name: 'color', arguments: { shade: 'teal' } }), ask(bridge, { method: 'call', name: 'bare', arguments: {} })]);
   assert.equal(most, 1, 'one call at a time');
   assert.deepEqual(replies.map(r => r.text), [JSON.stringify({ shade: 'teal' }), 'plain text']);
-  assert.match((await ask(bridge, { method: 'call', name: 'nope', arguments: {} })).error, /Unknown Nyquest Fusion tool: nope/);
+  assert.match((await ask(bridge, { method: 'call', name: 'nope', arguments: {} })).error, /Unknown Nyquest Maxwell tool: nope/);
   assert.match((await ask(bridge, { method: 'call', name: 'color', arguments: [] })).error, /must be an object/);
   assert.equal((await ask(bridge, { method: 'call', name: 'color', arguments: {} })).text, '{}');
-  assert.match((await ask(bridge, { method: 'call', name: 'color', arguments: {} })).error, /Reached 3 Nyquest Fusion tool calls/);
+  assert.match((await ask(bridge, { method: 'call', name: 'color', arguments: {} })).error, /Reached 3 Nyquest Maxwell tool calls/);
   assert.equal(bridge.calls, 3);
   assert.equal(toolbox.seen.length, 3);
   assert.equal(MAX_CALLS, 50);
@@ -69,7 +69,7 @@ test('a declined review stops further calls; Stop closes the pipe', async t => {
   assert.equal(await ask(bridge, { method: 'list' }), null);
 });
 
-test('the bundled MCP server speaks MCP on stdio and forwards to Nyquest Fusion', async t => {
+test('the bundled MCP server speaks MCP on stdio and forwards to Nyquest Maxwell', async t => {
   const toolbox = box(async () => 'teal');
   const bridge = await openBridge({ toolbox, exe: process.execPath });
   t.after(() => bridge.close());
@@ -101,7 +101,7 @@ test('the bundled MCP server speaks MCP on stdio and forwards to Nyquest Fusion'
   assert.equal(await exited, 0);
 });
 
-test('the bundled MCP server refuses to start without a Nyquest Fusion pipe and key', async () => {
+test('the bundled MCP server refuses to start without a Nyquest Maxwell pipe and key', async () => {
   const child = childProcess.spawn(process.execPath, [path.join(__dirname, '../src/tool-bridge.cjs')], { env: { ...process.env, GAMBIT_BRIDGE_PIPE: '\\\\.\\pipe\\other', GAMBIT_BRIDGE_KEY: 'x' }, stdio: ['pipe', 'pipe', 'inherit'] });
   let out = '';
   child.stdout.setEncoding('utf8').on('data', d => { out += d; });

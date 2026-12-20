@@ -8,7 +8,7 @@ const colabUsage = require('./colab-usage.cjs');
 const { assess: assessRisk, label: riskLabel } = require('./command-risk.cjs');
 const vendor = require('./vendor-extensions.cjs');
 const builtins = [
-  {name:'verification',title:'Verify with tools',text:'Check the requested fact with an appropriate available tool. First give the requested answer, including any exact value the user requested from the tool. Then, only if a tool result supports the answer, add the exact closing line "Nyquest Fusion verified". Never give the closing line alone. If verification fails, explain what could not be checked.'},
+  {name:'verification',title:'Verify with tools',text:'Check the requested fact with an appropriate available tool. First give the requested answer, including any exact value the user requested from the tool. Then, only if a tool result supports the answer, add the exact closing line "Nyquest Maxwell verified". Never give the closing line alone. If verification fails, explain what could not be checked.'},
   {name:'brief',title:'Project brief',text:'Summarize the current project in four short sections covering purpose, decisions, open questions and the next action. Use only evidence supplied by the user and project. Identify any missing information.'},
   {name:'review',title:'Review a change',text:'Review the supplied change for correctness and regressions. Prioritize concrete findings by impact. Include the affected location and a reproducible check where possible. Distinguish inspected evidence from untested assumptions.'}
 ];
@@ -569,12 +569,12 @@ class Extensions {
       }
       check(action==='inspect','Manage this shared server under '+labels[saved.owner]+'.');
     }
-    check(!saved.native||!['remove'].includes(action),'Disconnect this server in Nyquest Fusion. Its registration belongs to the provider.');
+    check(!saved.native||!['remove'].includes(action),'Disconnect this server in Nyquest Maxwell. Its registration belongs to the provider.');
     check(!saved.builtin||action!=='remove','Disconnect the built-in Colab server instead.');
     const {name}=saved;
     if(['connect','disconnect','refresh','remove','execute'].includes(action))this.checkAvailable(key);
     if(action==='remove'){
-      await this.review('Remove '+name+' from Nyquest Fusion?','This disconnects the server and forgets its encrypted configuration. Provider installations stay in place.','Remove');
+      await this.review('Remove '+name+' from Nyquest Maxwell?','This disconnects the server and forgets its encrypted configuration. Provider installations stay in place.','Remove');
       const old=this.saved;
       this.host.db.mcpServers=old.filter(s=>s.key!==key);
       try{this.forget(key,true);}catch(e){this.host.db.mcpServers=old;throw e;}
@@ -592,7 +592,7 @@ class Extensions {
       await this.review('Connect to '+name+'?', local ?
         'Only run trusted programs. This process runs with your Windows access, outside the chat file restrictions.\n\n'+
         safeText({command:config.command,args:config.args,cwd:config.cwd,environmentKeys:Object.keys(config.env||{})}):
-        'Nyquest Fusion will ask this server for its capabilities and catalog.\n\n'+config.url+(config.token?'\nThe stored '+(config.auth||'bearer token')+' credential will be sent.':''),
+        'Nyquest Maxwell will ask this server for its capabilities and catalog.\n\n'+config.url+(config.token?'\nThe stored '+(config.auth||'bearer token')+' credential will be sent.':''),
         local?'Run server':'Connect');
       signal.throwIfAborted();
       if(saved.builtin||existing?.colab)verify();

@@ -44,9 +44,9 @@ function sampleTheme(value){
 }
 // Hand-drawn chess vignette. All fills follow the active interface theme.
 // The home screen: three strands, one per assistant, fuse into the theme's mark.
-function fusionArt(){
+function heroArt(){
   const strand=(d,i)=>'<path class="strand s'+i+'" d="'+d+'" fill="none" stroke="url(#nfStrand)" stroke-width="'+(i===1?5:4)+'" stroke-linecap="round"/>';
-  return `<div class="fusion-hero" aria-hidden="true"><svg viewBox="0 0 560 190" xmlns="http://www.w3.org/2000/svg">
+  return `<div class="hero-art" aria-hidden="true"><svg viewBox="0 0 560 190" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="nfStrand" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="262" y2="0"><stop stop-color="currentColor" stop-opacity=".05"/><stop offset=".55" stop-color="currentColor" stop-opacity=".45"/><stop offset="1" stop-color="currentColor" stop-opacity=".95"/></linearGradient>
       <linearGradient id="nfBeam" gradientUnits="userSpaceOnUse" x1="298" y1="0" x2="548" y2="0"><stop stop-color="currentColor" stop-opacity=".9"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>

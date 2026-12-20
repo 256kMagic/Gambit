@@ -87,7 +87,7 @@ function renderList() {
         id==='claude'&&selected?.kind==='version'?esc(selected.label)+' uses automatic effort in Claude Code.':
         id==='claude'?'Effort support is unknown for this custom ID. Claude Code will use its settings.':
         selected?.id==='nyquest/auto'?'Nyquest Auto routes each message for you. Choose a supported OpenAI model to set effort.':
-        'Nyquest Fusion has no effort settings for this model. Try another model to adjust effort.';
+        'Nyquest Maxwell has no effort settings for this model. Try another model to adjust effort.';
       list.innerHTML+='<p>'+hint+'</p><button type="button" class="link" id="change-model">Choose model '+icon('right',14)+'</button>';
       $('#change-model').onclick=()=>openPicker('model',true);
     }

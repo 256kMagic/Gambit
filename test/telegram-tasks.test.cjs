@@ -88,7 +88,7 @@ test('a message from your chat runs in the Telegram chat, which stays in the bac
   assert.equal(chat.turns.length, 2);
 });
 
-test('messages from anyone else, from groups, from before Nyquest Fusion listened, or with tasks off are ignored', async t => {
+test('messages from anyone else, from groups, from before Nyquest Maxwell listened, or with tasks off are ignored', async t => {
   const f = fixture(t);
   await on(f);
   f.b.send('from someone else', { from: 777, chat: 777 });
@@ -108,13 +108,13 @@ test('commands switch the assistant, start fresh chats, report status, stop and 
   const f = fixture(t, async o => { if (/slow/.test(o.prompt)) await new Promise(r => { release = r; o.signal.addEventListener('abort', r); }); return { text: 'ok ' + o.id }; });
   await on(f);
   f.b.send('/help');
-  await until(() => f.b.sent().some(x => x.startsWith('Nyquest Fusion tasks from Telegram')), 'help');
+  await until(() => f.b.sent().some(x => x.startsWith('Nyquest Maxwell tasks from Telegram')), 'help');
   f.b.send('/use grok');
   await until(() => f.b.sent().some(x => /Grok API is not set up/.test(x)), 'grok refused');
   f.b.send('/use claude');
   await until(() => f.b.sent().some(x => x === 'The Telegram chat now uses Claude.'), 'use claude');
   const first = f.host.db.telegramChat;
-  // Give the Telegram chat a project and access in Nyquest Fusion. /new keeps them.
+  // Give the Telegram chat a project and access in Nyquest Maxwell. /new keeps them.
   await f.cmd('open', { uuid: first });
   await f.cmd('folder');
   await f.cmd('edits', { uuid: first, folder: f.dir, level: 'edit' });
@@ -146,7 +146,7 @@ test('long replies are split for Telegram, and the generic finished notice is no
   await on(f);
   await f.cmd('telegramSettings', { enabled: true, chatId: String(ME), tasks: true, finished: true });
   f.b.send('write a lot');
-  await until(() => f.b.sent().some(x => x.endsWith('The rest is in Nyquest Fusion.')), 'split');
+  await until(() => f.b.sent().some(x => x.endsWith('The rest is in Nyquest Maxwell.')), 'split');
   const parts = f.b.sent().filter(x => /^[Cx]/.test(x) && x.length > 1000);
   assert.equal(parts.length, 4);
   assert.ok(parts.every(x => x.length <= 3900));

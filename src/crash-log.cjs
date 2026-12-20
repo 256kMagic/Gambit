@@ -2,7 +2,7 @@
 // A small, redacted record of crashes and unhandled errors, kept beside the
 // profile so it survives a restart. Like diagnostics, it never stores prompts,
 // replies, keys, file paths or user names: only the error class, a scrubbed
-// message, the Nyquest Fusion source file and line, and when it happened.
+// message, the Nyquest Maxwell source file and line, and when it happened.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -24,7 +24,7 @@ function scrub(text, extra = []) {
     .replace(/\b[A-Za-z0-9+/_-]{32,}={0,2}/g, '<secret>')
     .replace(/\s+/g, ' ').trim().slice(0, 300);
 }
-// Keep only frames from Nyquest Fusion's own source, as file:line.
+// Keep only frames from Nyquest Maxwell's own source, as file:line.
 function frames(stack) {
   const result = [];
   for (const line of String(stack || '').split('\n').slice(1, 30)) {
@@ -73,7 +73,7 @@ function install({ app, dir, version, dialog }) {
     record(dir, 'main', error, version);
     if (!told && dialog) {
       told = true;
-      try { dialog.showErrorBox('Nyquest Fusion hit an unexpected error', 'Nyquest Fusion recorded it under Usage → Diagnostics. Save your work and restart Nyquest Fusion if something stops responding.'); } catch { /* best effort */ }
+      try { dialog.showErrorBox('Nyquest Maxwell hit an unexpected error', 'Nyquest Maxwell recorded it under Usage → Diagnostics. Save your work and restart Nyquest Maxwell if something stops responding.'); } catch { /* best effort */ }
     }
   });
   process.on('unhandledRejection', reason => record(dir, 'promise', reason, version));

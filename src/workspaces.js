@@ -4,7 +4,7 @@
 const { projectPending, projectTitle, saveProject, projects, projectAction } = (() => {
 let libraryState,projectIntent=false;
 const storageLabels=['Source','Docs','References','Assets','Deliverables','Swarm'];
-const projectSources={gambit:'Nyquest Fusion',codex:'Codex',claude:'Claude',antigravity:'Antigravity',nyquest:'Nyquest',
+const projectSources={gambit:'Nyquest Maxwell',codex:'Codex',claude:'Claude',antigravity:'Antigravity',nyquest:'Nyquest',
   chatgpt:'ChatGPT',claudeWeb:'Claude web',google:'Gemini',nyquestWeb:'Nyquest web',flow:'Flow',notebook:'NotebookLM'};
 const projectSites={chatgpt:['chatgpt',''],claudeWeb:['claude','projects'],nyquestWeb:['nyquest','chat'],
   google:['google',''],flow:['google','flow'],notebook:['google','notebook']};
@@ -43,7 +43,7 @@ function projectRow(p){
   const key=projectKey(p),active=p.dir&&p.dir===libraryState.project?.dir;
   const origin=projectIds(p).map(projectOrigin).join(' · '),location=p.source||p.dir;
   const info=[origin,p.originalName?'Original · '+p.originalName:'',p.chats?p.chats+' chat'+(p.chats===1?'':'s'):'',p.linked&&!p.imported?'Linked':''].filter(Boolean).join(' · ');
-  const action=p.web?'Open in Nyquest Fusion’s browser':p.chats?'Resume the latest project chat':'Start a new chat in this project';
+  const action=p.web?'Open in Nyquest Maxwell’s browser':p.chats?'Resume the latest project chat':'Start a new chat in this project';
   const pin=(p.pinned?'Unpin ':'Pin ')+p.name;
   return `<div class="project-row${active?' is-active':''}">
     <div class="project-marks">
@@ -75,9 +75,9 @@ function projectLabelEditor(key){
   editor.id='projectLabelEditor';
   editor.dataset.scroll=$('#projectItems').scrollTop;
   editor.innerHTML=`<label for="projectNickname">Library nickname</label>
-    <small id="projectOriginal">Original · ${esc(p.originalName||p.name)}<br>Only Nyquest Fusion uses this nickname. Your project and folder names stay unchanged.</small>
+    <small id="projectOriginal">Original · ${esc(p.originalName||p.name)}<br>Only Nyquest Maxwell uses this nickname. Your project and folder names stay unchanged.</small>
     <input id="projectNickname" maxlength="80" aria-describedby="projectOriginal" placeholder="${esc(p.originalName||p.name)}" value="${esc(p.originalName?p.name:'')}">
-    <div>${p.originalName?btn('projectResetLabel','sync','Reset','link','Use the original name in Nyquest Fusion',key):''}
+    <div>${p.originalName?btn('projectResetLabel','sync','Reset','link','Use the original name in Nyquest Maxwell',key):''}
       ${btn('projectCancelLabel','','Cancel','','',key)}
       ${btn('projectLabel','check','Save nickname','primary','',key)}
     </div>`;
@@ -120,7 +120,7 @@ function projectReport(report){
   return `<details><summary>Last import · ${esc(counts)} <small>${projectActivity(report.at)}</small></summary>
     <div class="project-results">${report.sources.map(s=>{
       const title=esc(projectOrigin(s.id));
-      const name=Object.hasOwn(projectSites,s.id)?btn('projectSite','globe',title,'link','Open '+title+' in Nyquest Fusion’s browser',s.id):'<span>'+title+'</span>';
+      const name=Object.hasOwn(projectSites,s.id)?btn('projectSite','globe',title,'link','Open '+title+' in Nyquest Maxwell’s browser',s.id):'<span>'+title+'</span>';
       return '<div>'+name+'<small>'+esc(statuses[s.status]||s.status)+' · '+esc(s.count)+'</small></div>';
     }).join('')}</div>
   </details>`;
@@ -144,7 +144,7 @@ function projectDetails(p){
       <div class="folder-grid">${storageLabels.map(x=>btn('projectReveal','folder',x,'outline',x==='Source'?p.source:'Open '+x,x)).join('')}</div>
       <div class="pair brief-title"><label for="projectBrief">Shared project brief</label><small id="projectSaved" role="status"></small></div>
       <textarea id="projectBrief" rows="4" maxlength="8000" placeholder="Goals, constraints and decisions…">${esc(p.brief)}</textarea>
-      <p>Nyquest Fusion reads Brief.md for each chat and swarm in this project. Attach files to include them in text handoffs.</p>
+      <p>Nyquest Maxwell reads Brief.md for each chat and swarm in this project. Attach files to include them in text handoffs.</p>
       <div class="pair">${btn('projectSave','check','Save brief','outline')}${btn('swarmHistory','history','Run history · '+state.swarms.length,'link')}</div>`}
   </div>`;
 }
@@ -155,7 +155,7 @@ async function projects(intent=false,filters={}){
   const linkCurrent=state.chat.folder&&!p;
   modal('Projects',`<div class="workspace" id="projectLibrary">
     <div class="project-import">
-      <div><b>One library for every assistant</b><p>Links local folders and visible project pages from Nyquest Fusion’s signed-in browsers. Your files stay in place.</p></div>
+      <div><b>One library for every assistant</b><p>Links local folders and visible project pages from Nyquest Maxwell’s signed-in browsers. Your files stay in place.</p></div>
       ${btn('projectImport','import','Import all projects','primary')}
     </div>
     <div id="projectReport" aria-live="polite"></div>
@@ -226,7 +226,7 @@ async function updateProjectIndex(op,key,library,filters){
       projectItems();
       $('#projectItems').scrollTop=scroll;
       projectLabelControl(key)?.focus({preventScroll:true});
-      say(nickname?'Library nickname saved.':'Original name restored in Nyquest Fusion.');
+      say(nickname?'Library nickname saved.':'Original name restored in Nyquest Maxwell.');
       return;
     }
     projectIndex(filters.source);

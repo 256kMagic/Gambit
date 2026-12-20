@@ -1,6 +1,6 @@
 'use strict';
 // Preview for local dev servers. A reply or project check that mentions
-// http://localhost:<port> (or 127.0.0.1, [::1]) can open it in a Nyquest Fusion viewer
+// http://localhost:<port> (or 127.0.0.1, [::1]) can open it in a Nyquest Maxwell viewer
 // window that only moves between loopback pages. Each chat has at most one
 // preview window. Attach screenshot captures that page as a picture for the
 // chat's next message, and an editing reply reloads it.
@@ -57,7 +57,7 @@ function shotName(url, ext, now = new Date()) {
   return 'Preview ' + label(url).replace(/[[\]]/g, '').replace(/:/g, '-') + ' ' + time + '.' + ext;
 }
 
-// Wires preview windows to the host. open() needs the parent Nyquest Fusion window.
+// Wires preview windows to the host. open() needs the parent Nyquest Maxwell window.
 function createPreviews({ host, parent, openViewer }) {
   const windows = new Map();
   const list = uuid => {

@@ -16,7 +16,7 @@ const UNSAFE_REASON_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2
 
 const commandToolSchema = {
   name: COMMAND_TOOL,
-  description: 'Request user approval in Nyquest Fusion chat to run one shell command inside the attached project folder. Nyquest Fusion prompts the user before executing and returns bounded stdout/stderr.',
+  description: 'Request user approval in Nyquest Maxwell chat to run one shell command inside the attached project folder. Nyquest Maxwell prompts the user before executing and returns bounded stdout/stderr.',
   inputSchema: {
     type: 'object',
     properties: {

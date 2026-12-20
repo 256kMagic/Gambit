@@ -69,16 +69,16 @@ const extensionUI = (() => {
       if(token!==run||!modalOpen())return;
       rows=data=result;
       const index=rows.findIndex(r=>r.key===colabKey&&r.builtin);
-      if(index<0)return frame(empty('Google Colab is unavailable','This copy of Nyquest Fusion is missing the Colab server. Check the installation and try again.'),
+      if(index<0)return frame(empty('Google Colab is unavailable','This copy of Nyquest Maxwell is missing the Colab server. Check the installation and try again.'),
         back+actionBtn('colab','Check again','','outline','sync'),false);
       if(rows[index].otherProject)return frame(head('Google Colab',colabUsage())+colabUI.summary()+
         line('Connected in another project','Disconnect the local server to switch projects. This leaves the hosted runtime running in Colab.',
           actionBtn('disconnect','Disconnect other project',index),'plug'),back,false);
       if(!rows[index].connected)return frame(head('Google Colab',colabUsage())+colabUI.summary()+
-        '<p>'+(state.colab.project.linked?'Nyquest Fusion will request your saved Drive notebook. Check its name and account in Colab before using tools.':'Use a scratchpad or link a Drive notebook to this project.')+'</p>'+
+        '<p>'+(state.colab.project.linked?'Nyquest Maxwell will request your saved Drive notebook. Check its name and account in Colab before using tools.':'Use a scratchpad or link a Drive notebook to this project.')+'</p>'+
         line('Connect the local server','Review the program before it starts on this PC.',actionBtn('connect','Connect',index,'primary','plug'),'plug')+
         line('Open Colab','Choose your Google account and approve the connection in your default browser.','','globe')+
-        line('Choose tools','Select the notebook tools you need, then choose Use in chat. Nyquest Fusion asks before every call.','','check')+
+        line('Choose tools','Select the notebook tools you need, then choose Use in chat. Nyquest Maxwell asks before every call.','','check')+
         hint('For Ultra compute units, use a hosted runtime in Colab. Google Cloud runtimes are billed separately.'),back,false);
       const s=await rpc('inspect',{key:colabKey});
       await sync();
@@ -128,17 +128,17 @@ const extensionUI = (() => {
       chatgpt:[['plugins','Plugin directory','Browse plugins and manage custom MCP connections where your account permits.'],['gpts','Explore GPTs','Open custom GPTs in your signed-in account.']],
       claudeWeb:[['directory','Connector directory','Browse integrations for Claude.'],['customize','Customize','Manage connectors, skills and account tools.'],['skills','Skills','Review skills for Claude web.']],
       google:[['','Connected apps','Open Gemini, then choose Settings and Connected Apps to manage Google and custom apps.']],
-      nyquestWeb:[['providers','Providers','Manage providers on the Nyquest dashboard.'],['settings','Account settings','Configure your Nyquest workspace. For MCP tools in Nyquest Fusion, select Nyquest under Assistants.']]
+      nyquestWeb:[['providers','Providers','Manage providers on the Nyquest dashboard.'],['settings','Account settings','Configure your Nyquest workspace. For MCP tools in Nyquest Maxwell, select Nyquest under Assistants.']]
     };
-    frame(head('Account integrations')+'<p>These pages open inside Nyquest Fusion. Availability and permissions follow the signed-in account. Web sessions and chat connections are separate.</p>'+
+    frame(head('Account integrations')+'<p>These pages open inside Nyquest Maxwell. Availability and permissions follow the signed-in account. Web sessions and chat connections are separate.</p>'+
       links[id].map(([route,name,desc])=>line(name,desc,actionBtn('web','Open',route,'outline','arrow'),'globe')).join(''),'',false);
   }
   function show(){
     if(tab==='shared')return shared();
     if(tab==='chat'){
       rows=data;
-      return frame(head('Chat skills')+'<p>These Nyquest Fusion skills work with every chat assistant. Review one and attach it to your next message. Your draft stays in place.</p>'+
-        rows.map((r,i)=>line(r.title,'Nyquest Fusion · One message',actionBtn('useSkill','Use in chat',i,'outline','chat'),'book')).join(''));
+      return frame(head('Chat skills')+'<p>These Nyquest Maxwell skills work with every chat assistant. Review one and attach it to your next message. Your draft stays in place.</p>'+
+        rows.map((r,i)=>line(r.title,'Nyquest Maxwell · One message',actionBtn('useSkill','Use in chat',i,'outline','chat'),'book')).join(''));
     }
     rows=data[tab]||[];
     const actions=tab==='catalog'&&id==='codex'?actionBtn('online','Check online','','outline','sync'):
@@ -223,7 +223,7 @@ const extensionUI = (() => {
     frame(head('Shared MCP · '+rows.length,actionBtn('add','Add server','','primary','plus'))+'<p>'+esc(intro)+'</p>'+
       (rows.length?rows.map(card).join(''):empty('Connect your first server','Use a local program through stdio or a remote Streamable HTTP endpoint. Explore tools, resources and prompts before sharing them.'))+
       (presets?'<div class="row"><small>Documentation servers</small>'+presets+'</div>':'')+
-      hint('Nyquest Fusion remembers your tools on this PC. Reconnect after restarting to restore matching tools. You review every model-requested call. Shared tools stay out of swarms and media jobs.'));
+      hint('Nyquest Maxwell remembers your tools on this PC. Reconnect after restarting to restore matching tools. You review every model-requested call. Shared tools stay out of swarms and media jobs.'));
   }
   async function onlineCatalog(){
     if(id!=='codex'||tab!=='catalog'||!data)return;
@@ -287,7 +287,7 @@ const extensionUI = (() => {
     frame(head(name)+(r?hint('Replacing clears previous arguments, credentials and environment settings. Re-enter all required values.'):'')+
       label(market?'Marketplace source':mcp?'Server name':'Plugin identifier',field('Name',market?'owner/repository, HTTPS Git URL or local folder':mcp?'My server':
         id==='antigravity'?'Plugin name or absolute local folder':'plugin@marketplace',r?.name))+
-      (mcp?serverFields(sharedMode,r):'')+(sharedMode?'':scope()+'<p>Changes are made by '+esc(title(id))+' in its own settings. Working folder · '+esc(state.chat.folder||'Nyquest Fusion blank workspace')+'</p>'),
+      (mcp?serverFields(sharedMode,r):'')+(sharedMode?'':scope()+'<p>Changes are made by '+esc(title(id))+' in its own settings. Working folder · '+esc(state.chat.folder||'Nyquest Maxwell blank workspace')+'</p>'),
       actionBtn('back','Back')+actionBtn('submit',sharedMode?'Save connection':name,'','primary','check'),false);
     if(r?.method&&$('#exAuth'))$('#exAuth').value=r.method;
     transportUI();authUI();
@@ -377,7 +377,7 @@ const extensionUI = (() => {
     const skill=await rpc('skill',{source:tab==='chat'?'gambit':'native',name:r.name,plugin:r.plugin,scope:r.scope});
     if(!modalOpen())return;
     skillTicket=skill.ticket;
-    frame(head(skill.title)+hint('Review the instructions below. Your next message will include this text for '+title(id)+'. Nyquest Fusion does not start bundled programs or attach other files.')+
+    frame(head(skill.title)+hint('Review the instructions below. Your next message will include this text for '+title(id)+'. Nyquest Maxwell does not start bundled programs or attach other files.')+
       '<pre class="exCode exSkill">'+esc(skill.text)+'</pre>',actionBtn('tab','Back',tab)+actionBtn('attachSkill','Attach to '+esc(title(id))+' chat','','primary','chat'),false);
   }
   async function returnToChat(){
@@ -413,8 +413,8 @@ const extensionUI = (() => {
       case 'ext:slash':return load(state.chat.id,arg,true);
       case 'ext:test':
         if(!possible(id))return setup(id);
-        return frame(head('Check '+title(id)+' in Nyquest Fusion chat')+
-          '<p>Nyquest Fusion will start an empty chat and ask this assistant to read a random code from a temporary local MCP server. The assistant must also follow the verification skill. Your other chats and files stay out of the test.</p>'+
+        return frame(head('Check '+title(id)+' in Nyquest Maxwell chat')+
+          '<p>Nyquest Maxwell will start an empty chat and ask this assistant to read a random code from a temporary local MCP server. The assistant must also follow the verification skill. Your other chats and files stay out of the test.</p>'+
           hint('The check uses your selected model and can consume quota. Approve only the read_test_code call with empty arguments.'),
           actionBtn('back','Back')+actionBtn('runTest','Run check','','primary','check'),false);
       case 'ext:runTest':{
@@ -589,7 +589,7 @@ const extensionUI = (() => {
       (isCommand?'<p class="notice warn">This command will run in your project folder with your Windows account permissions. Inspect it carefully before allowing.</p>':'')+
       (value.server==='Google Colab'&&value.tool==='run_code_cell'?'<p class="notice warn">Review the cell in Colab. Running code can spend compute units. Disconnect and delete the runtime in Colab when finished.</p>':'')+
       '<p>'+(isCommand?'Allowing runs this command once and returns its bounded output to '+esc(value.provider)+'. Declining lets '+esc(value.provider)+' finish without running it.'
-        :'This tool can change files or external data. Nyquest Fusion will send these arguments to the server and return its result to '+esc(value.provider)+'.')+'</p>'+
+        :'This tool can change files or external data. Nyquest Maxwell will send these arguments to the server and return its result to '+esc(value.provider)+'.')+'</p>'+
       '<pre class="exCode">'+esc(value.details)+'</pre><div class="exActions"><button type="button" data-review-defer class="link">Review later</button><button type="button" class="outline">Decline</button><button type="button" class="primary">Allow once</button></div>';
     const working=document.querySelector('#working');
     const hostNode=working?.parentElement||document.querySelector('#stream .messages')||document.querySelector('#stream')||document.body;

@@ -94,7 +94,7 @@ function reserve(host,name,now=Date.now(),key){
   const snapshot=status(host,now);
   const opening=name===openTool;
   if(!opening&&snapshot.capped)throw Error('Colab daily tool cap reached. Review Colab usage or wait until local midnight.');
-  if(host.lock&&!host.extensions.controller)throw Error('Nyquest Fusion is saving another change. No Colab call was sent.');
+  if(host.lock&&!host.extensions.controller)throw Error('Nyquest Maxwell is saving another change. No Colab call was sent.');
   const previous=host.db.colab;
   // A background approval belongs to its originating project even after
   // switching tabs. Reserve both counters in one synchronous profile save.

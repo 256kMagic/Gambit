@@ -1,8 +1,8 @@
-# Nyquest Fusion shared chat tools
+# Nyquest Maxwell shared chat tools
 
-Open **Tool library**, filter by **Shared chat**, choose a tool and select **Use for next message**. Nyquest Fusion selects the matching API connection. Check the model, the tool chip and **Preview handoff** before sending. Remove the chip to return to ordinary chat. A favorite is a shortcut and never grants ongoing permission.
+Open **Tool library**, filter by **Shared chat**, choose a tool and select **Use for next message**. Nyquest Maxwell selects the matching API connection. Check the model, the tool chip and **Preview handoff** before sending. Remove the chip to return to ordinary chat. A favorite is a shortcut and never grants ongoing permission.
 
-These tools use the selected API key. [OpenAI](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) and [Anthropic](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan) bill API usage separately from chat subscriptions. Eligible plans may include API credits. Each send can incur model charges and additional service fees. Nyquest Fusion counts sends and reported tokens. A single send can make several hosted tool calls, so the daily send budget cannot cap your bill.
+These tools use the selected API key. [OpenAI](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) and [Anthropic](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan) bill API usage separately from chat subscriptions. Eligible plans may include API credits. Each send can incur model charges and additional service fees. Nyquest Maxwell counts sends and reported tokens. A single send can make several hosted tool calls, so the daily send budget cannot cap your bill.
 
 | Connection and tool | What happens on this send | What to expect |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ These tools use the selected API key. [OpenAI](https://help.openai.com/en/articl
 
 The provider receives the handoff text, including pinned notes, prior turns and attached text snapshots shown in the preview. Search queries may reach external search services. OpenAI and Claude may draw on any part of that context. Keep confidential material out of searches. Treat retrieved web content as untrusted.
 
-Hosted computations run on the provider's infrastructure. Nyquest Fusion never runs returned code on Windows or mounts a local folder in a provider container. Paste or attach text for analysis and ask for the result in the answer. This version does not upload binary files, fetch generated artifacts or reuse container IDs. A provider may still retain data under its own policies. OpenAI requests set `store: false`, which by itself does not guarantee zero retention.
+Hosted computations run on the provider's infrastructure. Nyquest Maxwell never runs returned code on Windows or mounts a local folder in a provider container. Paste or attach text for analysis and ask for the result in the answer. This version does not upload binary files, fetch generated artifacts or reuse container IDs. A provider may still retain data under its own policies. OpenAI requests set `store: false`, which by itself does not guarantee zero retention.
 
 ## Costs and access
 
@@ -26,12 +26,12 @@ Published rates checked December 12, 2026. Account terms and rates can change.
 - [Anthropic search pricing](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#usage-and-pricing) lists $10 per 1,000 successful searches plus tokens. [Standalone code execution](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool#usage-and-pricing) has a five-minute minimum, 1,550 included hours per organization per month and a $0.05 hourly container rate beyond that allowance.
 - [Nyquest](https://nyquest.ai/products) uses its own routing, key and wallet rules. Retrieved content can increase the number of billed input tokens. Check the provider dashboard for actual charges.
 
-Use the provider default if your selected model does not accept a tool. Nyquest Fusion restricts OpenAI tools to known GPT-6 Astra, Sol, Terra and Luna variants and selected GPT-5.4 through 5.6 models. See [OpenAI model capabilities](https://developers.openai.com/api/docs/models). Claude tools cover selected Claude 4.5 and later families. Availability still depends on the account. Unknown model IDs remain available for regular text chat. A generic loopback chat server has no guaranteed hosted tool interface.
+Use the provider default if your selected model does not accept a tool. Nyquest Maxwell restricts OpenAI tools to known GPT-6 Astra, Sol, Terra and Luna variants and selected GPT-5.4 through 5.6 models. See [OpenAI model capabilities](https://developers.openai.com/api/docs/models). Claude tools cover selected Claude 4.5 and later families. Availability still depends on the account. Unknown model IDs remain available for regular text chat. A generic loopback chat server has no guaranteed hosted tool interface.
 
 ## Sources, errors and compatibility
 
 The text streams first. Final answers include provider-supplied HTTPS citations where available. OpenAI annotations identify positions in answer text. [Claude citation events](https://platform.claude.com/docs/en/build-with-claude/citations) identify text blocks. Source labels show the hostname. Verify the destination before opening a link. A notice flags missing confirmation, unusable citations or a reported tool error. An interrupted or paused response does not trigger an automatic retry. Check usage before resending.
 
-Nyquest's public guides describe web grounding and personal API key chat. The exact per-request switch was verified against Nyquest's local October 28 native router source, in `src/router/mod.rs`, `src/web/mod.rs` and `src/web/grounding.rs`. Nyquest Fusion sends `x-nyquest-web: on` for this option and `off` for ordinary chat to avoid automatic searches of the handoff. It separates the current question into the final user message, checks the grounding status headers and reads `x-nyquest-web-urls` when provided. Hosted versions may differ.
+Nyquest's public guides describe web grounding and personal API key chat. The exact per-request switch was verified against Nyquest's local October 28 native router source, in `src/router/mod.rs`, `src/web/mod.rs` and `src/web/grounding.rs`. Nyquest Maxwell sends `x-nyquest-web: on` for this option and `off` for ordinary chat to avoid automatic searches of the handoff. It separates the current question into the final user message, checks the grounding status headers and reads `x-nyquest-web-urls` when provided. Hosted versions may differ.
 
 The automated API tests use simulated HTTP responses, including split streaming events, malformed metadata and tool failures. No paid requests were sent to verify access or current hosted behavior.

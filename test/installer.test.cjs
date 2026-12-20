@@ -68,8 +68,8 @@ test('the updater tells an installed copy from a portable or source one', () => 
   assert.equal(updater.copyKind('C:\\x\\Gambit.exe', {}), 'portable');
 });
 
-test('0.48.0 names the shortcuts Nyquest Fusion and renames only Gambit shortcuts that point to this copy', () => {
-  assert.match(nsi, /!define link "Nyquest Fusion\.lnk"/);
+test('0.48.0 names the shortcuts Nyquest Maxwell and renames only Gambit shortcuts that point to this copy', () => {
+  assert.match(nsi, /!define link "Nyquest Maxwell\.lnk"/);
   assert.match(nsi, /InstallDir "\$LOCALAPPDATA\\Programs\\Gambit"/, 'the install folder stays, so earlier updaters reopen the right Gambit.exe');
   assert.match(nsi, /!define app "\$INSTDIR\\app\\Gambit\.exe"/);
   for (const where of ['DESKTOP', 'SMPROGRAMS']) {
@@ -77,17 +77,17 @@ test('0.48.0 names the shortcuts Nyquest Fusion and renames only Gambit shortcut
     assert.match(nsi, new RegExp('Push "\\$' + where + '\\\\Gambit\\.lnk"\\s*\\n\\s*Push "\\$' + where + '\\\\\\$\\{link\\}"\\s*\\n\\s*Call RenameLink'));
   }
   const rename = nsi.slice(nsi.indexOf('Function RenameLink'), nsi.indexOf('FunctionEnd', nsi.indexOf('Function RenameLink')));
-  assert.match(rename, /IfFileExists "\$7" done/, 'never replaces an existing Nyquest Fusion shortcut');
+  assert.match(rename, /IfFileExists "\$7" done/, 'never replaces an existing Nyquest Maxwell shortcut');
   assert.ok(rename.indexOf('StrCmp $4 "${app}" 0 closeFile') < rename.indexOf('Rename "$0" "$7"'), 'checks the target first');
   const upgrade = nsi.slice(nsi.indexOf('reserved:'), nsi.indexOf('retractBoth:'));
-  assert.match(upgrade, /WriteRegStr HKCU "\$\{key\}" "DisplayName" "Nyquest Fusion"/);
+  assert.match(upgrade, /WriteRegStr HKCU "\$\{key\}" "DisplayName" "Nyquest Maxwell"/);
   const uninstall = nsi.slice(nsi.indexOf('Section "Uninstall"'));
   for (const link of ['$DESKTOP\\${link}', '$SMPROGRAMS\\${link}', '$DESKTOP\\Gambit.lnk', '$SMPROGRAMS\\Gambit.lnk']) assert.ok(uninstall.includes('Push "' + link + '"'), link);
 });
 
-test('Setup is Nyquest-Fusion-Setup, and publishing adds a Gambit-Setup copy for 0.47.0 and earlier', () => {
+test('Setup is Nyquest-Maxwell-Setup, and publishing adds a Gambit-Setup copy for 0.47.0 and earlier', () => {
   const prepare = fs.readFileSync(path.join(__dirname, '..', 'tools', 'prepare-installer.cjs'), 'utf8');
-  assert.match(prepare, /'Nyquest-Fusion-Setup-'\+version\+'-x64\.exe'/);
+  assert.match(prepare, /'Nyquest-Maxwell-Setup-'\+version\+'-x64\.exe'/);
   const publish = fs.readFileSync(path.join(__dirname, '..', 'tools', 'publish-release.cjs'), 'utf8');
   assert.match(publish, /const legacy = 'Gambit-Setup-' \+ version \+ '-x64\.exe';/);
   assert.match(publish, /\[legacy, \(\) => fs\.readFileSync\(setup\)\], \[legacy \+ '\.sha256', \(\) => Buffer\.from\(actual \+ '  ' \+ legacy/);

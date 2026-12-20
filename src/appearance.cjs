@@ -34,9 +34,9 @@ function appearance(win, theme, show, {app, nativeTheme, nativeImage, shell}) {
     const mode=resolveTheme(theme,nativeTheme.shouldUseDarkColors);
     preview(mode);
     if (show && app.isPackaged && process.platform==='win32') {
-      // Only synchronize Nyquest Fusion's own shortcut. A user-customized icon is left alone.
-      // From 0.48.0 the shortcut is named Nyquest Fusion; an older install may still have Gambit.lnk.
-      for (const name of ['Nyquest Fusion.lnk','Gambit.lnk']) {
+      // Only synchronize Nyquest Maxwell's own shortcut. A user-customized icon is left alone.
+      // From 0.48.0 the shortcut is named Nyquest Maxwell; an older install may still have Gambit.lnk.
+      for (const name of ['Nyquest Maxwell.lnk','Gambit.lnk']) {
         try {syncShortcut(shell,path.join(app.getPath('desktop'),name),process.execPath, mode);}
         catch { /* The desktop may be redirected or read-only, or the shortcut is missing. */ }
       }

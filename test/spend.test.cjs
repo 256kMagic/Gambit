@@ -129,7 +129,7 @@ test('a second chat cannot start editing a folder another chat is already editin
   await send('Edit B now');
 });
 
-test('crash log scrubs paths, user names, addresses and secrets and keeps Nyquest Fusion frames only', t => {
+test('crash log scrubs paths, user names, addresses and secrets and keeps Nyquest Maxwell frames only', t => {
   const tmp = fs.mkdtempDisposableSync(path.join(__dirname, 'relay-host-test-'));
   t.after(() => tmp.remove());
   const user = os.userInfo().username;

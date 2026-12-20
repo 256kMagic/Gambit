@@ -21,7 +21,7 @@ const compareUI=(()=>{
       (list.length?list.map(id=>'<label class="check"><input type="checkbox" value="'+esc(id)+'"'+(picked.has(id)?' checked':'')+'> '+esc(metalabel(id))+'</label>').join(''):'<p>Connect at least two assistants first.</p>')+
       '</fieldset>'+
       '<p>Each assistant gets a new chat on its own branch, starting from your current commit. They work at the same time and never touch your folder or each other’s files. '+
-      (rule?'After each one edits, Nyquest Fusion runs your check <code>'+esc(rule.command)+'</code> on its branch.':'Add a check under Access to test every result automatically.')+
+      (rule?'After each one edits, Nyquest Maxwell runs your check <code>'+esc(rule.command)+'</code> on its branch.':'Add a check under Access to test every result automatically.')+
       ' Then compare the results, keep one to merge it, and the other branches are deleted.</p>'+
       '<p class="hint">Every assistant uses its own quota or API credit. Uncommitted changes in your folder are not included.</p>',
       btn('dismiss','','Cancel','outline')+btn('compareStart','compare','Start comparison','primary'),true);
@@ -93,7 +93,7 @@ const compareUI=(()=>{
       const [group,uuid]=arg.split('|');
       const v=await call('compareView',{group});
       const item=v.items.find(i=>i.uuid===uuid);
-      return modal('Keep '+esc(item?.label||'this result')+'?','<p>Nyquest Fusion commits '+esc(item?.label||'its')+'’s work on its branch, merges it into <b>'+esc(item?.into||'your branch')+'</b>, then deletes all '+v.items.length+' comparison branches. The other results are lost unless you copy them first.</p>',
+      return modal('Keep '+esc(item?.label||'this result')+'?','<p>Nyquest Maxwell commits '+esc(item?.label||'its')+'’s work on its branch, merges it into <b>'+esc(item?.into||'your branch')+'</b>, then deletes all '+v.items.length+' comparison branches. The other results are lost unless you copy them first.</p>',
         btn('compareRefresh','left','Back','outline','',group)+btn('compareKeepConfirm','check','Merge and delete the others','primary','',arg));
     }
     if(op==='compareKeepConfirm'){

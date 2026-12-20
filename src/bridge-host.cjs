@@ -1,5 +1,5 @@
 'use strict';
-// Nyquest Fusion's side of the tool bridge (see tool-bridge.cjs). For one reply it
+// Nyquest Maxwell's side of the tool bridge (see tool-bridge.cjs). For one reply it
 // listens on a new named pipe, checks the one-time key on every message, and
 // runs each call through the reviewed toolbox, so approval cards, Telegram,
 // audit history and Stop work as they do for the text protocol. Calls run one
@@ -25,9 +25,9 @@ function openBridge({ toolbox, signal, maxCalls = MAX_CALLS, exe = process.execP
   async function call(name, args) {
     if (signal?.aborted) return { error: 'The reply was stopped.' };
     if (stopped) return { error: stopped };
-    if (!tools.some(t => t.name === name)) return { error: 'Unknown Nyquest Fusion tool: ' + name };
+    if (!tools.some(t => t.name === name)) return { error: 'Unknown Nyquest Maxwell tool: ' + name };
     if (!args || typeof args !== 'object' || Array.isArray(args)) return { error: 'Tool arguments must be an object.' };
-    if (calls >= maxCalls) return { error: 'Reached ' + maxCalls + ' Nyquest Fusion tool calls for this reply. Stop calling tools, report what is done and what is left; the user can ask you to continue.' };
+    if (calls >= maxCalls) return { error: 'Reached ' + maxCalls + ' Nyquest Maxwell tool calls for this reply. Stop calling tools, report what is done and what is left; the user can ask you to continue.' };
     calls++;
     try {
       const result = await toolbox.call(name, args);
@@ -72,7 +72,7 @@ function openBridge({ toolbox, signal, maxCalls = MAX_CALLS, exe = process.execP
     server.once('error', reject);
     server.listen(pipe, () => resolve({
       pipe,
-      // How a CLI starts the bridge. The key stays out of Nyquest Fusion's window and logs.
+      // How a CLI starts the bridge. The key stays out of Nyquest Maxwell's window and logs.
       server: { command: exe, args: [script], env: { ELECTRON_RUN_AS_NODE: '1', GAMBIT_BRIDGE_PIPE: pipe, GAMBIT_BRIDGE_KEY: key } },
       timeout: CALL_TIMEOUT_S,
       get calls() { return calls; },
@@ -88,7 +88,7 @@ function cliArgs(id, bridge) {
     const table = '{' + Object.entries(env).map(([k, v]) => k + '=' + JSON.stringify(v)).join(',') + '}';
     return ['-c', 'mcp_servers.gambit.command=' + JSON.stringify(command), '-c', 'mcp_servers.gambit.args=' + JSON.stringify(args),
       '-c', 'mcp_servers.gambit.env=' + table, '-c', 'mcp_servers.gambit.tool_timeout_sec=' + bridge.timeout,
-      // Nyquest Fusion reviews every call itself, and Codex runs with approvals off, so Codex must not ask again.
+      // Nyquest Maxwell reviews every call itself, and Codex runs with approvals off, so Codex must not ask again.
       '-c', 'mcp_servers.gambit.default_tools_approval_mode="approve"',
       '-c', 'mcp_servers.gambit.startup_timeout_sec=30'];
   }

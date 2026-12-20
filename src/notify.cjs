@@ -1,6 +1,6 @@
 'use strict';
 // Windows notifications for work you are not looking at: a reply that
-// finished or failed in another chat or while Nyquest Fusion is in the background,
+// finished or failed in another chat or while Nyquest Maxwell is in the background,
 // and a tool call waiting for approval. Toasts can show on the lock screen,
 // so they name the chat and assistant only, never message text.
 const { labels } = require('./core.cjs');

@@ -13,34 +13,34 @@ ManifestDPIAware true
 !define key "Software\Microsoft\Windows\CurrentVersion\Uninstall\local.gambit.workspace"
 !define appid "local.gambit.workspace"
 !define app "$INSTDIR\app\Gambit.exe"
-; From 0.48.0 the shortcuts carry the Nyquest Fusion name. The install folder,
+; From 0.48.0 the shortcuts carry the Nyquest Maxwell name. The install folder,
 ; Gambit.exe, the uninstall key and the app ID stay, so every update path,
 ; hash check and taskbar pin from earlier versions keeps working.
-!define link "Nyquest Fusion.lnk"
-Name "Nyquest Fusion ${version}"
+!define link "Nyquest Maxwell.lnk"
+Name "Nyquest Maxwell ${version}"
 OutFile "${output}"
 InstallDir "$LOCALAPPDATA\Programs\Gambit"
-BrandingText "256kMagic   |   Nyquest Fusion for Windows"
+BrandingText "256kMagic   |   Nyquest Maxwell for Windows"
 VIProductVersion "${version}.0"
-VIAddVersionKey /LANG=1033 "ProductName" "Nyquest Fusion"
+VIAddVersionKey /LANG=1033 "ProductName" "Nyquest Maxwell"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${version}"
-VIAddVersionKey /LANG=1033 "FileDescription" "Nyquest Fusion Setup for Windows x64"
+VIAddVersionKey /LANG=1033 "FileDescription" "Nyquest Maxwell Setup for Windows x64"
 VIAddVersionKey /LANG=1033 "FileVersion" "${version}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
 !define MUI_ICON "${payload}\Gambit.ico"
 !define MUI_UNICON "${payload}\Gambit.ico"
-!define MUI_WELCOMEPAGE_TITLE "Install or update Nyquest Fusion ${version}"
-!define MUI_WELCOMEPAGE_TEXT "Close Nyquest Fusion first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
+!define MUI_WELCOMEPAGE_TITLE "Install or update Nyquest Maxwell ${version}"
+!define MUI_WELCOMEPAGE_TEXT "Close Nyquest Maxwell first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
-; Nyquest Fusion's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
-; only the progress page, which closes by itself. Nyquest Fusion reopens afterwards.
+; Nyquest Maxwell's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
+; only the progress page, which closes by itself. Nyquest Maxwell reopens afterwards.
 !define MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_PAGE_CUSTOMFUNCTION_PRE skipForUpdate
 !define MUI_FINISHPAGE_RUN "${app}"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
-!define MUI_FINISHPAGE_RUN_TEXT "Open Nyquest Fusion"
+!define MUI_FINISHPAGE_RUN_TEXT "Open Nyquest Maxwell"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -64,7 +64,7 @@ Function .onInit
     StrCpy $quick 1
   ${EndIf}
   ${IfNot} ${RunningX64}
-    MessageBox MB_OK|MB_ICONSTOP "Nyquest Fusion requires 64-bit Windows." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "Nyquest Maxwell requires 64-bit Windows." /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -86,7 +86,7 @@ FunctionEnd
 
 Var previous
 Var backup
-Section "Nyquest Fusion"
+Section "Nyquest Maxwell"
   SetShellVarContext current
   StrCpy $previous ""
   ClearErrors
@@ -207,13 +207,13 @@ checkFresh:
   ClearErrors
   ReadRegStr $0 HKCU "${key}" "UninstallString"
   IfErrors 0 occupied
-  ; Shortcuts without an installed Nyquest Fusion usually open a portable copy.
+  ; Shortcuts without an installed Nyquest Maxwell usually open a portable copy.
   IfFileExists "$DESKTOP\Gambit.lnk" askLinks
   IfFileExists "$SMPROGRAMS\Gambit.lnk" askLinks
   IfFileExists "$DESKTOP\${link}" askLinks
   IfFileExists "$SMPROGRAMS\${link}" askLinks prepare
 askLinks:
-  MessageBox MB_YESNO|MB_ICONQUESTION "Nyquest Fusion shortcuts already exist on your desktop or Start menu, probably for a portable copy of Nyquest Fusion.$\r$\n$\r$\nReplace them with shortcuts to the installed Nyquest Fusion? Chats and settings are shared, and the portable copy is not changed." /SD IDNO IDYES prepare
+  MessageBox MB_YESNO|MB_ICONQUESTION "Nyquest Maxwell shortcuts already exist on your desktop or Start menu, probably for a portable copy of Nyquest Maxwell.$\r$\n$\r$\nReplace them with shortcuts to the installed Nyquest Maxwell? Chats and settings are shared, and the portable copy is not changed." /SD IDNO IDYES prepare
   Goto occupied
 
 prepare:
@@ -245,7 +245,7 @@ reserve:
   StrCmp $1 0 0 reserved
   StrCmp $2 183 reserve blocked
 reserved:
-  DetailPrint "Backing up Nyquest Fusion in $backup"
+  DetailPrint "Backing up Nyquest Maxwell in $backup"
   ClearErrors
   Rename "$INSTDIR\app" "$backup\app"
   IfErrors noBackup
@@ -260,7 +260,7 @@ reserved:
   WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"
   IfErrors retractBoth
   WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
-  WriteRegStr HKCU "${key}" "DisplayName" "Nyquest Fusion"
+  WriteRegStr HKCU "${key}" "DisplayName" "Nyquest Maxwell"
   ClearErrors
   System::Call 'ole32::CoInitialize(p 0) i.r6'
   Push "$DESKTOP\Gambit.lnk"
@@ -284,7 +284,7 @@ restoreApp:
   Rename "$backup\app" "$INSTDIR\app"
 noBackup:
   RMDir "$backup"
-  MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Nyquest Fusion and check free space. Keep any files in $backup for recovery." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Nyquest Maxwell and check free space. Keep any files in $backup for recovery." /SD IDOK
   SetErrorLevel 4
   Abort
 
@@ -297,7 +297,7 @@ fresh:
   IfErrors undoFreshApp
   SetOutPath "$INSTDIR\app"
   ClearErrors
-  WriteRegStr HKCU "${key}" "DisplayName" "Nyquest Fusion"
+  WriteRegStr HKCU "${key}" "DisplayName" "Nyquest Maxwell"
   WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
   WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
   WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
@@ -310,11 +310,11 @@ fresh:
   WriteRegDWORD HKCU "${key}" "NoRepair" 1
   WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
   IfErrors cleanupReg
-  CreateShortcut "$SMPROGRAMS\${link}" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Nyquest Fusion"
+  CreateShortcut "$SMPROGRAMS\${link}" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Nyquest Maxwell"
   IfErrors cleanupReg
   WinShell::SetLnkAUMI "$SMPROGRAMS\${link}" "${appid}"
   ClearErrors
-  CreateShortcut "$DESKTOP\${link}" "${app}" "" "$INSTDIR\app\marks\ink.ico" 0 SW_SHOWNORMAL "" "Nyquest Fusion"
+  CreateShortcut "$DESKTOP\${link}" "${app}" "" "$INSTDIR\app\marks\ink.ico" 0 SW_SHOWNORMAL "" "Nyquest Maxwell"
   IfErrors cleanupStart
   WinShell::SetLnkAUMI "$DESKTOP\${link}" "${appid}"
   ; You chose to replace the shortcuts, so older Gambit ones go too.
@@ -332,15 +332,15 @@ undoFreshApp:
 emptyDir:
   RMDir "$INSTDIR"
 blocked:
-  MessageBox MB_OK|MB_ICONSTOP "Windows could not install Nyquest Fusion. Check free space and write access to your Programs folder, desktop and Start menu." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Windows could not install Nyquest Maxwell. Check free space and write access to your Programs folder, desktop and Start menu." /SD IDOK
   SetErrorLevel 2
   Abort
 running:
-  MessageBox MB_OK|MB_ICONSTOP "Close Nyquest Fusion and run Setup again." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Close Nyquest Maxwell and run Setup again." /SD IDOK
   SetErrorLevel 5
   Abort
 occupied:
-  MessageBox MB_OK|MB_ICONSTOP "Setup found a different or modified installation. Only known local Nyquest Fusion builds can be updated. No files were changed." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Setup found a different or modified installation. Only known local Nyquest Maxwell builds can be updated. No files were changed." /SD IDOK
   SetErrorLevel 3
   Abort
 finished:
@@ -356,13 +356,13 @@ Function un.onInit
   StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Gambit" 0 invalid
   StrCmp $0 "$INSTDIR" ok
 invalid:
-  MessageBox MB_OK|MB_ICONSTOP "Nyquest Fusion could not verify the installation folder. No files were removed." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Nyquest Maxwell could not verify the installation folder. No files were removed." /SD IDOK
   Abort
 ok:
 FunctionEnd
 
-; An update renames a Gambit shortcut to Nyquest Fusion only when it points
-; to this copy and no Nyquest Fusion shortcut is there yet. Others stay.
+; An update renames a Gambit shortcut to Nyquest Maxwell only when it points
+; to this copy and no Nyquest Maxwell shortcut is there yet. Others stay.
 ; Push the old path, then the new path.
 Function RenameLink
   Exch $7
@@ -402,7 +402,7 @@ done:
   Pop $7
 FunctionEnd
 
-; Only remove shortcuts that still point to this copy of Nyquest Fusion.
+; Only remove shortcuts that still point to this copy of Nyquest Maxwell.
 Function un.RemoveLink
   Pop $0
   IfFileExists "$0" 0 done
@@ -447,7 +447,7 @@ unreg:
   DeleteRegKey HKCU "${key}"
   Goto done
 inUse:
-  MessageBox MB_OK|MB_ICONSTOP "Close Nyquest Fusion and try uninstalling again." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Close Nyquest Maxwell and try uninstalling again." /SD IDOK
   SetErrorLevel 2
   Abort
 done:

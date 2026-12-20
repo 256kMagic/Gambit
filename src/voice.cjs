@@ -34,7 +34,7 @@ Register-ObjectEvent $engine RecognizeCompleted -SourceIdentifier done | Out-Nul
 $engine.RecognizeAsync([System.Speech.Recognition.RecognizeMode]::Multiple)
 Say @{ type = 'ready'; culture = $info.Culture.Name }
 # Console.In blocks even when read 'async' on .NET Framework; the raw stream does not.
-# Any input, or Nyquest Fusion closing the pipe, finishes the session.
+# Any input, or Nyquest Maxwell closing the pipe, finishes the session.
 $buffer = New-Object byte[] 64
 $stdin = [Console]::OpenStandardInput().ReadAsync($buffer, 0, 64)
 $stopping = $false

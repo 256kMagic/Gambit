@@ -15,13 +15,13 @@ test('LICENSE is the unmodified Apache License 2.0 and package.json declares it'
   assert.equal(hash, 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30');
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.license, 'Apache-2.0');
-  assert.equal(pkg.repository, 'https://github.com/Nyquest-ai/nyquest-fusion');
+  assert.equal(pkg.repository, 'https://github.com/Nyquest-ai/nyquest-maxwell');
   assert.equal(pkg.scripts['smoke:all'], 'node tools/run-smokes.cjs');
 });
 
 test('NOTICE names every vendored library with a license file that exists', () => {
   const notice = read('NOTICE');
-  assert.match(notice, /^Nyquest Fusion\nCopyright 2026 Michael Simpson\n/);
+  assert.match(notice, /^Nyquest Maxwell\nCopyright 2026 Michael Simpson\n/);
   for (const [, file] of notice.matchAll(/Licenses?: ([^\n]+)/g)) {
     for (const ref of file.split(', ')) assert.ok(fs.existsSync(path.join(root, ref.trim())), ref);
   }

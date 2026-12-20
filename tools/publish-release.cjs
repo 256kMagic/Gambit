@@ -1,5 +1,5 @@
 'use strict';
-// Publish dist/release/Nyquest-Fusion-Setup-<version>-x64.exe and its .sha256 file as
+// Publish dist/release/Nyquest-Maxwell-Setup-<version>-x64.exe and its .sha256 file as
 // the GitHub Release for tag v<version>. Push the tag first.
 //
 //   node tools/publish-release.cjs [version]
@@ -18,7 +18,7 @@ const repo = /github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(execFileSync('git
 if (!repo) throw Error('origin is not a GitHub repository.');
 const tag = 'v' + version;
 const dir = path.join(root, 'dist', 'release');
-const setup = path.join(dir, 'Nyquest-Fusion-Setup-' + version + '-x64.exe');
+const setup = path.join(dir, 'Nyquest-Maxwell-Setup-' + version + '-x64.exe');
 // Gambit 0.47.0 and earlier only recognise Gambit-Setup-*.exe, so each release
 // also carries the same installer under that name, with its own checksum file.
 const legacy = 'Gambit-Setup-' + version + '-x64.exe';
@@ -49,7 +49,7 @@ function token() {
   let release = res.ok ? await res.json() : null;
   if (!release) {
     res = await fetch(api + '/releases', { method: 'POST', headers,
-      body: JSON.stringify({ tag_name: tag, name: 'Nyquest Fusion ' + version, body: fs.readFileSync(notes, 'utf8'), draft: false, prerelease: false }) });
+      body: JSON.stringify({ tag_name: tag, name: 'Nyquest Maxwell ' + version, body: fs.readFileSync(notes, 'utf8'), draft: false, prerelease: false }) });
     if (!res.ok) throw Error('GitHub refused to create the release (' + res.status + ').');
     release = await res.json();
     console.log('Created release', tag);

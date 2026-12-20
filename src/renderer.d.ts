@@ -1,4 +1,4 @@
-// Shared renderer global declarations for Nyquest Fusion classic scripts loaded in src/index.html.
+// Shared renderer global declarations for Nyquest Maxwell classic scripts loaded in src/index.html.
 // Keeps JSDoc/checkJs aware of cross-script symbols while preserving CSP-safe static loading.
 
 interface RelayBridge {
@@ -58,7 +58,7 @@ declare function icon(name: string, size?: number): string;
 declare function logo(id: string, size?: number): string;
 declare function gambitMark(): string;
 declare function marks(): string;
-declare function fusionArt(): string;
+declare function heroArt(): string;
 declare function say(message: string): void;
 declare function metalabel(id: string): string;
 declare function possible(id: string): boolean;

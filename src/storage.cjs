@@ -210,7 +210,7 @@ class ProfileStore {
         }
       };
     }
-    if (failure) throw damaged ? failure : Error('The Nyquest Fusion profile is missing and no backup could be read.');
+    if (failure) throw damaged ? failure : Error('The Nyquest Maxwell profile is missing and no backup could be read.');
     this.threadBodies = new Map();
     return null;
   }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="branding/fusion/nyquest-fusion-wordmark.svg" alt="Nyquest Fusion" width="440">
+  <img src="branding/maxwell/nyquest-maxwell-wordmark.svg" alt="Nyquest Maxwell" width="440">
 </p>
 
 <p align="center">
@@ -9,17 +9,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nyquest-ai/nyquest-fusion/releases/latest"><b>Download for Windows</b></a> ·
+  <a href="https://github.com/Nyquest-ai/nyquest-maxwell/releases/latest"><b>Download for Windows</b></a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="docs/CHANGELOG.md">What's new</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
 
-![Nyquest Fusion: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
+![Nyquest Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Nyquest Fusion 0.48.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Nyquest Maxwell 0.48.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
-> **Gambit is now Nyquest Fusion.** Same app, new name and logo. Updating from Gambit keeps your chats, settings, projects and shortcuts. See [Coming from Gambit](#coming-from-gambit).
+> **Gambit is now Nyquest Maxwell.** Same app, new name and logo. Updating from Gambit keeps your chats, settings, projects and shortcuts. See [Coming from Gambit](#coming-from-gambit).
 
 ## One conversation, any assistant
 
@@ -43,7 +43,7 @@ Type `/swarm` and a goal, or press **Ctrl + G**. Pick a preset and start:
 | **Build + Review** | One assistant builds while the others review its changes, read only. |
 | **Research** | The question is split into parts, and the chat's own assistant writes the final report. |
 
-No project is needed, and Nyquest Fusion remembers your team. See [Projects and swarms](PROJECTS-AND-SWARMS.md).
+No project is needed, and Nyquest Maxwell remembers your team. See [Projects and swarms](PROJECTS-AND-SWARMS.md).
 
 ## Find anything
 
@@ -80,20 +80,20 @@ Six themes, each with its own logo colour, which also shows on the window, the t
 - **[Telegram](docs/GUIDE.md#approve-from-telegram)** approvals and tasks from your phone.
 - **[Scheduled tasks](docs/GUIDE.md#scheduled-tasks)** that run a prompt at set times.
 - **Import** chats from ChatGPT and Claude exports, and from Codex and Claude Code sessions.
-- **One-click updates**: choose **Update now**, and Nyquest Fusion installs the update and reopens where you left off.
+- **One-click updates**: choose **Update now**, and Nyquest Maxwell installs the update and reopens where you left off.
 
 ## Install
 
-1. Download `Nyquest-Fusion-Setup-<version>-x64.exe` and its `.sha256` file from [the latest release](https://github.com/Nyquest-ai/nyquest-fusion/releases/latest).
-2. Check the download: `Get-FileHash .\Nyquest-Fusion-Setup-<version>-x64.exe` should match the `.sha256` file.
+1. Download `Nyquest-Maxwell-Setup-<version>-x64.exe` and its `.sha256` file from [the latest release](https://github.com/Nyquest-ai/nyquest-maxwell/releases/latest).
+2. Check the download: `Get-FileHash .\Nyquest-Maxwell-Setup-<version>-x64.exe` should match the `.sha256` file.
 3. Run it. Windows SmartScreen may warn because releases are not signed yet. Choose **More info → Run anyway**.
-4. Open **Nyquest Fusion** from Start. Under **Connections**, sign in to the assistants you use.
+4. Open **Nyquest Maxwell** from Start. Under **Connections**, sign in to the assistants you use.
 
-Nyquest Fusion checks for updates when it starts. When one is ready, choose **Update now**. To build from source, see [Windows setup](SETUP.md).
+Nyquest Maxwell checks for updates when it starts. When one is ready, choose **Update now**. To build from source, see [Windows setup](SETUP.md).
 
 ### Coming from Gambit
 
-Gambit 0.47.0 and earlier find this release under **Settings → Updates** as usual, because each release also includes a `Gambit-Setup-<version>-x64.exe` copy of the same installer. Your shortcuts are renamed to Nyquest Fusion, and your chats, settings and projects stay where they are. Some names stay the same so that existing installs keep working: the install folder `%LOCALAPPDATA%\Programs\Gambit`, `Gambit.exe`, `Documents\Gambit Projects` and `Downloads\Gambit`.
+Gambit 0.47.0 and earlier find this release under **Settings → Updates** as usual, because each release also includes a `Gambit-Setup-<version>-x64.exe` copy of the same installer. Your shortcuts are renamed to Nyquest Maxwell, and your chats, settings and projects stay where they are. Some names stay the same so that existing installs keep working: the install folder `%LOCALAPPDATA%\Programs\Gambit`, `Gambit.exe`, `Documents\Gambit Projects` and `Downloads\Gambit`.
 
 ## Documentation
 
@@ -113,12 +113,12 @@ Your chats, settings and keys are stored on this PC in `%APPDATA%\RelayWorkspace
 
 ### Privacy statement
 
-Nyquest Fusion sends no telemetry, analytics or crash reports to its authors. It transfers information to other networked systems only when you ask it to:
+Nyquest Maxwell sends no telemetry, analytics or crash reports to its authors. It transfers information to other networked systems only when you ask it to:
 
 - Messages, attached files and pictures go to the provider you choose for that chat: a coding CLI (Codex, Claude Code, Antigravity, Grok Build) or an API service you connected. Their privacy policies apply to what they receive.
-- Services you set up yourself: usage and model lists from connected providers, Telegram approvals, Google Colab, scheduled tasks and websites you open in Nyquest Fusion.
+- Services you set up yourself: usage and model lists from connected providers, Telegram approvals, Google Colab, scheduled tasks and websites you open in Nyquest Maxwell.
 - Installs you start: WinGet packages and optional tools.
-- **One exception:** by default Nyquest Fusion asks GitHub (`api.github.com`) once at startup whether a newer release exists. That request carries no chat content, keys or account data. Turn it off in **Settings → Updates**.
+- **One exception:** by default Nyquest Maxwell asks GitHub (`api.github.com`) once at startup whether a newer release exists. That request carries no chat content, keys or account data. Turn it off in **Settings → Updates**.
 
 ## Build and test
 
@@ -137,7 +137,7 @@ The README pictures come from a demo profile, never from your own chats. When a 
 
 ## Code signing policy
 
-Nyquest Fusion releases are not code-signed yet, so Windows SmartScreen may warn when you run Setup. Check each download against the `.sha256` file published with it. Signing is planned through the SignPath Foundation's free program for open-source projects; this section will name the certificate once it is approved.
+Nyquest Maxwell releases are not code-signed yet, so Windows SmartScreen may warn when you run Setup. Check each download against the `.sha256` file published with it. Signing is planned through the SignPath Foundation's free program for open-source projects; this section will name the certificate once it is approved.
 
 Every release is built from this repository's source with `npm run build` and `tools/prepare-installer.cjs`.
 
@@ -151,4 +151,4 @@ See the [privacy statement](#privacy-statement) and [SECURITY.md](SECURITY.md).
 
 ## License
 
-Nyquest Fusion is open source under the [Apache License 2.0](LICENSE). Copyright 2026 Michael Simpson. The Nyquest Fusion logo and artwork in `branding/fusion` are original work released under the same license; the wordmark uses Space Grotesk (SIL Open Font License 1.1) converted to outlines. Third-party libraries in `vendor` keep their own licenses; see [NOTICE](NOTICE).
+Nyquest Maxwell is open source under the [Apache License 2.0](LICENSE). Copyright 2026 Michael Simpson. The Nyquest Maxwell logo and artwork in `branding/maxwell` are original work released under the same license; the wordmark uses Space Grotesk (SIL Open Font License 1.1) converted to outlines. Third-party libraries in `vendor` keep their own licenses; see [NOTICE](NOTICE).

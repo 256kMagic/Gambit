@@ -1,5 +1,5 @@
 'use strict';
-// Nyquest Fusion reopens at the size and place it closed, including after an update.
+// Nyquest Maxwell reopens at the size and place it closed, including after an update.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

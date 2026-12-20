@@ -80,7 +80,7 @@ test('a card carries no command lines, arguments, paths or message text, and the
   tg.stopAll();
 });
 
-test('the first answer wins: a Telegram press settles the review, a Nyquest Fusion answer closes the card', async () => {
+test('the first answer wins: a Telegram press settles the review, a Nyquest Maxwell answer closes the card', async () => {
   const { b, tg, prefs } = setup();
   const decided = [];
   tg.offer(review(T1), (ok, via) => decided.push([ok, via]));
@@ -112,7 +112,7 @@ test('the first answer wins: a Telegram press settles the review, a Nyquest Fusi
   await tick();
   tg.settle(T2, true);
   await tick();
-  assert.match(b.calls.filter(c => c.method === 'editMessageText').at(-1).body.text, /Approved in Nyquest Fusion$/);
+  assert.match(b.calls.filter(c => c.method === 'editMessageText').at(-1).body.text, /Approved in Nyquest Maxwell$/);
   b.press('g:d:' + T2);
   await tick();
   assert.equal(decided.length, 1);
@@ -171,7 +171,7 @@ test('errors never include the token, and a shared bot is reported', async () =>
 test('test sends a message, find lists private chats, and finished notices are opt-in', async () => {
   const { b, tg, prefs } = setup();
   assert.deepEqual(await tg.test({ token: TOKEN, chatId: '424242' }), { ok: true, name: '@gambit_test_bot' });
-  assert.match(b.sent()[0].body.text, /Nyquest Fusion is connected/);
+  assert.match(b.sent()[0].body.text, /Nyquest Maxwell is connected/);
   const finder = bot({ reply: { getUpdates: () => finder.json(200, { ok: true, result: [
     { update_id: 1, message: { chat: { id: 424242, type: 'private', first_name: 'Sam', username: 'sam' } } },
     { update_id: 2, message: { chat: { id: -100, type: 'group', title: 'Group' } } },
@@ -187,10 +187,10 @@ test('test sends a message, find lists private chats, and finished notices are o
   tg.finished('Codex <script>', 'finished');
   tg.finished('Codex', 'whatever');
   await tick();
-  assert.deepEqual(b.sent().slice(1).map(c => c.body.text), ['Nyquest Fusion: Codex script finished a reply.']);
+  assert.deepEqual(b.sent().slice(1).map(c => c.body.text), ['Nyquest Maxwell: Codex script finished a reply.']);
 });
 
-test('a reviewed project command can be approved from Telegram, and a Nyquest Fusion answer closes the card', async t => {
+test('a reviewed project command can be approved from Telegram, and a Nyquest Maxwell answer closes the card', async t => {
   const db = initial();
   db.prefs.telegram = { ...ON };
   const b = bot();
@@ -217,7 +217,7 @@ test('a reviewed project command can be approved from Telegram, and a Nyquest Fu
   ext.decide({ ticket: ext.reviewFor(chat.uuid).ticket, allow: true });
   assert.equal(await local, true);
   await tick();
-  assert.match(b.calls.filter(c => c.method === 'editMessageText').at(-1).body.text, /Approved in Nyquest Fusion$/);
+  assert.match(b.calls.filter(c => c.method === 'editMessageText').at(-1).body.text, /Approved in Nyquest Maxwell$/);
 });
 
 test('command cards show the risk, the command line only by choice, and High risk can only be denied', async () => {
@@ -227,14 +227,14 @@ test('command cards show the risk, the command line only by choice, and High ris
   tg.offer(command(T1, 'high', { command: 'git push origin main', riskWhy: 'publishes or sends work online' }), ok => decided.push(['high', ok]));
   await tick();
   let card = b.sent().at(-1).body;
-  assert.match(card.text, /Risk: High · publishes or sends work online\nHigh risk: approve in Nyquest Fusion, or deny here\./);
+  assert.match(card.text, /Risk: High · publishes or sends work online\nHigh risk: approve in Nyquest Maxwell, or deny here\./);
   assert(!card.text.includes('git push'));
   assert.deepEqual(card.reply_markup.inline_keyboard[0].map(k => k.text), ['Deny']);
   // A forged or stale Approve press is refused and the request stays open.
   b.press('g:a:' + T1);
   await tick();
   assert.deepEqual(decided, []);
-  assert.equal(b.calls.filter(c => c.method === 'answerCallbackQuery').at(-1).body.text, 'High risk: approve in Nyquest Fusion.');
+  assert.equal(b.calls.filter(c => c.method === 'answerCallbackQuery').at(-1).body.text, 'High risk: approve in Nyquest Maxwell.');
   assert(tg.open.has(T1));
   b.press('g:d:' + T1);
   await tick();
@@ -253,7 +253,7 @@ test('command cards show the risk, the command line only by choice, and High ris
   tg.stopAll();
 });
 
-test('the reviewed command card in Nyquest Fusion names the risk, and High risk reaches Telegram as deny-only', async t => {
+test('the reviewed command card in Nyquest Maxwell names the risk, and High risk reaches Telegram as deny-only', async t => {
   const db = initial();
   db.prefs.telegram = { ...ON };
   const b = bot();

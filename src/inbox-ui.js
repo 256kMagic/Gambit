@@ -5,7 +5,7 @@ const inboxUI=(()=>{
   const words={approval:'Needs your approval',compare:'Comparison ready to review',failed:'Did not finish',check:'Check failed',reply:'New reply',update:'Update available'};
   const icons={approval:'shield',compare:'compare',failed:'close',check:'close',reply:'chat',update:'sync'};
   function row(i){
-    const who=i.kind==='compare'?i.ids.map(metalabel).join(', '):i.kind==='update'?'Nyquest Fusion':metalabel(i.id);
+    const who=i.kind==='compare'?i.ids.map(metalabel).join(', '):i.kind==='update'?'Nyquest Maxwell':metalabel(i.id);
     const action=i.kind==='compare'?btn('compare','eye','Review','outline','',i.group):i.kind==='update'?btn('updates','sync','Update','outline'):
       btn('open',i.kind==='approval'?'shield':'chat',i.kind==='approval'?'Review':'Open','outline','',i.uuid);
     return '<div class="inboxRow'+(['failed','check','approval'].includes(i.kind)?' warn':'')+'">'+icon(icons[i.kind])+

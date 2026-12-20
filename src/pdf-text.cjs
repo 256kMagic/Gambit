@@ -1,7 +1,7 @@
 'use strict';
 // PDF text without the optional Python tools (0.41). The vendored PDF.js runs
 // in a separate Node process (Gambit.exe with ELECTRON_RUN_AS_NODE), so a
-// large or hostile PDF cannot stall Nyquest Fusion: it has a memory cap, a time limit
+// large or hostile PDF cannot stall Nyquest Maxwell: it has a memory cap, a time limit
 // and no network, never evaluates font code, and returns only text as JSON.
 const { spawn } = require('node:child_process');
 const path = require('node:path');
@@ -62,10 +62,10 @@ const MESSAGES = {
   PASSWORD: 'This PDF is password-protected. Open it in the PDF viewer to read it.',
   UNREADABLE: 'This PDF could not be read. Open it in the PDF viewer instead.',
   TIMEOUT: 'This PDF took too long to read. Open it in the PDF viewer instead.',
-  FAILED: 'Nyquest Fusion could not read the text of this PDF.'
+  FAILED: 'Nyquest Maxwell could not read the text of this PDF.'
 };
 
-// In Nyquest Fusion: extract text from a local PDF. Resolves {pages, read, text, empty, truncated}.
+// In Nyquest Maxwell: extract text from a local PDF. Resolves {pages, read, text, empty, truncated}.
 function extract(file, { signal, timeout = TIME_MS, exe = process.execPath, run = spawn } = {}) {
   return new Promise((resolve, reject) => {
     if (typeof file !== 'string' || !path.isAbsolute(file)) return reject(Error(MESSAGES.FAILED));

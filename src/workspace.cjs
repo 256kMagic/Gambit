@@ -26,7 +26,7 @@ function folderKey(folder){
     return createHash('sha256').update(JSON.stringify([name,String(stat.dev),String(stat.ino),String(stat.birthtimeNs)])).digest('hex');
   }catch{return;}
 }
-// API assistants read and edit through Nyquest Fusion's project tools. They have no
+// API assistants read and edit through Nyquest Maxwell's project tools. They have no
 // shell of their own, so Full access means Project edits for them.
 function levelFor(db,chat){
   const key=folderKey(chat.folder),value=key&&chat.accessByFolder?.[key];

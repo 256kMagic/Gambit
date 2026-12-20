@@ -1,7 +1,7 @@
 'use strict';
 // Continue on another assistant (0.34). Off until the user lists fallbacks in
 // Settings. When a reply is refused for a usage, rate or credit limit and
-// nothing ran (no file changes, no tool calls), Nyquest Fusion sends the same request
+// nothing ran (no file changes, no tool calls), Nyquest Maxwell sends the same request
 // in the same chat to the next assistant in the list that is set up, not near
 // its own limit, and allowed to spend. Each assistant is tried at most once.
 const { agents, labels, providers } = require('./core.cjs');

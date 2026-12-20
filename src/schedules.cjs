@@ -1,6 +1,6 @@
 'use strict';
 // Scheduled tasks: a saved prompt that an assistant answers on a schedule.
-// Runs are read-only by design: no file edits, commands through Nyquest Fusion, MCP
+// Runs are read-only by design: no file edits, commands through Nyquest Maxwell, MCP
 // tools or conversation history. Each run is a fresh request with the saved
 // prompt, so its cost stays predictable. Results go to the task's own chat.
 // A run is skipped, never queued, when its limits or the provider's would be
@@ -100,7 +100,7 @@ class Scheduler {
     const due = (this.db.schedules || []).filter(t => t.enabled && t.next && t.next <= now && !this.running.has(t.id));
     for (const task of due) {
       if (now - task.next > CATCH_UP) {
-        task.last = { at: now, status: 'skipped', note: 'Nyquest Fusion was closed at the scheduled time.' };
+        task.last = { at: now, status: 'skipped', note: 'Nyquest Maxwell was closed at the scheduled time.' };
         task.next = nextRun(task, now);
         this.host.save();
         continue;
@@ -218,13 +218,13 @@ class Scheduler {
 }
 
 // Keep only well-formed tasks from a saved profile. A run that was going
-// when Nyquest Fusion closed is recorded as interrupted and is not repeated.
+// when Nyquest Maxwell closed is recorded as interrupted and is not repeated.
 function restore(db, now = Date.now()) {
   if (!Array.isArray(db.schedules)) { delete db.schedules; return; }
   db.schedules = db.schedules.filter(t => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.prompt === 'string' &&
     providers.includes(t.provider) && (t.every ? Number.isInteger(t.every) : Array.isArray(t.days) && typeof t.at === 'string')).slice(0, MAX);
   for (const t of db.schedules) {
-    if (t.last?.status === 'running') t.last = { at: t.last.at, status: 'interrupted', note: 'Nyquest Fusion closed during this run.' };
+    if (t.last?.status === 'running') t.last = { at: t.last.at, status: 'interrupted', note: 'Nyquest Maxwell closed during this run.' };
     if (t.enabled && !t.next) t.next = nextRun(t, now);
   }
 }

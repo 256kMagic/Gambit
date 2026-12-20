@@ -16,7 +16,7 @@ const branchUI=(()=>{
       return modal('Work on a branch','<p>Give this chat its own copy of the repository on a new branch. The agent edits that copy, so other chats and your own checkout are not touched. When you are happy with the result, merge it into your branch.</p>'+
         '<p>The branch starts from your current commit'+(info.repo.branch?' on <b>'+esc(info.repo.branch)+'</b>':'')+'. '+
         (info.repo.dirty?'<b>'+plural(info.repo.dirty,'uncommitted change')+' in your folder will not be included.</b> Commit them first if the agent needs them.':'Your folder has no uncommitted changes.')+'</p>'+
-        '<p>The branch folder is kept in Nyquest Fusion’s profile folder. Undo snapshots and Review keep working there.</p>',
+        '<p>The branch folder is kept in Nyquest Maxwell’s profile folder. Undo snapshots and Review keep working there.</p>',
         btn('dismiss','','Cancel','outline')+btn('branchCreate','branch','Start branch','primary'));
     }
     const w=info.worktree,s=info.status;
@@ -28,7 +28,7 @@ const branchUI=(()=>{
       '<div><small>Merges into</small><strong>'+esc(s.into||'(no branch)')+'</strong><small>'+(s.intoDirty?plural(s.intoDirty,'uncommitted change')+' in your folder':'Your folder is clean')+'</small></div>'+
       '<div><small>Started from</small><strong>'+esc(s.baseBranch||'detached HEAD')+'</strong><small>'+esc(w.base.slice(0,9))+'</small></div></div>'+
       fileList(s.files,s.fileCount)+
-      '<label>Commit message for uncommitted changes<input id="branchMessage" maxlength="4000" value="'+esc('Nyquest Fusion: '+state.chat.title)+'"></label>'+
+      '<label>Commit message for uncommitted changes<input id="branchMessage" maxlength="4000" value="'+esc('Nyquest Maxwell: '+state.chat.title)+'"></label>'+
       '<p><b>Merge</b> commits any uncommitted work on the branch with your git name and hooks, then merges it into <b>'+esc(s.into||'your branch')+'</b> if git finds no conflicts. Nothing is pushed. '+
       '<b>Keep branch</b> removes the branch folder and returns this chat to your project folder, keeping the branch for later. <b>Discard</b> deletes the folder and the branch.</p>'+
       (s.intoDirty?'<div class="notice warn">Commit or stash the changes in your project folder before merging.</div>':'')+

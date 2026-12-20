@@ -1,7 +1,7 @@
 'use strict';
 const { validRequestImages } = require('./images.cjs');
 
-// All transport stays in the main process. Conversations belong to Nyquest Fusion.
+// All transport stays in the main process. Conversations belong to Nyquest Maxwell.
 const defaults = {
   nyquest: { model: 'nyquest/auto', baseUrl: 'https://api.nyquest.ai/v1', keyEnv: 'NYQUEST_PAT' },
   openai: { model: 'gpt-6.3-astra', baseUrl: 'https://api.openai.com/v1', keyEnv: 'OPENAI_API_KEY' },
@@ -75,7 +75,7 @@ const rules = {
     [/^claude-opus-4-5$/, basic, 'high']
   ],
   local: [[/^gpt-oss(?::20b|:120b|:latest)?$/, basic]],
-  // Grok reasons on its own; Nyquest Fusion sends no effort setting it isn't sure of.
+  // Grok reasons on its own; Nyquest Maxwell sends no effort setting it isn't sure of.
   xai: []
 };
 

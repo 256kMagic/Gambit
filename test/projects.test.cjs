@@ -19,7 +19,7 @@ function fixture(t) {
     assert.match(path.basename(scratch.path), /^project-test-[a-z0-9]{6}$/i);
     scratch.remove();
   });
-  const root = join(scratch.path, 'My work', 'Nyquest Fusion');
+  const root = join(scratch.path, 'My work', 'Nyquest Maxwell');
   const dir = createProject(root, 'Atlas 🗺');
   const other = join(scratch.path, 'Unrelated');
   fs.mkdirSync(other);
@@ -95,7 +95,7 @@ test('path components reject traversal, devices, alternate streams and invalid W
     assert.throws(() => createProject(root, name), undefined, String(name));
   }
   for (const name of ['relative', '.', '..', 'C:relative', '\\\\server\\folder', '//server/share',
-    '\\\\?\\C:\\x', '\\\\.\\NUL', dir + ':stream', dir + path.sep + '..' + path.sep + 'Nyquest Fusion']) {
+    '\\\\?\\C:\\x', '\\\\.\\NUL', dir + ':stream', dir + path.sep + '..' + path.sep + 'Nyquest Maxwell']) {
     assert.throws(() => verifySource(name));
   }
   for (const area of ['Source/../Docs', '../', 'constructor', '__proto__', 'Brief.md', ['Docs'], null]) {

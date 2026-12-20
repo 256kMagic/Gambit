@@ -31,7 +31,7 @@ assert(/^\d+\.\d+\.\d+$/.test(version));
 assert.equal(version, require('../package.json').version, 'dist/Gambit is not built from this version. Run npm run build.');
 require('./release-guard.cjs').check(version, { stage: 'prepare' });
 const stage = path.join(dist, 'setup-'+(version === '0.17.3' ? '64fcf4b' : version));
-const output = path.join(dist,'release','Nyquest-Fusion-Setup-'+version+'-x64.exe');
+const output = path.join(dist,'release','Nyquest-Maxwell-Setup-'+version+'-x64.exe');
 const digest = name => crypto.createHash('sha256').update(fs.readFileSync(path.join(payload,name))).digest('hex').toUpperCase();
 const targetExe = digest('Gambit.exe'), targetAsar = digest('resources/app.asar');
 if (version === '0.17.3') {
@@ -44,15 +44,15 @@ const extra = {
   '0.17.5': 'Each assistant continues its own session, and replies list the files they changed. ',
   '0.17.6': 'Attach pictures to messages, and send without a review popup. ',
   '0.18.0': 'Review and undo the changes from each agent reply. ',
-  '0.18.1': 'Update Nyquest Fusion from Settings. ',
+  '0.18.1': 'Update Nyquest Maxwell from Settings. ',
   '0.19.0': 'Comment on changes, ask another assistant to review, and commit. ',
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
-  '0.48.0': 'Gambit is now Nyquest Fusion, with a new logo in every theme. ',
+  '0.48.0': 'Gambit is now Nyquest Maxwell, with a new logo in every theme. ',
   '0.47.0': 'One-click updates that reopen where you left off, and a calmer layout. ',
   '0.46.0': 'Easy swarms from any chat, with presets and one-click merges. ',
-  '0.45.0': 'Nyquest Fusion is open source under the Apache License 2.0. ',
+  '0.45.0': 'Nyquest Maxwell is open source under the Apache License 2.0. ',
   '0.44.0': 'Grok Build can read attached pictures. ',
   '0.43.0': 'Project memory for every assistant in a folder. ',
   '0.42.0': 'Pictures inside Word files, shown and ready to attach. ',
@@ -62,26 +62,26 @@ const extra = {
   '0.38.0': 'Preview local dev servers and attach screenshots. ',
   '0.37.0': 'Ctrl + K search and commands, and code highlighting. ',
   '0.36.0': 'Grok Build joins as a coding assistant. ',
-  '0.35.0': 'Open Office, Markdown, CSV and PDF files without extra tools, and the Nyquest Fusion viewer for links. ',
+  '0.35.0': 'Open Office, Markdown, CSV and PDF files without extra tools, and the Nyquest Maxwell viewer for links. ',
   '0.34.1': 'Keep working and send updates while a reply runs. ',
-  '0.34.0': 'Nyquest Fusion can continue on another assistant at a limit. ',
+  '0.34.0': 'Nyquest Maxwell can continue on another assistant at a limit. ',
   '0.33.0': 'Tasks from Telegram and one Inbox. ',
   '0.32.0': 'Compare assistants side by side on separate branches. ',
-  '0.31.0': 'Nyquest Fusion checks the project after edits. ',
+  '0.31.0': 'Nyquest Maxwell checks the project after edits. ',
   '0.30.0': 'Summaries keep long chats sharp. ',
   '0.29.0': 'API assistants can read and edit your project. ',
-  '0.28.0': 'Setup asks before replacing shortcuts to a portable Nyquest Fusion. ',
-  '0.27.0': 'Grok joins Nyquest Fusion as an API connection. ',
+  '0.28.0': 'Setup asks before replacing shortcuts to a portable Nyquest Maxwell. ',
+  '0.27.0': 'Grok joins Nyquest Maxwell as an API connection. ',
   '0.26.1':'Install and sign in to Claude Code and Antigravity from Connections. ',
   '0.26.0':'Codex and Claude Code reach reviewed tools directly, up to 50 calls per reply. ',
-  '0.25.2':'Telegram cards show each command’s risk, and High-risk commands are approved only in Nyquest Fusion. ',
+  '0.25.2':'Telegram cards show each command’s risk, and High-risk commands are approved only in Nyquest Maxwell. ',
   '0.25.1': 'Scheduled tasks and Telegram approvals. ',
   '0.25.0': 'Scheduled tasks. ',
   '0.24.0': 'Approve tool calls from another device. ',
   '0.23.0': 'Swarms that work on git branches. ',
   '0.22.0': 'Work on a branch for parallel chats. ',
   '0.21.0': 'Spending estimates and dollar limits. ',
-  '0.20.2': 'Close and update waits for Nyquest Fusion to close fully. ',
+  '0.20.2': 'Close and update waits for Nyquest Maxwell to close fully. ',
 }[version] || '';
 const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
 const defines = {version, output, plugins, payload, targetExe, targetAsar, sizeKiB, extra};

@@ -1,5 +1,5 @@
 'use strict';
-// Nyquest Fusion reopens at the size and place it closed, including after an update.
+// Nyquest Maxwell reopens at the size and place it closed, including after an update.
 // window.json in the profile folder holds only numbers, never chat content.
 const fs = require('node:fs');
 const path = require('node:path');

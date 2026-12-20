@@ -45,7 +45,7 @@ test('broken files, slow reads and stops end with a clear message', async t => {
   await assert.rejects(pending, { name: 'AbortError' });
 });
 
-test('the helper gets only the file path and system root, never Nyquest Fusion’s environment', async () => {
+test('the helper gets only the file path and system root, never Nyquest Maxwell’s environment', async () => {
   let seen;
   const run = (exe, args, options) => {
     seen = { exe, args, options };

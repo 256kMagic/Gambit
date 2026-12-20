@@ -62,7 +62,7 @@ function readText(file, maxBytes) {
 function keyFor(chat, p, model, tool) {
   return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id)])).digest('hex');
 }
-// A CLI's own session only stays in step with the Nyquest Fusion transcript while
+// A CLI's own session only stays in step with the Nyquest Maxwell transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
 // Any other change, a turn from another provider, a pasted reply, a failure
 // or a branch starts a new session from the full transcript.
@@ -80,7 +80,7 @@ class Host {
     this.store = new ProfileStore({ dir, profile: this.profile, vault });
     this.blank = path.join(dir, 'work');
     fs.mkdirSync(this.blank, { recursive: true });
-    check(vault.isEncryptionAvailable(), 'Windows encryption is unavailable. Nyquest Fusion needs the local Windows user profile.');
+    check(vault.isEncryptionAvailable(), 'Windows encryption is unavailable. Nyquest Maxwell needs the local Windows user profile.');
     this.recovered = null;
     this.db = this.load();
     // Drop spending settings a damaged or hand-edited profile cannot use.
@@ -121,7 +121,7 @@ class Host {
     if (this.db.telegramChat !== undefined && !this.db.threads.some(t => t.uuid === this.db.telegramChat)) delete this.db.telegramChat;
     this.tasks = new RemoteTasks(this);
     this.remote.onMessage = text => this.tasks.message(text);
-    // Say once that Nyquest Fusion was updated, however it was installed. A new profile is not an update.
+    // Say once that Nyquest Maxwell was updated, however it was installed. A new profile is not an update.
     const previous = this.db.prefs.lastVersion;
     if (previous !== version) {
       if (previous || this.db.threads.some(t => t.turns.length)) this.updated = { from: previous || '', version };
@@ -328,7 +328,7 @@ class Host {
     report.contextOnly=contextOnly;
     // buildCopy is supplied internally by the isolated reader build only.
     report.accessLevel=contextOnly?'read':buildCopy&&chat.formatBuild&&chat.folder&&chat.id==='codex'?'edit':workspace.access(this).accessLevel;
-    // API assistants work on a linked project through Nyquest Fusion's project tools.
+    // API assistants work on a linked project through Nyquest Maxwell's project tools.
     report.projectTools=!agents.includes(chat.id)&&chat.folder&&!contextOnly&&!tool&&this.db.prefs.apiProjectTools!==false?report.accessLevel:'';
     report.commandReview=!contextOnly && (reviewAgents.includes(chat.id)||report.projectTools==='edit') && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
@@ -605,7 +605,7 @@ class Host {
     }
     return this.view();
   }
-  // A picture from Nyquest Fusion itself, such as a preview screenshot, for a chat's next message.
+  // A picture from Nyquest Maxwell itself, such as a preview screenshot, for a chat's next message.
   attachPicture(uuid,bytes,name){
     const chat=this.db.threads.find(t=>t.uuid===uuid);
     check(chat,'Chat not found.');
@@ -968,7 +968,7 @@ class Host {
             await this.cli.launchLogin({ id, cwd: this.blank });
           } else if (op === 'install') {
             // Install in a visible WinGet window, look again, then open the CLI's own sign-in.
-            check(id === 'claude' || id === 'antigravity' || id === 'grok', 'Nyquest Fusion can install Claude Code, Antigravity and Grok Build.');
+            check(id === 'claude' || id === 'antigravity' || id === 'grok', 'Nyquest Maxwell can install Claude Code, Antigravity and Grok Build.');
             check(!this.clis[id]?.available, labels[id] + ' is already installed.');
             await this.cli.launchInstall({ id });
             await this.scan();

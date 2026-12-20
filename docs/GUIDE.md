@@ -1,6 +1,6 @@
-# Nyquest Fusion user guide
+# Nyquest Maxwell user guide
 
-Everything in Nyquest Fusion, step by step. For a quick tour with screenshots, see the [README](../README.md). For installing from source, see [Windows setup](../SETUP.md).
+Everything in Nyquest Maxwell, step by step. For a quick tour with screenshots, see the [README](../README.md). For installing from source, see [Windows setup](../SETUP.md).
 
 ## Tool reference
 
@@ -8,7 +8,7 @@ Everything in Nyquest Fusion, step by step. For a quick tour with screenshots, s
 
 | Location | Entries | Operation |
 |---|---:|---|
-| Nyquest Fusion | 26 | Conversation, context, model, browser and appearance actions. Includes Create and three [Google media tools](../Google-Media.md) with account and API options. |
+| Nyquest Maxwell | 26 | Conversation, context, model, browser and appearance actions. Includes Create and three [Google media tools](../Google-Media.md) with account and API options. |
 | [Shared chat](../API-TOOLS.md) | 5 | OpenAI or Claude API web search and code execution, plus Nyquest live web data. Requires the relevant API connection and a compatible model. Review costs and context before sending. |
 | [Terminal](../CLI-TOOLS.md) | 247 | 178 command drafts and 69 manual guides. Insert places the command in an interactive CLI. You decide when to press Enter. |
 | [Web app](../WEB-TOOLS.md) | 117 | 80 shortcuts to specific pages and 37 guides to features within provider menus. Some use the same URL. |
@@ -34,8 +34,8 @@ Send your first request. While it runs, choose **+** or **Ctrl + N** for a new c
 | Review an MCP action | Select the tab marked **Review**. Only the requesting chat can approve the call. **Review later** leaves it waiting until its approval expires. |
 | Cancel one reply | Open its tab and click **Stop**. The prompt returns to that chat. Other chats continue. |
 | Add to a running reply | Type while it works and choose **Send next** or press **Enter**. The message sends when the reply finishes; **Edit** takes it back. If the reply fails, it returns to the message box. |
-| Change direction | Type your update and choose **Stop & send**. Nyquest Fusion stops the reply and sends your update with the original request, what the assistant had written so far and any files it changed. |
-| Use Nyquest Fusion during a reply | Settings, themes, Telegram, Usage, the Inbox, notes, pictures, attachments and other chats all work. Only switching the running chat's assistant or model, or changing its folder, access or undo history, waits until you stop it or it finishes. |
+| Change direction | Type your update and choose **Stop & send**. Nyquest Maxwell stops the reply and sends your update with the original request, what the assistant had written so far and any files it changed. |
+| Use Nyquest Maxwell during a reply | Settings, themes, Telegram, Usage, the Inbox, notes, pictures, attachments and other chats all work. Only switching the running chat's assistant or model, or changing its folder, access or undo history, waits until you stop it or it finishes. |
 | Close a finished tab | Click **×** or press **Ctrl + W**. Reopen it from Conversations or **Ctrl + K**. |
 
 Each conversation keeps its own transcript, notes, attachments, drafts, model choices, agent access and tool selections. A new chat inside a shared project retains its folder and brief. Already dispatched requests keep their original permissions, so avoid assigning overlapping edits to the same files. For a team with separate work folders, use [Swarm](../PROJECTS-AND-SWARMS.md).
@@ -44,16 +44,16 @@ Each conversation keeps its own transcript, notes, attachments, drafts, model ch
 
 **Inbox** in the sidebar shows a count of what needs you: approvals waiting in any chat, replies that finished in a chat you were not looking at, replies whose [check](#check-after-edits) failed or that did not finish, [comparisons](#compare-assistants) whose assistants have all finished, and an available update. Approvals come first. **Open** or **Review** takes you there. **Mark all read** clears finished replies; approvals and comparisons stay until you answer or end them.
 
-The app restores recent tabs on restart. Closing Nyquest Fusion while requests are running asks whether to stop all of them. Interrupted prompts return as drafts and never resend automatically. Guided planning, swarm runs and media generation use their own foreground controls. Existing background chat requests can finish during those operations. In [Browser](../WEB-TOOLS.md), press **Ctrl + N** to open the current service again in a separate tab.
+The app restores recent tabs on restart. Closing Nyquest Maxwell while requests are running asks whether to stop all of them. Interrupted prompts return as drafts and never resend automatically. Guided planning, swarm runs and media generation use their own foreground controls. Existing background chat requests can finish during those operations. In [Browser](../WEB-TOOLS.md), press **Ctrl + N** to open the current service again in a separate tab.
 
 ## Choose a model and reasoning effort
 
 At the top of the message box, click **Model** beside the assistant's name. Search the list, enter a custom model ID or choose **Use default**. Open **Effort** on the right to choose how much reasoning the assistant should use. **Auto · Medium** means the model reports Medium as its default. Higher settings can take longer and use more of your allowance.
 
-Nyquest Fusion remembers model and effort per assistant in each chat. Your latest selection also sets the default for new chats. Switching back to an existing conversation restores its choices. Choosing an explicit effort also selects a specific model. Changing models resets incompatible levels to **Auto**. Set [agent access](#agent-access) separately.
+Nyquest Maxwell remembers model and effort per assistant in each chat. Your latest selection also sets the default for new chats. Switching back to an existing conversation restores its choices. Choosing an explicit effort also selects a specific model. Changing models resets incompatible levels to **Auto**. Set [agent access](#agent-access) separately.
 
 - Codex and Antigravity get their lists from the installed tools. Claude Code lists 13 [versioned model IDs](https://platform.claude.com/docs/en/about-claude/model-deprecations) before four aliases. Selecting an exact version pins it. Aliases can change. Model access, overrides and any additional credits depend on your account. The Claude API picker takes its list from the account after a successful model check. Choose a model first if the CLI default is unknown.
-- Nyquest Auto chooses the route. Select a compatible OpenAI route for manual effort. API and local models show effort levels where Nyquest Fusion knows the setting. Unknown models use **Auto**.
+- Nyquest Auto chooses the route. Select a compatible OpenAI route for manual effort. API and local models show effort levels where Nyquest Maxwell knows the setting. Unknown models use **Auto**.
 - The settings apply to the next shared-chat message and to newly opened native terminals. An existing terminal and a site under **Browser** have their own controls.
 
 ## Connect the services
@@ -63,16 +63,16 @@ Nyquest Fusion remembers model and effort per assistant in each chat. Your lates
 | **Codex** | Uses the Codex app from the Microsoft Store (or an npm install) and the sign-in made on this PC, including ChatGPT sign-in. Direct **OpenAI API** requests use a separate API key. For the ChatGPT website choose **Browser → ChatGPT**. |
 | **Claude** | If Claude Code is missing, choose **Connections → Claude → Install and sign in**. Otherwise choose **Sign in** and complete the Claude Code sign-in. Return to **Check sign-in**. A Claude Desktop session can be separate. **Claude API** uses an Anthropic key. |
 | **Antigravity** | Uses Google's `agy` CLI. If it is missing, choose **Connections → Antigravity → Install and sign in**. The CLI uses its Google sign-in. The web panel and native CLI offer different features. |
-| **Grok Build** | xAI's coding CLI, `grok`, as a fourth coding assistant next to Codex, Claude Code and Antigravity. If it is missing, choose **Connections → Grok Build → Install and sign in**: Nyquest Fusion installs WinGet package `xAI.GrokBuild` and opens `grok login`, which signs in with your Grok account (SuperGrok or X Premium+). If `XAI_API_KEY` is set in your environment, Grok Build uses it instead, billed per token by xAI; Nyquest Fusion passes that key only to Grok Build. **Read only** gives it read, search and list tools; **Project edits** adds editing and new files; **Full access** adds commands and web fetch. Nyquest Fusion sets this with Grok's tool list and explicit allow and deny rules, which win over the Claude Code permission rules Grok would otherwise import. For Nyquest Fusion's runs, Grok's import of Claude and Cursor skills, rules, instruction files, MCP servers and hooks is turned off, and MCP tools and subagents are always denied; your own Grok, Claude and Cursor settings are unchanged. If Grok says it did something its access level did not allow, Nyquest Fusion adds a note under the reply. It continues its own session between messages. Pictures you attach are sent to it in a private temporary prompt file (0.44.0). |
+| **Grok Build** | xAI's coding CLI, `grok`, as a fourth coding assistant next to Codex, Claude Code and Antigravity. If it is missing, choose **Connections → Grok Build → Install and sign in**: Nyquest Maxwell installs WinGet package `xAI.GrokBuild` and opens `grok login`, which signs in with your Grok account (SuperGrok or X Premium+). If `XAI_API_KEY` is set in your environment, Grok Build uses it instead, billed per token by xAI; Nyquest Maxwell passes that key only to Grok Build. **Read only** gives it read, search and list tools; **Project edits** adds editing and new files; **Full access** adds commands and web fetch. Nyquest Maxwell sets this with Grok's tool list and explicit allow and deny rules, which win over the Claude Code permission rules Grok would otherwise import. For Nyquest Maxwell's runs, Grok's import of Claude and Cursor skills, rules, instruction files, MCP servers and hooks is turned off, and MCP tools and subagents are always denied; your own Grok, Claude and Cursor settings are unchanged. If Grok says it did something its access level did not allow, Nyquest Maxwell adds a note under the reply. It continues its own session between messages. Pictures you attach are sent to it in a private temporary prompt file (0.44.0). |
 | **Grok** | Under **Connections → Grok API**, paste an xAI API key from the [xAI console](https://docs.x.ai/developers/api-reference) and choose **Save & check** to list the models your key can use. Requests go only to `https://api.x.ai/v1` and are billed per token by xAI. Hosted web search and code tools are not offered for Grok yet. |
 | **Nyquest** | Under **Connections → Nyquest**, enter a [personal API token](https://docs.nyquest.ai/developer-api/openai-compatibility) and choose **Save & check**. Leave the model blank for `nyquest/auto`. |
-| **Local model** | Select via the assistant menu next to **Model**. Supply a running OpenAI-compatible loopback server and installed model ID. The default is `http://127.0.0.1:11434/v1` and `llama3.2`. Nyquest Fusion includes no model weights. Check your server's own routing to ensure local inference. |
+| **Local model** | Select via the assistant menu next to **Model**. Supply a running OpenAI-compatible loopback server and installed model ID. The default is `http://127.0.0.1:11434/v1` and `llama3.2`. Nyquest Maxwell includes no model weights. Check your server's own routing to ensure local inference. |
 
 API connections use saved keys or `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `NYQUEST_PAT` and optionally `LOCAL_API_KEY`. Enter keys only in Connections. **Save & check** requests the model list. This checks connectivity and listing access. It does not prove the account can generate with the selected model. Use **Model** above the message field to match account access. Direct API calls may incur charges. CLIs use their own authentication and billing settings, including their respective environment variables.
 
 ## What goes with a handoff
 
-**Preview handoff** shows the exact text Nyquest Fusion supplies. The provider's CLI can add its own instructions and read project files. Use **Pinned notes** for non-negotiable decisions, current status and the next step. Pin a useful reply with its pin icon. Attached text files are snapshots. Remove and reattach them after edits.
+**Preview handoff** shows the exact text Nyquest Maxwell supplies. The provider's CLI can add its own instructions and read project files. Use **Pinned notes** for non-negotiable decisions, current status and the next step. Pin a useful reply with its pin icon. Attached text files are snapshots. Remove and reattach them after edits.
 
 | Item | Limit in this build |
 |---|---|
@@ -82,15 +82,15 @@ API connections use saved keys or `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `NYQUES
 | Chat imports | 32 MiB per file. Supported structured imports select visible text and exclude tool payloads. Plain text is included verbatim. |
 | Outgoing text | 64,000, 128,000 or 256,000 characters, chosen in **Settings**. Local models get less, to fit the context window set in **Settings** (8,192 tokens unless you change it). The preview shows an estimate of the tokens. |
 
-When history grows, Nyquest Fusion prioritizes notes, attached files, the original goal and recent turns. It labels excerpts and reports the number of omitted turns before sending. The original transcript remains local. Pin a missing decision before continuing. A repeated long history can increase provider token usage.
+When history grows, Nyquest Maxwell prioritizes notes, attached files, the original goal and recent turns. It labels excerpts and reports the number of omitted turns before sending. The original transcript remains local. Pin a missing decision before continuing. A repeated long history can increase provider token usage.
 
-**Summarize earlier turns** in the preview, or `/compact` in the message box, asks the chat’s current assistant to summarize everything except the last two turns, with no tools and no project access. The request counts toward usage and spending like a reply. Later handoffs send the summary in place of those turns. The preview shows the summary and can remove it. Nyquest Fusion stops using a summary if any turn it covers changes.
+**Summarize earlier turns** in the preview, or `/compact` in the message box, asks the chat’s current assistant to summarize everything except the last two turns, with no tools and no project access. The request counts toward usage and spending like a reply. Later handoffs send the summary in place of those turns. The preview shows the summary and can remove it. Nyquest Maxwell stops using a summary if any turn it covers changes.
 
-If the project folder has `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in its root, Nyquest Fusion adds it to the handoff for an assistant that would not read it itself: Claude Code gets `AGENTS.md` when there is no `CLAUDE.md`, Codex gets `CLAUDE.md` when there is no `AGENTS.md`, and API assistants with project tools get the first file found. Up to 32 KB is included, marked as instructions that grant no permissions. Antigravity keeps its own rules.
+If the project folder has `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` in its root, Nyquest Maxwell adds it to the handoff for an assistant that would not read it itself: Claude Code gets `AGENTS.md` when there is no `CLAUDE.md`, Codex gets `CLAUDE.md` when there is no `AGENTS.md`, and API assistants with project tools get the first file found. Up to 32 KB is included, marked as instructions that grant no permissions. Antigravity keeps its own rules.
 
 ## Agent access
 
-Choose a trusted local folder in **Projects**, select an assistant, then click the access level beside the composer. Nyquest Fusion remembers your choice for that chat and folder across assistant switches, tab changes and restarts. Returning to a folder restores its choice. A replacement folder at the same path starts read-only.
+Choose a trusted local folder in **Projects**, select an assistant, then click the access level beside the composer. Nyquest Maxwell remembers your choice for that chat and folder across assistant switches, tab changes and restarts. Returning to a folder restores its choice. A replacement folder at the same path starts read-only.
 
 | Level | What the agent can request |
 |---|---|
@@ -104,47 +104,47 @@ With **Full access**, Codex gets search and network access in its workspace-writ
 
 ### Check after edits
 
-Click the access level beside the message box and enter **Check after edits**, such as `npm test` or `dotnet test`. It is saved for that folder. When a reply changes files there, Nyquest Fusion runs the check in the chat’s working folder (its branch folder when it has one), for up to 10 minutes, and shows **Check passed** or **Check failed** under the reply, with the last 4,000 characters of output.
+Click the access level beside the message box and enter **Check after edits**, such as `npm test` or `dotnet test`. It is saved for that folder. When a reply changes files there, Nyquest Maxwell runs the check in the chat’s working folder (its branch folder when it has one), for up to 10 minutes, and shows **Check passed** or **Check failed** under the reply, with the last 4,000 characters of output.
 
-- With **Full access**, the check runs by itself. With **Project edits**, Nyquest Fusion asks first on the usual approval card, which Telegram can answer, because the check runs code the assistant may have just changed, such as a test file.
+- With **Full access**, the check runs by itself. With **Project edits**, Nyquest Maxwell asks first on the usual approval card, which Telegram can answer, because the check runs code the assistant may have just changed, such as a test file.
 - **When the check fails** can show the result and let you decide, or send the failure back to the same assistant up to three times. Automatic rounds happen only while the chat is open, and start again when you write. **Ask … to fix** puts the failure in the message box for you to review and send.
 - **Stop** during a check ends the check and keeps the reply.
 - The check never runs for a reply that changed nothing.
 
 ### API assistants
 
-OpenAI, Anthropic, Grok, Nyquest and local models use Nyquest Fusion’s project tools for the chat’s linked folder, or its branch folder when the chat [works on a branch](#work-on-a-branch). They have no shell of their own, so **Full access** works like **Project edits** for them.
+OpenAI, Anthropic, Grok, Nyquest and local models use Nyquest Maxwell’s project tools for the chat’s linked folder, or its branch folder when the chat [works on a branch](#work-on-a-branch). They have no shell of their own, so **Full access** works like **Project edits** for them.
 
 | Level | Tools |
 |---|---|
 | **Read only** | `gambit_list_files`, `gambit_read_file` and `gambit_search_files` |
-| **Project edits** | Also `gambit_write_file` and `gambit_edit_file`. Nyquest Fusion saves an undo snapshot first. With **Settings → Let … API assistants request project commands**, also `gambit_run_command`, approved one at a time. |
+| **Project edits** | Also `gambit_write_file` and `gambit_edit_file`. Nyquest Maxwell saves an undo snapshot first. With **Settings → Let … API assistants request project commands**, also `gambit_run_command`, approved one at a time. |
 
-Paths must be relative to the folder. Nyquest Fusion refuses paths outside it, junctions and links that lead outside, `.git` internals, Windows device names, and files that usually hold secrets, such as `.env`, `.npmrc`, `*.pem`, `*.key` and `id_rsa`. Listings and searches skip `node_modules`, build output and those files. A reply can make up to 60 tool calls. The provider receives the file contents the model reads. Turn the tools off with **Settings → Give API assistants project tools**. API chats then send only attached snapshots, as before 0.29.0.
+Paths must be relative to the folder. Nyquest Maxwell refuses paths outside it, junctions and links that lead outside, `.git` internals, Windows device names, and files that usually hold secrets, such as `.env`, `.npmrc`, `*.pem`, `*.key` and `id_rsa`. Listings and searches skip `node_modules`, build output and those files. A reply can make up to 60 tool calls. The provider receives the file contents the model reads. Turn the tools off with **Settings → Give API assistants project tools**. API chats then send only attached snapshots, as before 0.29.0.
 
-If Antigravity stops at a terminal command, check the folder beside the message box. An **(empty)** label means Nyquest Fusion found no entries there. To work on existing code, select the folder that contains it. The command permission applies only to Antigravity requests in a project with **Full access**, including saved choices. Nyquest Fusion leaves the global Antigravity settings alone.
+If Antigravity stops at a terminal command, check the folder beside the message box. An **(empty)** label means Nyquest Maxwell found no entries there. To work on existing code, select the folder that contains it. The command permission applies only to Antigravity requests in a project with **Full access**, including saved choices. Nyquest Maxwell leaves the global Antigravity settings alone.
 
 In a Codex, Claude Code or Antigravity CLI chat, each progress update restarts a 15-minute inactivity timer. Long tasks can keep working while the agent reports progress. A silent command can still time out. Use **Stop** to end a run sooner.
 
 ### Review and undo
 
-Before Codex, Claude Code or Antigravity edits a project, Nyquest Fusion saves a snapshot of the folder. After the reply, a button such as **+12 −3 · 2 files · Review and undo** opens a diff for each file. Revert one part of a file, a whole file or every change from that reply. Nyquest Fusion leaves alone any file that a later reply or you changed since, and says which files it kept. Replies that fail or are stopped after editing get the same option in the error notice.
+Before Codex, Claude Code or Antigravity edits a project, Nyquest Maxwell saves a snapshot of the folder. After the reply, a button such as **+12 −3 · 2 files · Review and undo** opens a diff for each file. Revert one part of a file, a whole file or every change from that reply. Nyquest Maxwell leaves alone any file that a later reply or you changed since, and says which files it kept. Replies that fail or are stopped after editing get the same option in the error notice.
 
-In a git project, snapshots are hidden commits under `refs/gambit/` in that repository. Your branches, staging area, HEAD and files are never changed, and nothing is pushed. In other folders, Nyquest Fusion keeps a separate repository in its profile folder and skips `node_modules` and similar folders. New files over 20 MB are not saved. Snapshots expire after 30 days. Commands such as database changes or deployments cannot be undone this way. Turn snapshots off in **Settings → Save an undo snapshot before agents edit a project**.
+In a git project, snapshots are hidden commits under `refs/gambit/` in that repository. Your branches, staging area, HEAD and files are never changed, and nothing is pushed. In other folders, Nyquest Maxwell keeps a separate repository in its profile folder and skips `node_modules` and similar folders. New files over 20 MB are not saved. Snapshots expire after 30 days. Commands such as database changes or deployments cannot be undone this way. Turn snapshots off in **Settings → Save an undo snapshot before agents edit a project**.
 
 In the same window, click any line to comment on it. **Send comments** puts them in the message box for the same assistant, so you can check them before sending. **Ask another assistant to review** switches the chat to the assistant you pick and drafts a review request with the diff. In a git project, **Commit these changes** commits only this reply's files that are still in place, optionally on a new branch. It uses your git name and runs your hooks. Other staged work stays staged, and nothing is pushed.
 
-Only one chat at a time can edit a project folder. If another chat is already editing it, Nyquest Fusion asks you to wait. Read-only chats in the same folder can still run.
+Only one chat at a time can edit a project folder. If another chat is already editing it, Nyquest Maxwell asks you to wait. Read-only chats in the same folder can still run.
 
 ### Work on a branch
 
-To run several editing chats on one git repository, click the branch button beside the folder and choose **Start branch**. Nyquest Fusion creates a new `gambit/…` branch from your current commit and checks it out in a separate folder inside its profile (a git worktree). That chat's agent reads and edits only there, so other chats and your own checkout are untouched. Uncommitted changes in your folder are not copied, so commit them first if the agent needs them. Undo snapshots and **Review and undo** work in the branch folder too.
+To run several editing chats on one git repository, click the branch button beside the folder and choose **Start branch**. Nyquest Maxwell creates a new `gambit/…` branch from your current commit and checks it out in a separate folder inside its profile (a git worktree). That chat's agent reads and edits only there, so other chats and your own checkout are untouched. Uncommitted changes in your folder are not copied, so commit them first if the agent needs them. Undo snapshots and **Review and undo** work in the branch folder too.
 
 Click the branch button again to see the files and commits on the branch:
 
 | Action | What happens |
 |---|---|
-| **Merge into …** | Commits any uncommitted work on the branch with your git name and hooks, then merges it into the branch checked out in your project folder. Nyquest Fusion first asks git whether the merge would conflict. If it would, nothing changes and Nyquest Fusion lists the files, so you can ask the agent to merge your branch into its own and resolve them. Your folder must have no uncommitted changes to tracked files. |
+| **Merge into …** | Commits any uncommitted work on the branch with your git name and hooks, then merges it into the branch checked out in your project folder. Nyquest Maxwell first asks git whether the merge would conflict. If it would, nothing changes and Nyquest Maxwell lists the files, so you can ask the agent to merge your branch into its own and resolve them. Your folder must have no uncommitted changes to tracked files. |
 | **Keep branch** | Removes the branch folder and returns the chat to your project folder. The branch stays in your repository. |
 | **Discard** | Deletes the branch folder and the branch, including unmerged work. |
 
@@ -152,7 +152,7 @@ Nothing is pushed. A chat with a branch cannot change folders or be deleted unti
 
 ### Compare assistants
 
-To see how different assistants handle the same change, click the compare button beside the branch button, or type `/compare` followed by the task. Choose two or three assistants. Nyquest Fusion creates a chat for each on its own `gambit/…` branch from your current commit, sends them the task at the same time and leaves your current chat open. A notice above the message box shows their progress.
+To see how different assistants handle the same change, click the compare button beside the branch button, or type `/compare` followed by the task. Choose two or three assistants. Nyquest Maxwell creates a chat for each on its own `gambit/…` branch from your current commit, sends them the task at the same time and leaves your current chat open. A notice above the message box shows their progress.
 
 - Each assistant gets the same access as the chat you started from, which must be **Project edits** or **Full access**. Compare never raises access. API assistants need project tools turned on in **Settings**.
 - If the folder has a [check after edits](#check-after-edits), it runs on every branch. Automatic fix rounds run in the background for comparison chats.
@@ -160,7 +160,7 @@ To see how different assistants handle the same change, click the compare button
 - **Keep this one** commits that assistant’s work on its branch with your git name and hooks, merges it into the branch checked out in your project folder if git finds no conflicts, then deletes every comparison branch. **Discard all** deletes them without merging. The chats stay in your history.
 - Each assistant uses its own quota or API credit, so a comparison of three costs about three times as much.
 
-Stopping a request cannot reverse actions already taken outside the project folder. Nyquest Fusion keeps your draft after a failed or interrupted send and never retries automatically, except as you set in [Continue on another assistant](#continue-on-another-assistant). If a task stops, ask the agent to check the files and finish only the remaining work.
+Stopping a request cannot reverse actions already taken outside the project folder. Nyquest Maxwell keeps your draft after a failed or interrupted send and never retries automatically, except as you set in [Continue on another assistant](#continue-on-another-assistant). If a task stops, ask the agent to check the files and finish only the remaining work.
 
 ## Watching usage
 
@@ -172,31 +172,31 @@ Google media has a separate API attempt meter. Website generation draws on the s
 
 ### Continue on another assistant
 
-In **Settings → When an assistant reaches a limit, continue with**, choose up to three assistants in order. It is off until you choose one. When a reply is refused because the assistant reached a usage, rate or credit limit, Nyquest Fusion sends the same request in the same chat to the first assistant in your list that:
+In **Settings → When an assistant reaches a limit, continue with**, choose up to three assistants in order. It is off until you choose one. When a reply is refused because the assistant reached a usage, rate or credit limit, Nyquest Maxwell sends the same request in the same chat to the first assistant in your list that:
 
 - is set up and signed in,
 - is below your usage warning (**Warn when usage reaches**) and within its [spending limit](#spending), and
 - has project tools, if the chat has a project folder.
 
-The reply shows **Continued on … because … reached a limit**. If that assistant reaches a limit too, Nyquest Fusion tries the next one. Each assistant is tried once, then the chat shows the last error and keeps your message as a draft.
+The reply shows **Continued on … because … reached a limit**. If that assistant reaches a limit too, Nyquest Maxwell tries the next one. Each assistant is tried once, then the chat shows the last error and keeps your message as a draft.
 
-Nyquest Fusion switches only when nothing ran: the refused reply made no file changes and used no tools. If it changed files or the undo snapshot is off for a project chat, Nyquest Fusion shows the error instead, so you can check the files first. Other failures, **Stop**, API tool requests and [comparisons](#compare-assistants) never switch. Each assistant uses its own quota or credit.
+Nyquest Maxwell switches only when nothing ran: the refused reply made no file changes and used no tools. If it changed files or the undo snapshot is off for a project chat, Nyquest Maxwell shows the error instead, so you can check the files first. Other failures, **Stop**, API tool requests and [comparisons](#compare-assistants) never switch. Each assistant uses its own quota or credit.
 
 ### Spending
 
 **Usage → Spending** estimates what replies cost from the token counts each assistant reports, including cache reads and writes where the provider reports them. Built-in list prices cover current Claude and OpenAI models as of December 16, 2026. Add or override a model under **Custom prices**, one per line: the model ID, then USD per million input, cached input and output tokens. Replies from a model with no price are counted separately.
 
-- **OpenAI API, Claude API and Nyquest** are billed per token. Set daily and monthly dollar limits. Nyquest Fusion warns at your alert threshold and, if you choose, stops sending to these connections until the limit resets.
+- **OpenAI API, Claude API and Nyquest** are billed per token. Set daily and monthly dollar limits. Nyquest Maxwell warns at your alert threshold and, if you choose, stops sending to these connections until the limit resets.
 - **Codex, Claude Code and Antigravity** sign-ins usually draw on a subscription. Their figure is the API-equivalent value, never a charge, and limits do not apply to them.
 - **Local models** are free.
 
 Totals cover the last 31 days of send attempts, including failed attempts that reported tokens. Project totals add up the saved replies of every chat linked to that folder. These are estimates. Check each provider's billing for actual charges.
 
-Signed-in Codex and Antigravity account limits refresh at startup and every 10 minutes while Nyquest Fusion is running. Use **Fetch limits** for an immediate check. **Settings** can turn off automatic requests and recent local-log readings independently. Local samples cover bounded portions of recent files, may include more than one account and can miss other devices and older sessions. Claude can report percentages during a conversation. Its sampled output tokens alone do not establish a plan limit. An API rate window describes short-term capacity. Check provider billing separately.
+Signed-in Codex and Antigravity account limits refresh at startup and every 10 minutes while Nyquest Maxwell is running. Use **Fetch limits** for an immediate check. **Settings** can turn off automatic requests and recent local-log readings independently. Local samples cover bounded portions of recent files, may include more than one account and can miss other devices and older sessions. Claude can report percentages during a conversation. Its sampled output tokens alone do not establish a plan limit. An API rate window describes short-term capacity. Check provider billing separately.
 
 ### Approve from Telegram
 
-**Settings → Telegram** sends each tool-call and project-command approval to your Telegram as a card with **Approve** and **Deny** buttons. Answer there or in Nyquest Fusion. The first answer wins, and the other card closes. An expired card never approves anything. Nyquest Fusion's own three-minute expiry still applies.
+**Settings → Telegram** sends each tool-call and project-command approval to your Telegram as a card with **Approve** and **Deny** buttons. Answer there or in Nyquest Maxwell. The first answer wins, and the other card closes. An expired card never approves anything. Nyquest Maxwell's own three-minute expiry still applies.
 
 To set it up:
 
@@ -205,27 +205,27 @@ To set it up:
 3. Open your new bot in Telegram and press **Start**.
 4. Choose **Find my chat**, then **Send test**. Turn on **Send approval requests to Telegram** and save.
 
-Use a bot only for Nyquest Fusion. Telegram lets one program at a time read a bot's messages, so a bot that another program or webhook already uses won't work. Nyquest Fusion reports this when it happens. You can also turn on a short message when a reply finishes or fails.
+Use a bot only for Nyquest Maxwell. Telegram lets one program at a time read a bot's messages, so a bot that another program or webhook already uses won't work. Nyquest Maxwell reports this when it happens. You can also turn on a short message when a reply finishes or fails.
 
-The token is stored in Nyquest Fusion's encrypted profile and never shown in the window again. Nyquest Fusion connects only to `api.telegram.org` and opens no network port. While a card is open, it checks Telegram for button presses. It accepts a press only from your own private chat with the bot, for that card, before it expires. Cards include the assistant, whether it is a tool call or a project command, the MCP server and tool name, a project command's risk level, and the expiry. Tool arguments, file paths and message text never leave this PC. Command lines and chat titles are sent only if you choose; chat titles come from your first message. Telegram stores the cards like any other message, and bot messages are not end-to-end encrypted.
+The token is stored in Nyquest Maxwell's encrypted profile and never shown in the window again. Nyquest Maxwell connects only to `api.telegram.org` and opens no network port. While a card is open, it checks Telegram for button presses. It accepts a press only from your own private chat with the bot, for that card, before it expires. Cards include the assistant, whether it is a tool call or a project command, the MCP server and tool name, a project command's risk level, and the expiry. Tool arguments, file paths and message text never leave this PC. Command lines and chat titles are sent only if you choose; chat titles come from your first message. Telegram stores the cards like any other message, and bot messages are not end-to-end encrypted.
 
-The risk level is a cautious hint, not a sandbox. **Low** is only for plain read-only commands such as `git status` or `rg`. **High** covers deleting files, pushing or publishing, rewriting git history, network access, running downloaded or encoded code, stopping processes and changing system settings. Everything else is **Medium**. A High-risk command shows only **Deny** on Telegram and can be approved only in Nyquest Fusion.
+The risk level is a cautious hint, not a sandbox. **Low** is only for plain read-only commands such as `git status` or `rg`. **High** covers deleting files, pushing or publishing, rewriting git history, network access, running downloaded or encoded code, stopping processes and changing system settings. Everything else is **Medium**. A High-risk command shows only **Deny** on Telegram and can be approved only in Nyquest Maxwell.
 
 ### Tasks from Telegram
 
-Turn on **Take tasks from Telegram and send their replies back** in **Settings → Telegram**. While Nyquest Fusion is running, any text you send to your bot goes to one Nyquest Fusion chat, the **Telegram** chat, as if you typed it there. Nyquest Fusion answers *“Codex is working on it.”* and, when the reply finishes, sends it back with the [check](#check-after-edits) result when there is one. Long replies are split into up to four messages; the rest stays in Nyquest Fusion. Approvals for that chat arrive as cards, as above.
+Turn on **Take tasks from Telegram and send their replies back** in **Settings → Telegram**. While Nyquest Maxwell is running, any text you send to your bot goes to one Nyquest Maxwell chat, the **Telegram** chat, as if you typed it there. Nyquest Maxwell answers *“Codex is working on it.”* and, when the reply finishes, sends it back with the [check](#check-after-edits) result when there is one. Long replies are split into up to four messages; the rest stays in Nyquest Maxwell. Approvals for that chat arrive as cards, as above.
 
 | Command | What it does |
 |---|---|
 | any text | Sends it to the Telegram chat. One task at a time. |
 | `/new [task]` | Starts a fresh Telegram chat with the same assistant, project and access, and optionally sends the task. |
-| `/use claude` | Switches the Telegram chat's assistant: `codex`, `claude`, `antigravity`, `openai`, `anthropic`, `grok`, `nyquest` or `local`. It must be set up in Nyquest Fusion. |
+| `/use claude` | Switches the Telegram chat's assistant: `codex`, `claude`, `antigravity`, `openai`, `anthropic`, `grok`, `nyquest` or `local`. It must be set up in Nyquest Maxwell. |
 | `/status` | Lists running replies and the Telegram chat's assistant, project and access. |
 | `/inbox` | Lists what is in the [Inbox](#inbox). |
 | `/last` | Sends the last reply again. |
 | `/stop` | Stops the Telegram chat's reply. |
 
-The Telegram chat starts with no project folder, so its assistant works in a scratch folder with read-only access. To let it work on a project, open the chat in Nyquest Fusion and choose a folder and access there. Telegram can never change folders, access or settings. Nyquest Fusion accepts messages only from your own private chat with the bot, ignores messages sent before it started listening, and keeps listening only while this setting is on. Anyone who can use your Telegram account can send tasks, so protect it like a password. Reply text is sent to Telegram only for these tasks, and like all bot messages it is not end-to-end encrypted.
+The Telegram chat starts with no project folder, so its assistant works in a scratch folder with read-only access. To let it work on a project, open the chat in Nyquest Maxwell and choose a folder and access there. Telegram can never change folders, access or settings. Nyquest Maxwell accepts messages only from your own private chat with the bot, ignores messages sent before it started listening, and keeps listening only while this setting is on. Anyone who can use your Telegram account can send tasks, so protect it like a password. Reply text is sent to Telegram only for these tasks, and like all bot messages it is not end-to-end encrypted.
 
 ## Scheduled tasks
 
@@ -233,35 +233,35 @@ Choose **Scheduled** in the sidebar, then **New task**. Give it a name and a pro
 
 | Rule | Detail |
 |---|---|
-| Read-only | Agents run with read-only access. Nyquest Fusion offers no MCP tools or reviewed commands, and asks the assistant not to change anything. |
+| Read-only | Agents run with read-only access. Nyquest Maxwell offers no MCP tools or reviewed commands, and asks the assistant not to change anything. |
 | Fresh each time | Each run sends the saved prompt alone, without earlier answers, so its cost stays predictable. |
-| Own chat | Answers go to a chat named **Scheduled · *task*** and you get a notification. Nyquest Fusion never switches your open chat. |
+| Own chat | Answers go to a chat named **Scheduled · *task*** and you get a notification. Nyquest Maxwell never switches your open chat. |
 | Limits | Runs count toward the assistant's daily send budget and spending limits. Each task can have its own daily cost cap, required for the OpenAI API, Claude API and Nyquest. A run that would pass a limit is skipped and noted, never queued. |
-| Missed runs | Nyquest Fusion must be open. If it was closed at the scheduled time, the task runs once when Nyquest Fusion opens, within six hours. Older missed runs are skipped. |
+| Missed runs | Nyquest Maxwell must be open. If it was closed at the scheduled time, the task runs once when Nyquest Maxwell opens, within six hours. Older missed runs are skipped. |
 
 **Run now** starts a task immediately. A task that is already running never starts a second time.
 
 ## Native tools and websites
 
-The terminal icon beside Send opens an interactive native CLI inside Nyquest Fusion. That session uses the CLI's normal permissions, independent of Nyquest Fusion's shared-chat access level. Use **Review handoff** to inspect the text before pasting. Shift-drag over an answer and choose **Add selection to chat**. Confirm the question and edited response before saving. Close the terminal when done.
+The terminal icon beside Send opens an interactive native CLI inside Nyquest Maxwell. That session uses the CLI's normal permissions, independent of Nyquest Maxwell's shared-chat access level. Use **Review handoff** to inspect the text before pasting. Shift-drag over an answer and choose **Add selection to chat**. Confirm the question and edited response before saving. Close the terminal when done.
 
 **Browser** opens supported provider pages in up to 12 tabs. Click **+** to find another tool. In **Project**, edit the local prompt or preview a handoff, copy it and paste it into the page. Choose **Add reply** to review and save a reply or result. **Chat** hides the pages while work continues. Each provider has its own sign-in session. The trash button clears all tabs for that provider after a second click. Some sign-ins need a regular browser. See [browser controls and limits](../WEB-TOOLS.md).
 
-**Settings → Continue each assistant’s own session** (on by default) lets Codex, Claude and Antigravity resume their own session when they answer again in the same chat with the same project, access level, model, notes and snapshots. Nyquest Fusion then sends only the new message, so the agent keeps what it already read and the provider can reuse its prompt cache. Each CLI stores those session files in its own folder on this PC, outside Nyquest Fusion’s encrypted profile. A turn from another assistant, a pasted reply, a failed reply, a branch or a settings change sends the full conversation again. If a CLI has deleted its session, Nyquest Fusion resends the full conversation automatically.
+**Settings → Continue each assistant’s own session** (on by default) lets Codex, Claude and Antigravity resume their own session when they answer again in the same chat with the same project, access level, model, notes and snapshots. Nyquest Maxwell then sends only the new message, so the agent keeps what it already read and the provider can reuse its prompt cache. Each CLI stores those session files in its own folder on this PC, outside Nyquest Maxwell’s encrypted profile. A turn from another assistant, a pasted reply, a failed reply, a branch or a settings change sends the full conversation again. If a CLI has deleted its session, Nyquest Maxwell resends the full conversation automatically.
 
-The shared chat carries context across assistants. Separate terminal sessions and ordinary website tabs require manual transfer. **Generate in Gemini** can return one media result automatically. Future handoffs can include its prompt and filename. The media itself stays in the project’s `Assets` folder or `Downloads\Gambit`. Nyquest Fusion does not synchronize provider histories or memories.
+The shared chat carries context across assistants. Separate terminal sessions and ordinary website tabs require manual transfer. **Generate in Gemini** can return one media result automatically. Future handoffs can include its prompt and filename. The media itself stays in the project’s `Assets` folder or `Downloads\Gambit`. Nyquest Maxwell does not synchronize provider histories or memories.
 
 ## Updates
 
-Open **Settings → Updates**. Nyquest Fusion shows the installed version and checks one source:
+Open **Settings → Updates**. Nyquest Maxwell shows the installed version and checks one source:
 
-- **GitHub Releases** for `Nyquest-ai/nyquest-fusion`, or another repository you enter. For a private repository, Nyquest Fusion uses the GitHub sign-in that git already has on this PC, without asking, and sends it only to GitHub. A public repository needs no sign-in. You can save a token instead to use a different account. It is stored with your encrypted profile.
-- **A folder**, such as a network share or OneDrive, that holds `Gambit-Setup-x.y.z-x64.exe` and its `.sha256` file. Nyquest Fusion uses the newest version in the folder.
+- **GitHub Releases** for `Nyquest-ai/nyquest-maxwell`, or another repository you enter. For a private repository, Nyquest Maxwell uses the GitHub sign-in that git already has on this PC, without asking, and sends it only to GitHub. A public repository needs no sign-in. You can save a token instead to use a different account. It is stored with your encrypted profile.
+- **A folder**, such as a network share or OneDrive, that holds `Gambit-Setup-x.y.z-x64.exe` and its `.sha256` file. Nyquest Maxwell uses the newest version in the folder.
 
-Nyquest Fusion checks once at startup and shows a notice when an update is available. Choose **Update now**, in the notice or in **Settings → Updates**. Nyquest Fusion downloads the update and installs only a download that matches its checksum. Then it closes, Setup backs up the current version and installs the new one showing only its progress, and Nyquest Fusion reopens where you left off: the same chat, open tabs, panels, window size and place, and any unsent draft. If Setup cannot finish, it restores the previous version, and Nyquest Fusion reopens and says why. **Check now** checks again. The source, a token and the startup check are under **Update settings** in the same window. Builds before 0.47.0 use the older steps: **Check now**, **Download**, then **Close and update**, which opens the full Setup. Builds before 0.18.1 have no updater, so install 0.18.1 by running its Setup once.
+Nyquest Maxwell checks once at startup and shows a notice when an update is available. Choose **Update now**, in the notice or in **Settings → Updates**. Nyquest Maxwell downloads the update and installs only a download that matches its checksum. Then it closes, Setup backs up the current version and installs the new one showing only its progress, and Nyquest Maxwell reopens where you left off: the same chat, open tabs, panels, window size and place, and any unsent draft. If Setup cannot finish, it restores the previous version, and Nyquest Maxwell reopens and says why. **Check now** checks again. The source, a token and the startup check are under **Update settings** in the same window. Builds before 0.47.0 use the older steps: **Check now**, **Download**, then **Close and update**, which opens the full Setup. Builds before 0.18.1 have no updater, so install 0.18.1 by running its Setup once.
 
-Setup installs Nyquest Fusion in `%LOCALAPPDATA%\Programs\Gambit` and updates only that copy. If you run Nyquest Fusion from a portable folder or from source, **Settings → Updates** says so, and the button reads **Download and open Setup**: Setup then shows its pages and installs a separate copy, which shares your chats and settings because both use the same profile. If Nyquest Fusion shortcuts already exist without an installed copy, Setup asks before replacing them. Run silently, it refuses instead. Setup checks that the installed files are unmodified before updating them. From 0.28.0 it records their hashes in the uninstall entry for this check.
+Setup installs Nyquest Maxwell in `%LOCALAPPDATA%\Programs\Gambit` and updates only that copy. If you run Nyquest Maxwell from a portable folder or from source, **Settings → Updates** says so, and the button reads **Download and open Setup**: Setup then shows its pages and installs a separate copy, which shares your chats and settings because both use the same profile. If Nyquest Maxwell shortcuts already exist without an installed copy, Setup asks before replacing them. Run silently, it refuses instead. Setup checks that the installed files are unmodified before updating them. From 0.28.0 it records their hashes in the uninstall entry for this check.
 
 ## Storage and privacy
 
-The Windows app and chat history are local. Hosted providers process submitted content remotely. Review notes, imports and snapshots for secrets before sharing. The Windows-encrypted profile is `%APPDATA%\RelayWorkspace\relay-v1.bin`. It holds shared chats, settings, keys and recent usage events. Each launch keeps the three previous copies beside it as `relay-v1.bin.bak1` to `.bak3`. If the profile is unreadable or missing, Nyquest Fusion opens the newest readable copy, tells you, and keeps the unreadable file as `relay-v1.bin.damaged-…`. Backups contain the same chats and keys, so delete them too when removing a profile. Website partitions, vendor CLIs, downloaded files and provider histories follow their own storage rules. Markdown exports include notes and snapshots. Exports and clipboard copies are plain text. Deleting a Nyquest Fusion chat leaves independent usage records and any provider-side records untouched.
+The Windows app and chat history are local. Hosted providers process submitted content remotely. Review notes, imports and snapshots for secrets before sharing. The Windows-encrypted profile is `%APPDATA%\RelayWorkspace\relay-v1.bin`. It holds shared chats, settings, keys and recent usage events. Each launch keeps the three previous copies beside it as `relay-v1.bin.bak1` to `.bak3`. If the profile is unreadable or missing, Nyquest Maxwell opens the newest readable copy, tells you, and keeps the unreadable file as `relay-v1.bin.damaged-…`. Backups contain the same chats and keys, so delete them too when removing a profile. Website partitions, vendor CLIs, downloaded files and provider histories follow their own storage rules. Markdown exports include notes and snapshots. Exports and clipboard copies are plain text. Deleting a Nyquest Maxwell chat leaves independent usage records and any provider-side records untouched.

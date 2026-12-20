@@ -11,7 +11,8 @@
 /branding/pack.cjs
 /branding/rook-series/
 /branding/theme-icons/
-/branding/fusion/concepts/
+/branding/maxwell/concepts/
+/branding/fusion/
 node_modules/
 *.zip
 *.asar

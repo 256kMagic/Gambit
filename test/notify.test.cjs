@@ -46,7 +46,7 @@ test('a reply in the chat you are watching never notifies; one elsewhere does, w
   assert.deepEqual(s.sent, [['openChat', { uuid: 'b' }]]);
 });
 
-test('Nyquest Fusion in the background notifies for the active chat too, and flashes the taskbar', () => {
+test('Nyquest Maxwell in the background notifies for the active chat too, and flashes the taskbar', () => {
   const s = setup({ focused: false });
   s.notify('chatFinished', { uuid: 'a', request: 'r1' });
   assert.equal(s.shown.length, 1);
@@ -77,7 +77,7 @@ const vault = { isEncryptionAvailable: () => true, encryptString: s => Buffer.fr
 const open = dir => new Host({ dir, vault, dialog: {}, readMeters: async () => ({}), push: () => {},
   cli: { discover: async () => ({ codex: { available: true } }), runCli: async () => ({ text: 'Hi' }) }, api: { checkApi: async () => ({ models: [] }), runApi: async () => ({ text: '' }) } });
 
-test('Nyquest Fusion says once that it was updated, and a new profile is not an update', async t => {
+test('Nyquest Maxwell says once that it was updated, and a new profile is not an update', async t => {
   const dir = temp(t);
   const first = open(dir);
   assert.equal(first.view().updated, null);

@@ -195,7 +195,7 @@ test('parallel dispatch isolates writes, waits for everyone, then makes exactly 
   assert.match(fs.readFileSync(path.join(folder,'gambit.md'),'utf8'),/Final synthesis/);
   const restored = open();
   assert.equal(restored.view().swarms[0].status,'done');
-  assert.match(restored.preview('Next').prompt,/Nyquest Fusion Swarm.*Final synthesis/s);
+  assert.match(restored.preview('Next').prompt,/Nyquest Maxwell Swarm.*Final synthesis/s);
   assert.deepEqual(fs.readdirSync(path.join(dir,'Deliverables')),[]);
   await cmd('swarmPublish',{runId:record.uuid,worker:'codex'});
   assert.equal(fs.readFileSync(path.join(dir,'Deliverables',record.uuid,'codex','Files','note.txt'),'utf8'),'codex');

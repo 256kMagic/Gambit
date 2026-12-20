@@ -6,7 +6,7 @@
 // Read only: list, read and search files. Project edits: also write and edit
 // files. Every path stays inside the chat's working folder (its branch folder
 // when it has one). Junctions and symlinks that lead outside are refused, as
-// are git internals and files that usually hold secrets. Nyquest Fusion saves an undo
+// are git internals and files that usually hold secrets. Nyquest Maxwell saves an undo
 // snapshot before an editing reply, so Review and undo works as for agents.
 // Shell commands are not here: they go through the reviewed command tool.
 const fs = require('node:fs');

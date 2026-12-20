@@ -29,7 +29,7 @@ function github(t, { status = 200, assets, body = 'Notes', setupBytes = setup, s
   ];
   const fetchImpl = async (url, opts) => {
     requests.push({ url, headers: opts.headers });
-    if (url.endsWith('/releases/latest')) return new Response(JSON.stringify({ tag_name: 'v0.19.0', name: 'Nyquest Fusion 0.19.0', body, assets: list }), { status });
+    if (url.endsWith('/releases/latest')) return new Response(JSON.stringify({ tag_name: 'v0.19.0', name: 'Nyquest Maxwell 0.19.0', body, assets: list }), { status });
     if (url.endsWith('/assets/2')) return new Response(sum ?? sumFile(setupBytes, name));
     if (url.endsWith('/assets/1')) return new Response(setupBytes);
     return new Response('', { status: 404 });
@@ -75,7 +75,7 @@ test('a download that does not match its checksum is never saved', async t => {
 test('GitHub errors explain a private repository, a refused token and a release without files', async t => {
   await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { status: 404 }).fetchImpl, credential: async () => '' }), /could not use the GitHub sign-in on this PC/);
   await assert.rejects(updater.check({ prefs: {}, token: TOKEN, current: '0.18.0', fetchImpl: github(t, { status: 401 }).fetchImpl }), /refused the token/);
-  await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { assets: [] }).fetchImpl }), /no Nyquest Fusion Setup file/);
+  await assert.rejects(updater.check({ prefs: {}, current: '0.18.0', fetchImpl: github(t, { assets: [] }).fetchImpl }), /no Nyquest Maxwell Setup file/);
   await assert.rejects(updater.check({ prefs: {}, current: '0.18.0',
     fetchImpl: github(t, { assets: [{ name: 'Gambit-Setup-0.19.0-x64.exe', url: 'x' }] }).fetchImpl }), /no checksum file/);
 });
@@ -87,7 +87,7 @@ test('a private repository uses the git sign-in on this PC without asking, and a
   const fetchImpl = async (url, opts) => {
     seen.push(opts.headers.Authorization || '');
     if (opts.headers.Authorization !== 'Bearer git-secret') return new Response('', { status: 404 });
-    if (url.endsWith('/releases/latest')) return new Response(JSON.stringify({ name: 'Nyquest Fusion 0.19.0', assets: [
+    if (url.endsWith('/releases/latest')) return new Response(JSON.stringify({ name: 'Nyquest Maxwell 0.19.0', assets: [
       { name, size: setup.length, url: 'https://api.github.com/assets/1' }, { name: name + '.sha256', url: 'https://api.github.com/assets/2' }] }));
     return new Response(url.endsWith('/2') ? sumFile(setup, name) : setup);
   };
@@ -107,8 +107,8 @@ test('a private repository uses the git sign-in on this PC without asking, and a
   assert.equal(open.requests[0].headers.Authorization, undefined);
 });
 
-test('a release with both Setup names uses the Nyquest Fusion one; the Gambit copy is for older versions', async t => {
-  const fresh = 'Nyquest-Fusion-Setup-0.48.0-x64.exe', old = 'Gambit-Setup-0.48.0-x64.exe';
+test('a release with both Setup names uses the Nyquest Maxwell one; the Gambit copy is for older versions', async t => {
+  const fresh = 'Nyquest-Maxwell-Setup-0.48.0-x64.exe', old = 'Gambit-Setup-0.48.0-x64.exe';
   const assets = [
     { name: old, size: setup.length, url: 'https://api.github.com/assets/3' },
     { name: old + '.sha256', size: 90, url: 'https://api.github.com/assets/4' },
@@ -125,8 +125,8 @@ test('a release with both Setup names uses the Nyquest Fusion one; the Gambit co
   const OLD = /^Gambit-Setup-(\d+)\.(\d+)\.(\d+)-x64\.exe$/;
   assert.deepEqual(assets.filter(a => OLD.test(a.name)).map(a => a.name), [old]);
   assert.equal(updater.versionOf(old), '0.48.0');
-  assert.equal(updater.versionOf('Nyquest-Fusion-Setup-1.2.3-x64.exe'), '1.2.3');
-  assert.equal(updater.versionOf('NyquestFusion-Setup-1.2.3-x64.exe'), '');
+  assert.equal(updater.versionOf('Nyquest-Maxwell-Setup-1.2.3-x64.exe'), '1.2.3');
+  assert.equal(updater.versionOf('NyquestMaxwell-Setup-1.2.3-x64.exe'), '');
   // The installer waiter accepts either name.
   const calls = [];
   const fake = (exe, args) => { calls.push(args); const c = new (require('node:events'))(); setImmediate(() => c.emit('exit', 0)); return c; };
@@ -134,14 +134,14 @@ test('a release with both Setup names uses the Nyquest Fusion one; the Gambit co
   assert.equal(calls.length, 1);
 });
 
-test('a folder with both names for one version prefers Nyquest-Fusion-Setup', async t => {
+test('a folder with both names for one version prefers Nyquest-Maxwell-Setup', async t => {
   const dir = temp(t);
-  for (const name of ['Gambit-Setup-0.48.0-x64.exe', 'Nyquest-Fusion-Setup-0.48.0-x64.exe', 'Gambit-Setup-0.47.0-x64.exe']) {
+  for (const name of ['Gambit-Setup-0.48.0-x64.exe', 'Nyquest-Maxwell-Setup-0.48.0-x64.exe', 'Gambit-Setup-0.47.0-x64.exe']) {
     fs.writeFileSync(path.join(dir, name), setup);
     fs.writeFileSync(path.join(dir, name + '.sha256'), sumFile(setup, name));
   }
   const found = await updater.check({ prefs: { update: { source: 'folder', folder: dir } }, current: '0.47.0' });
-  assert.equal(found.name, 'Nyquest-Fusion-Setup-0.48.0-x64.exe');
+  assert.equal(found.name, 'Nyquest-Maxwell-Setup-0.48.0-x64.exe');
 });
 
 test('a folder source picks the newest Setup that has a checksum file', async t => {
@@ -160,7 +160,7 @@ test('a folder source picks the newest Setup that has a checksum file', async t 
   assert.deepEqual(fs.readFileSync(ready.file), setup);
 });
 
-test('the installer waiter is started through WMI and waits for every Nyquest Fusion process', async () => {
+test('the installer waiter is started through WMI and waits for every Nyquest Maxwell process', async () => {
   const calls = [];
   const fake = code => (exe, args, opts) => {
     calls.push({ exe, args, opts });
@@ -179,20 +179,20 @@ test('the installer waiter is started through WMI and waits for every Nyquest Fu
   assert.match(waiter, /Wait-Process -Id 4321 .*Get-Process -Name 'Gambit' .*\$_\.Path -eq \$exe .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe'/);
   assert.ok(waiter.includes("$exe='" + exe + "'"));
   assert.ok(waiter.includes(path.join(path.dirname(file), 'launch.log')));
-  assert.doesNotMatch(waiter, /\/UPDATE|--gambit-update/, 'without reopen Setup shows its pages and Nyquest Fusion stays closed');
+  assert.doesNotMatch(waiter, /\/UPDATE|--gambit-update/, 'without reopen Setup shows its pages and Nyquest Maxwell stays closed');
   calls.length = 0;
   await updater.launchInstaller(file, 4321, fake(0), exe, { reopen: true });
   const quick = Buffer.from(/-EncodedCommand ([A-Za-z0-9+/=]+)/.exec(calls[0].args.at(-1))[1], 'base64').toString('utf16le');
   assert.match(quick, /Wait-Process -Id 4321 .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe' -ArgumentList '\/UPDATE' -PassThru .*WaitForExit\(\); \$code = \$p\.ExitCode/);
   assert.match(quick, /Start-Process -FilePath \$exe -ArgumentList \('--gambit-update=' \+ \$code\)/);
-  assert.ok(quick.indexOf('WaitForExit') < quick.indexOf("Start-Process -FilePath $exe"), 'Nyquest Fusion reopens only after Setup ends');
+  assert.ok(quick.indexOf('WaitForExit') < quick.indexOf("Start-Process -FilePath $exe"), 'Nyquest Maxwell reopens only after Setup ends');
   await assert.rejects(updater.launchInstaller(file, 4321, fake(9), exe), /Setup could not be started \(code 9\)\. Run .*Gambit-Setup-0\.19\.0-x64\.exe/);
   await assert.rejects(updater.launchInstaller(path.join(os.tmpdir(), "it's", 'Gambit-Setup-0.19.0-x64.exe'), 1, fake(0), exe), /Invalid update file/);
   await assert.rejects(updater.launchInstaller(path.join(os.tmpdir(), 'other.exe'), 1, fake(0), exe), /Invalid update file/);
   await assert.rejects(updater.launchInstaller(file, 1, fake(0), path.join(os.tmpdir(), '$x', 'Gambit.exe')), /Invalid update file/);
 });
 
-test('a reopened Nyquest Fusion reads the Setup result from its command line', () => {
+test('a reopened Nyquest Maxwell reads the Setup result from its command line', () => {
   assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=0']), { code: 0 });
   assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=5']), { code: 5 });
   assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=-1']), { code: -1 });
@@ -204,7 +204,7 @@ test('the real waiter outlives the process that started it and logs each step', 
   const dir = temp(t);
   const file = path.join(dir, 'Gambit-Setup-0.19.0-x64.exe');
   fs.writeFileSync(file, 'not a real installer');
-  // A stand-in for Nyquest Fusion starts the waiter and exits straight away, as Nyquest Fusion does.
+  // A stand-in for Nyquest Maxwell starts the waiter and exits straight away, as Nyquest Maxwell does.
   const parent = require('node:child_process').spawn(process.execPath, ['-e',
     'require(process.argv[1]).launchInstaller(process.argv[2], process.pid, undefined, process.argv[3]).then(() => process.exit(0), e => { console.error(e.message); process.exit(1); })',
     require.resolve('../src/updater.cjs'), file, path.join(dir, 'Gambit.exe')], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -214,8 +214,8 @@ test('the real waiter outlives the process that started it and logs each step', 
   const log = path.join(dir, 'launch.log');
   for (let i = 0; i < 240 && !/Setup (started|did not start)/.test(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''); i++) await new Promise(r => setTimeout(r, 250));
   const text = fs.readFileSync(log, 'utf8');
-  assert.match(text, new RegExp('waiting for Nyquest Fusion ' + parent.pid));
-  assert.match(text, /Nyquest Fusion closed/);
+  assert.match(text, new RegExp('waiting for Nyquest Maxwell ' + parent.pid));
+  assert.match(text, /Nyquest Maxwell closed/);
   assert.match(text, /Setup (started|did not start)/);
 });
 

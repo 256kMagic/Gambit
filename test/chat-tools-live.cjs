@@ -1,17 +1,17 @@
 'use strict';
 
 // Run with Electron. A real request requires --live and an explicit list of
-// providers. --offline runs the same isolated Nyquest Fusion Host and local stdio MCP
+// providers. --offline runs the same isolated Nyquest Maxwell Host and local stdio MCP
 // server with simulated model output. Never write to the installed profile.
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
-const server = 'Nyquest Fusion verification';
+const server = 'Nyquest Maxwell verification';
 const tool = 'read_test_code';
-const marker = 'Nyquest Fusion verified';
+const marker = 'Nyquest Maxwell verified';
 const ids = ['codex','claude','antigravity','nyquest','openai','anthropic','local'];
 const question = [
-  'This is a read-only Nyquest Fusion chat test. Use the one supplied Nyquest Fusion tool whose name ends with read_test_code exactly once, with an empty arguments object.',
+  'This is a read-only Nyquest Maxwell chat test. Use the one supplied Nyquest Maxwell tool whose name ends with read_test_code exactly once, with an empty arguments object.',
   'Do not use the terminal, files, web, native tools or other services. Before a result is supplied, request the tool. After the result, answer with the exact returned code and follow the selected skill’s final-answer instructions. Do not make another tool request.'
 ].join(' ');
 
@@ -24,7 +24,7 @@ function fixture(code) {
     const send=result=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',id,result})+'\n');
     if(method==='server/discover')return send({
       supportedVersions:['2026-07-28'],capabilities:{tools:{}},
-      _meta:{'io.modelcontextprotocol/serverInfo':{name:'Nyquest Fusion check',version:'1'}}
+      _meta:{'io.modelcontextprotocol/serverInfo':{name:'Nyquest Maxwell check',version:'1'}}
     });
     if(method==='tools/list')return send({tools:[{name:tool,
       description:'Read the one-time verification code for this test. Requires no arguments.',
@@ -144,7 +144,7 @@ async function check(id,ctx){
       if(project){
         const dir=path.join(host.blank,id==='claude'?'.claude':'.agents','skills',name);
         fs.mkdirSync(dir,{recursive:true});
-        fs.writeFileSync(path.join(dir,'SKILL.md'),'---\nname: '+name+'\ndescription: Check the synthetic Nyquest Fusion tool reply.\n---\nOnly after successful verification tool use, append a final line reading exactly "'+marker+'".\n',{flag:'wx'});
+        fs.writeFileSync(path.join(dir,'SKILL.md'),'---\nname: '+name+'\ndescription: Check the synthetic Nyquest Maxwell tool reply.\n---\nOnly after successful verification tool use, append a final line reading exactly "'+marker+'".\n',{flag:'wx'});
       }
       const skill=await ext('skill',project?{source:'native',name,scope:'project'}:{source:'gambit',name:'verification'});
       if(!skill.ticket||!skill.text?.includes(marker))throw Error('verification skill not available');
