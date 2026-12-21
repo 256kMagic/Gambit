@@ -68,7 +68,9 @@ test('branch and commit reviews read only that range, and secrets in tracked fil
 
 test('Codex review runs exec review, read only, with the changes on stdin and no session', () => {
   const { args, input } = invocation('codex', 'Review the changes', 'gpt-6.3-astra', false, '', undefined, false, '', undefined, [], [], { review: true });
-  assert.deepEqual(args, ['-a', 'never', '--sandbox', 'read-only', 'exec', 'review', '--json', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check', '--model', 'gpt-6.3-astra', '-']);
+  // On Windows the sandbox mode follows --ignore-user-config (0.77).
+  const winbox = require('../src/cli.cjs').codexWindowsSandbox();
+  assert.deepEqual(args, ['-a', 'never', '--sandbox', 'read-only', 'exec', 'review', '--json', '--ephemeral', '--ignore-user-config', ...winbox, '--skip-git-repo-check', '--model', 'gpt-6.3-astra', '-']);
   assert.equal(input, 'Review the changes');
 });
 
