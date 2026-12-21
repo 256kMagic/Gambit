@@ -201,6 +201,21 @@ pre.diffcode .diffline:hover{outline:1px solid var(--edge)}
 pre.diffcode .diffline.add{background:color-mix(in srgb,#3fa66b 14%,transparent)}
 pre.diffcode .diffline.del{background:color-mix(in srgb,#d0545b 14%,transparent)}
 pre.diffcode .diffline.noted{box-shadow:inset 3px 0 var(--accent)}
+/* 0.65: the changed part of a line, and the side-by-side layout. */
+pre.diffcode mark{color:inherit;border-radius:2px;padding:0}
+pre.diffcode .diffline.del mark{background:color-mix(in srgb,#d0545b 40%,transparent)}
+pre.diffcode .diffline.add mark{background:color-mix(in srgb,#3fa66b 40%,transparent)}
+.diffmode{display:inline-flex;gap:2px;padding:2px;margin:0 0 4px;border:1px solid var(--edge);border-radius:9px}
+.diffmode button{border:0;background:transparent;color:var(--sub);padding:4px 12px;border-radius:7px;min-height:0;font:inherit;font-size:13px;cursor:pointer}
+.diffmode button.selected{background:var(--soft);color:var(--text);font-weight:600}
+#popup.wide:has(pre.diffcode.split){width:min(1440px,96vw)}
+pre.diffcode.split{white-space:normal;padding:6px 0 10px}
+pre.diffcode.split .hunkhead{padding:0 10px;white-space:pre-wrap}
+pre.diffcode.split .srow{display:grid;grid-template-columns:4em minmax(0,1fr) 4em minmax(0,1fr)}
+pre.diffcode.split .srow>:nth-child(3){border-left:1px solid var(--edge)}
+pre.diffcode.split .ln{padding:0 8px 0 0;text-align:right;color:var(--sub);user-select:none;font-variant-numeric:tabular-nums;opacity:.8}
+pre.diffcode.split .diffline{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:8px}
+pre.diffcode.split .gap{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--edge) 45%,transparent) 5px 6px)}
 .diffcomments,.diffreview{border-top:1px solid var(--edge);margin-top:12px;padding-top:10px;display:grid;gap:8px}
 .diffcomments h3{margin:0;font-size:14px}
 .diffcomments label span{font-size:12px;color:var(--sub);overflow-wrap:anywhere}

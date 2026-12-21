@@ -580,24 +580,44 @@ function changesButton(cp,n){
 }
 let diffView=null;
 const stateLabel={applied:'',reverted:'Reverted',changed:'Changed since'};
-// Each line knows its number in the old or new file, so comments can name it.
-function hunkLines(h){
-  const rows=h.replace(/\n$/,'').split('\n');
-  const m=/^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(rows[0]||'');
-  let old=m?Number(m[1]):0,now=m?Number(m[2]):0;
-  return rows.map((text,k)=>{
-    if(!k)return {text,kind:'hunkhead'};
-    if(text[0]==='+')return {text,kind:'add',line:now++};
-    if(text[0]==='-')return {text,kind:'del',line:old++,old:true};
-    if(text[0]==='\\')return {text,kind:'hunkhead'};
-    old++;return {text,kind:'',line:now++};
-  });
+// Lines are numbered in src/diff-view.js, so comments can name them.
+const hunkLines=h=>diffRows.hunkLines(h);
+// Side by side (0.65) on wide windows unless the user chose; the choice is remembered.
+const diffLayoutKey='gambit.diffLayout';
+function diffLayout(){
+  let chosen='';
+  try{chosen=localStorage.getItem(diffLayoutKey)||'';}catch{}
+  return chosen==='split'||chosen==='unified'?chosen:innerWidth>=1100?'split':'unified';
 }
-function diffLine(row,key){
+// The changed part of each removed line and the added line it pairs with, by row index.
+function diffMarks(rows){
+  const marks=new Map();
+  for(const r of diffRows.sideBySide(rows)){
+    if(r.left?.row.kind!=='del'||r.right?.row.kind!=='add')continue;
+    const span=diffRows.changedSpan(r.left.row.text.slice(1),r.right.row.text.slice(1));
+    if(span){marks.set(r.left.k,span.a);marks.set(r.right.k,span.b);}
+  }
+  return marks;
+}
+const markSpan=(text,mark)=>mark?esc(text.slice(0,mark[0]))+'<mark>'+esc(text.slice(mark[0],mark[1]))+'</mark>'+esc(text.slice(mark[1])):esc(text);
+function diffLine(row,key,mark,split=false){
   if(row.kind==='hunkhead')return '<span class="hunkhead">'+esc(row.text)+'</span>';
   const noted=diffView.comments.some(c=>c.key===key);
+  // Side by side shows the colour instead of the + or − sign.
+  const body=split?markSpan(row.text.slice(1),mark):esc(row.text[0]||'')+markSpan(row.text.slice(1),mark);
   return '<button type="button" data-do="diffComment" data-arg="'+key+'" class="diffline '+row.kind+(noted?' noted':'')+
-    '" title="Comment on this line">'+esc(row.text)+'</button>';
+    '" title="Comment on this line">'+(body||' ')+'</button>';
+}
+function hunkHtml(h,i,j,split){
+  const rows=hunkLines(h),marks=diffMarks(rows),key=k=>i+':'+j+':'+k;
+  if(!split)return '<pre class="diffcode">'+rows.map((row,k)=>diffLine(row,key(k),marks.get(k))).join('')+'</pre>';
+  const cell=(c,left)=>{
+    if(!c)return '<span class="ln"></span><span class="gap"></span>';
+    const n=left&&c.row.kind===''?c.row.oldLine:c.row.line;
+    return '<span class="ln">'+n+'</span>'+diffLine(c.row,key(c.k),marks.get(c.k),true);
+  };
+  return '<pre class="diffcode split">'+diffRows.sideBySide(rows).map(r=>r.head?diffLine(r.head.row,key(r.head.k)):
+    '<div class="srow">'+cell(r.left,true)+cell(r.right,false)+'</div>').join('')+'</pre>';
 }
 function keepComments(){
   for(const c of diffView.comments){const el=document.getElementById('cmt-'+c.key.replaceAll(':','-'));if(el)c.text=el.value;}
@@ -628,12 +648,11 @@ function reviewPanel(){
   return '<div class="diffreview">'+(others.length?'<div><b>Ask another assistant to review</b> '+others.map(id=>btn('diffReview','eye',metalabel(id),'outline','',id)).join('')+'</div>':'')+commit+'</div>';
 }
 function drawDiff(){
-  const {diff}=diffView;
+  const {diff}=diffView,split=diffLayout()==='split';
   const files=diff.files.map((f,i)=>{
     const status=f.status==='added'?'New':f.status==='deleted'?'Deleted':'';
     const parts=f.hunks.map((h,j)=>'<div class="hunk"><div class="hunkbar">'+
-      (f.state==='reverted'||f.hunks.length<2?'':btn('diffRevert','sync','Revert this part','link','',i+':'+j))+'</div><pre class="diffcode">'+
-      hunkLines(h).map((row,k)=>diffLine(row,i+':'+j+':'+k)).join('')+'</pre></div>').join('');
+      (f.state==='reverted'||f.hunks.length<2?'':btn('diffRevert','sync','Revert this part','link','',i+':'+j))+'</div>'+hunkHtml(h,i,j,split)+'</div>').join('');
     const note=f.binary?'<p>Binary file. Revert the whole file.</p>':f.truncated?'<p>Too large to show. Revert the whole file.</p>':'';
     return '<details class="difffile"'+(diff.files.length<=3?' open':'')+'><summary><code>'+esc(f.path)+'</code>'+
       (status?'<small>'+status+'</small>':'')+'<span class="add">+'+f.added+'</span><span class="del">−'+f.removed+'</span>'+
@@ -642,7 +661,9 @@ function drawDiff(){
   }).join('');
   const open=diff.files.filter(f=>f.state!=='reverted').length;
   modal('Changes from this reply','<p>'+esc(changeCount(diff))+'. Reverting restores the project as it was before this reply. '+
-    'A file changed by a later reply or by you is left alone.'+(diff.skipped?' '+diff.skipped+' file(s) over 20 MB were not saved and cannot be reverted.':'')+'</p>'+files+
+    'A file changed by a later reply or by you is left alone.'+(diff.skipped?' '+diff.skipped+' file(s) over 20 MB were not saved and cannot be reverted.':'')+'</p>'+
+    '<div class="diffmode" role="group" aria-label="Diff layout">'+[['unified','Unified'],['split','Side by side']].map(([id,label])=>
+      '<button type="button" data-do="diffLayout" data-arg="'+id+'" class="tab'+((split?'split':'unified')===id?' selected':'')+'" aria-pressed="'+((split?'split':'unified')===id)+'">'+label+'</button>').join('')+'</div>'+files+
     commentsPanel()+reviewPanel(),
     (open?btn('diffRevert','sync','Revert all changes','outline','','all'):'')+
     (diffView.comments.length?btn('diffSendComments','chat','Send '+diffView.comments.length+' comment'+(diffView.comments.length===1?'':'s')+' to '+metalabel(state.chat.id),'primary'):btn('dismiss','','Done','primary')),true);
@@ -663,6 +684,15 @@ async function draftMessage(text){
 async function diffAction(op,arg){
   if(!diffView||diffView.uuid!==state.chat.uuid)return;
   if(op==='diffComment')return diffComment(arg);
+  if(op==='diffLayout'){
+    try{localStorage.setItem(diffLayoutKey,arg==='split'?'split':'unified');}catch{}
+    // Keep open files open and comments typed so far.
+    keepComments();
+    const open=[...document.querySelectorAll('details.difffile')].map(d=>d.open);
+    drawDiff();
+    document.querySelectorAll('details.difffile').forEach((d,n)=>{if(n in open)d.open=open[n];});
+    return;
+  }
   keepComments();
   if(op==='diffUncomment'){diffView.comments=diffView.comments.filter(c=>c.key!==arg);return drawDiff();}
   if(op==='diffSendComments'){
@@ -1502,7 +1532,7 @@ async function act(op,arg='') {
       btn('dismissUpdated','check','Got it','primary'));
     case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':case 'updateNow':return updateAction(op);
     case 'diffRevert':keepComments();return revertDiff(arg);
-    case 'diffComment':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
+    case 'diffComment':case 'diffLayout':case 'diffUncomment':case 'diffSendComments':case 'diffReview':case 'diffCommit':return diffAction(op,arg);
     case 'voice':{
       if(voice.on){voice.on=false;voice.partial='';composer();return call('voiceStop');}
       voice.on=voice.starting=true;voice.partial='';composer();$('#message')?.focus();

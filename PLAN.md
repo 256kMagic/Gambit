@@ -1,6 +1,6 @@
 # Maxwell plan
 
-**Windows x64 · public on GitHub · current release 0.64.0, open source under Apache-2.0.** This file is the shared plan for everyone working on Maxwell, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Maxwell works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.65.0, open source under Apache-2.0.** This file is the shared plan for everyone working on Maxwell, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Maxwell works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
 The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
 
@@ -99,7 +99,17 @@ Mike's handoff plan: Apache-2.0 and no spending, one release at a time, each wit
 
 **Signing track · Signed releases through GitHub Actions and SignPath Foundation.** Ships in the first release after the SignPath Foundation approval. `.github/workflows/release.yml` on `windows-latest` for `v*` tags (and `workflow_dispatch` with the test-signing policy): `npm ci`, check, test, build, smoke:all, sign `Gambit.exe`, run `prepare-installer` so Setup records the signed hash, `makensis`, sign Setup, then the `.sha256` from the signed installer and the GitHub release. Set `author`/`copyright` in `package.json` so the version resource matches the SignPath metadata rules, add the attribution line to the code signing policy and release notes, and verify an update from unsigned 0.47 to signed 0.48.
 
-**After 0.56 (optional, or 1.1).** Optional offline Moonshine voice through sherpa-onnx as a separate tool next to Windows dictation; opencode as an optional CLI on the 0.54 ACP client. Stretch for 1.2: offline OCR with tesseract.js, starter MCP presets, side-by-side diffs.
+**0.65.0–0.69.0 · The optional list, in order** (Mike asked for all five after 0.64.0; his signing, key and live-check steps follow when he is ready). Each phase ships only after `npm run verify` and green CI.
+
+**0.65.0 · Side-by-side diffs** — done. `src/diff-view.js` (renderer script, also required by tests) numbers hunk lines (`hunkLines`, moved from `ui.js`, now with the old number of context lines), pairs a run of removed lines with the added lines after it (`sideBySide`), and finds the changed middle of a pair (`changedSpan`: shared prefix and suffix, at least 3 characters and half the shorter line, never splitting a surrogate pair, lines over 2,000 characters skipped). Review and undo opens **Side by side** on windows 1,100 px or wider (the dialog widens to 1,440 px with `:has(pre.diffcode.split)`), **Unified** otherwise; the choice is kept in `localStorage` (`gambit.diffLayout`) and switching keeps open files and typed comments. Each cell is the same `diffComment` button with the same `file:hunk:row` key, so comments, revert by part and Send comments are unchanged; both layouts mark the changed words with `<mark>`. Tests: `test/diff-view.test.cjs` and new checks in `test/undo-smoke.cjs`.
+
+**0.66.0 · Starter MCP presets** — next. One-click setup in Plugins & MCP for common servers, each still going through Maxwell's tool review.
+
+**0.67.0 · Offline OCR** — text from scanned PDF pages and pictures on this PC with tesseract.js, in a separate process with limits.
+
+**0.68.0 · opencode** — an optional coding assistant on the 0.54 ACP client.
+
+**0.69.0 · Offline Moonshine voice** — sherpa-onnx dictation as a separate option next to Windows dictation.
 
 **1.0.0 · First signed open-source release.** Checklist: Grok Build pictures verified live; Colab phase A run live; an Easy Swarms branch run, check and merge on a real repository; the 0.36.0 xAI key rotated; 0.50 updates to signed 1.0 with **Update now** and reopens with a clean `launch.log`; all gates and the release workflow green.
 

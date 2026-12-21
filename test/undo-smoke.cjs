@@ -62,6 +62,32 @@ async function smoke() {
   web.invalidate();await wait(400);
   fs.writeFileSync(path.join(out,'undo-review.png'),(await web.capturePage()).toPNG());
   console.log('PASS · an editing reply shows +3 −3 in 3 files and opens a diff for each file');
+  // 0.65.0: a wide window opens side by side, with old and new line numbers and the changed words marked.
+  assert.equal(await run('document.querySelectorAll("pre.diffcode.split").length'),4);
+  assert.equal(await run('document.querySelector(".diffmode .selected").dataset.arg'),'split');
+  const pair=await run('(()=>{const r=[...document.querySelectorAll("pre.diffcode.split .srow")].find(r=>r.querySelector(".diffline.del"));return [...r.children].map(c=>c.className+"="+c.textContent);})()');
+  assert.deepEqual(pair,['ln=2','diffline del=line 2','ln=2','diffline add=line two']);
+  assert.deepEqual(await run('[...document.querySelectorAll("pre.diffcode.split mark")].slice(0,2).map(m=>m.textContent)'),['2','two']);
+  // A deleted file has nothing on the new side.
+  assert.ok(await run('document.querySelector("pre.diffcode.split .gap")'));
+  assert.ok(await run('document.querySelector("#popup").getBoundingClientRect().width>1000'));
+  await run('document.querySelectorAll("details.difffile").forEach(d=>d.open=d.querySelector("code").textContent==="app.js")');
+  web.invalidate();await wait(400);
+  fs.writeFileSync(path.join(out,'undo-split.png'),(await web.capturePage()).toPNG());
+  // Unified keeps the signs, marks the same words, and is remembered.
+  await click('diffLayout','unified');
+  await until('!document.querySelector("pre.diffcode.split")&&document.querySelectorAll("pre.diffcode").length===4');
+  assert.equal(await run('document.querySelector("pre.diffcode .diffline.add").textContent'),'+line two');
+  assert.deepEqual(await run('[...document.querySelectorAll("pre.diffcode mark")].slice(0,2).map(m=>m.textContent)'),['2','two']);
+  assert.equal(await run('localStorage.getItem("gambit.diffLayout")'),'unified');
+  assert.equal(await run('document.querySelector("details.difffile:not([open])")?.querySelector("code").textContent'),'new.txt','open files stay as they were');
+  await click('dismiss');
+  await click('diffOpen','0');
+  await until('document.querySelectorAll("pre.diffcode").length===4');
+  assert.equal(await run('document.querySelectorAll("pre.diffcode.split").length'),0);
+  await click('diffLayout','split');
+  await until('document.querySelectorAll("pre.diffcode.split").length===4');
+  console.log('PASS · side by side with line numbers and changed words marked; Unified is one click away and remembered');
   // Comment on a changed line; the text goes to the message box, not straight to the assistant.
   await run('document.querySelector("pre.diffcode .diffline.add").click()');
   await until('document.querySelector(".diffcomments textarea")');
