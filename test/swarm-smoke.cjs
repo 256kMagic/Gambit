@@ -116,9 +116,9 @@ async function smoke() {
   web.setBackgroundThrottling(false);
   const run = js => web.executeJavaScript(js);
   const q = selector => 'document.querySelector(' + JSON.stringify(selector) + ')';
-  const until = async (condition, label) => {
+  const until = async (condition, label, tries = 120) => {
     const check = typeof condition === 'string' ? () => run('!!(' + condition + ')') : condition;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < tries; i++) {
       if (await check()) return;
       await wait(55);
     }
@@ -255,7 +255,9 @@ async function smoke() {
   const latest = () => host.view().swarms[0];
   const settled = async () => {
     await until(() => !host.view().running, 'all workers stopped');
-    await until('!state.running');
+    // The window refreshes its state with its own view call after the last
+    // worker; a GitHub runner took over 6 s, so allow it 20 s.
+    await until('!state.running', 'the window sees the swarm finished', 360);
     await present('#swarmBoard');
   };
   const jobs = await configure(team, goal, {write:true, lead:'claude'});
