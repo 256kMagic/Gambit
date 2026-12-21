@@ -10,7 +10,9 @@ const scheme = 'gambit-file';
 function registerScheme(){
   // maxwell-ocr serves the hidden OCR window only (src/ocr.cjs, 0.67); fetch is for its language data.
   protocol.registerSchemesAsPrivileged([{scheme,privileges:{standard:true,secure:true,stream:true}},
-    {scheme:require('./ocr.cjs').SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
+    {scheme:require('./ocr.cjs').SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true}},
+    // maxwell-voice serves the hidden Moonshine microphone page only (src/voice-moonshine.cjs, 0.69).
+    {scheme:require('./voice-moonshine.cjs').SCHEME,privileges:{standard:true,secure:true}}]);
 }
 
 function copySource(host){

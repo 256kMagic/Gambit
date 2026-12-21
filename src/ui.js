@@ -1070,6 +1070,8 @@ function preferences() {
     <p>The reasoning summary stays collapsed under each reply and is never sent to other assistants. OpenAI may ask you to verify your organization first. PDFs as documents can cost more tokens than their text; up to 5 PDFs and 32 MB per message.</p>
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Maxwell approval card instead of granting blanket Full access.</p>
+    <label>Voice input<select id="voiceEngine"><option value="windows" ${p.voiceEngine!=='moonshine'?'selected':''}>Windows dictation · your Windows language</option><option value="moonshine" ${p.voiceEngine==='moonshine'?'selected':''}>Moonshine · offline, English only</option></select></label>
+    <p id="voiceModelNote">Both recognize speech on this PC and never save audio. Moonshine downloads its model once, the first time you use voice with it.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
     <label class="toggle"><input id="toolBridge" type="checkbox" ${p.toolBridge!==false?'checked':''}> Give Codex and Claude Code reviewed tools directly (up to 50 calls per reply, no restarts)</label>
@@ -1079,6 +1081,15 @@ function preferences() {
     <p>Maxwell ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
     btn('updates','sync','Updates','outline')+btn('telegram','chat','Telegram','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
+  voiceModelNote();
+}
+// Moonshine model status in Settings (0.69).
+async function voiceModelNote(remove){
+  const m=await call('voiceModel',remove?{remove:true}:undefined), note=$('#voiceModelNote');
+  if(!note)return;
+  note.innerHTML=esc('Both recognize speech on this PC and never save audio. ')+(m.ready
+    ?esc('The Moonshine model is downloaded ('+m.mb+' MB). ')+btn('voiceModelRemove','trash','Remove it','link')
+    :esc('Moonshine downloads its model ('+m.mb+' MB, MIT licensed) from Hugging Face once, the first time you use voice with it, and checks every file.'));
 }
 let lastDiagnostics=null;
 async function showDiagnostics() {
@@ -1285,7 +1296,7 @@ async function act(op,arg='') {
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','memory','rememberReply','saveMemory'];
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
   if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
@@ -1410,7 +1421,7 @@ async function act(op,arg='') {
     }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,voiceEngine:$('#voiceEngine').value,localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
@@ -1429,6 +1440,7 @@ async function act(op,arg='') {
     case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
+    case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
     case 'copyDiagnostics': {
       const text=JSON.stringify(lastDiagnostics||await call('diagnostics'),null,2);
       await call('copy',text);

@@ -53,6 +53,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.69.0': 'Offline Moonshine voice input. ',
   '0.68.0': 'OpenCode as an optional fifth coding assistant. ',
   '0.67.0': 'Offline OCR for scanned PDFs and pictures. ',
   '0.66.0': 'Starter MCP servers in Plugins and MCP. ',

@@ -3,3 +3,5 @@
 *.png binary
 *.ps1 text eol=crlf
 vendor/** -whitespace
+*.wasm binary
+*.onnx binary

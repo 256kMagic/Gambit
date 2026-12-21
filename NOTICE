@@ -68,6 +68,23 @@ Tesseract.js 7.0.0 and tesseract.js-core 7.0.0, SIMD LSTM build (vendor/tesserac
   Apache License 2.0, as packaged by @tesseract.js-data/eng 1.0.0 (MIT).
   https://github.com/tesseract-ocr/tessdata_best
 
+sherpa-onnx 2.0.4, Node.js WebAssembly build (vendor/sherpa-onnx/)
+  Copyright Xiaomi Corporation and the Next-gen Kaldi contributors.
+  Apache License 2.0. License: vendor/sherpa-onnx/LICENSE
+  From the npm package sherpa-onnx 2.0.4; only the speech recognition and voice
+  activity files are included. The WebAssembly build contains ONNX Runtime
+  (MIT, Microsoft; vendor/sherpa-onnx/LICENSE-onnxruntime) and kaldi-native-fbank
+  (Apache License 2.0).
+  https://github.com/k2-fsa/sherpa-onnx
+  Silero VAD model (vendor/sherpa-onnx/silero_vad.onnx)
+  Copyright Silero Team. MIT License. License: vendor/sherpa-onnx/LICENSE-silero-vad
+  https://github.com/snakers4/silero-vad
+
+Moonshine tiny English v2, downloaded on first use (not shipped with Maxwell)
+  Copyright Useful Sensors / Moonshine AI. MIT License; its LICENSE file is
+  downloaded with the model into the profile's voice-models folder.
+  https://github.com/moonshine-ai/moonshine
+
 The Windows build also contains Electron and Chromium. Their notices ship with
 the build as LICENSE and LICENSES.chromium.html.
 

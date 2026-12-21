@@ -1,6 +1,6 @@
 # Build Maxwell on Windows
 
-The local v0.68.0 installer adds OpenCode as an optional coding assistant, and includes 0.50.0 to 0.67.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Maxwell-Setup-0.68.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Nyquest-Maxwell-Setup-0.68.0-x64.exe` and `Gambit-Setup-0.68.0-x64.exe`, the names that Nyquest Maxwell 0.48.0 to 0.62.0 and Gambit 0.47.0 and earlier look for.
+The local v0.69.0 installer adds offline Moonshine voice input, and includes 0.50.0 to 0.68.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Maxwell-Setup-0.69.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Nyquest-Maxwell-Setup-0.69.0-x64.exe` and `Gambit-Setup-0.69.0-x64.exe`, the names that Nyquest Maxwell 0.48.0 to 0.62.0 and Gambit 0.47.0 and earlier look for.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/Nyquest-ai/nyquest-maxwell/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
@@ -144,3 +144,13 @@ Click the microphone next to the message box or press **Ctrl + Shift + Space**, 
 - **No microphone, or it is blocked:** check Windows **Settings → Privacy & security → Microphone** and turn on **Let desktop apps access your microphone**.
 - **Accuracy:** this recognizer is the older Windows desktop engine. Speak clearly in short phrases. For better accuracy, use Windows voice typing (**Win + H**) in the message box, which can use Microsoft's online speech service if you allow it in Windows settings.
 - Say "comma", "question mark", "exclamation point", "full stop", "new line" or "new paragraph" for punctuation.
+
+### Moonshine (offline, English)
+
+For better accuracy without an online service, choose **Settings → Voice input → Moonshine**. It recognizes English only, entirely on this PC.
+
+- **First use downloads the model once:** about 44 MB from a fixed version on Hugging Face (Moonshine v2 tiny English, MIT). The chip shows the progress. Maxwell checks every file's size and SHA-256 and deletes any file that does not match. It is kept in your profile's `voice-models` folder; **Remove it** in Settings deletes it.
+- **How it works:** a hidden Maxwell page opens the microphone with audio permission only, and a separate background process turns each phrase into text with the bundled sherpa-onnx engine and Silero voice detection. Audio is never saved or sent anywhere; the process ends when you stop.
+- **Text appears after each pause,** not word by word. Phrases are cut at 20 seconds.
+- Stopping turns the microphone off at once and still writes the phrase you were saying.
+- Windows dictation stays the default and is still needed for other languages.

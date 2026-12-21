@@ -47,7 +47,13 @@ async function createWindow(host, show = true) {
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
   // Voice input (0.40): Windows dictation on this PC; text comes back as 'voice' events.
-  host.voice ||= require('./voice.cjs').createVoice({emit:event=>host.push?.('voice',event)});
+  // 0.69: or offline Moonshine, when chosen in Settings (downloads its model on first use).
+  if(!host.voice){
+    const voice=require('./voice.cjs'), emit=event=>host.push?.('voice',event);
+    let moonshine=null;
+    host.voice=voice.createVoiceChoice({windows:voice.createVoice({emit}),choice:()=>host.db?.prefs?.voiceEngine,
+      moonshine:()=>moonshine||(moonshine=require('./voice-moonshine.cjs').createMoonshine({emit,profileDir:host.dir}))});
+  }
   const previews=require('./preview.cjs').createPreviews({host,parent:win,openViewer:require('./web-viewer.cjs').openViewer});
   host.mediaDir ||= require('./profile-folder.cjs').userFolder(app.getPath('downloads'),'downloads');
   const send = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
@@ -91,6 +97,12 @@ async function createWindow(host, show = true) {
         // Local dev servers open in a preview window tied to the chat.
         case 'voiceStart': return { value:host.voice.start() };
         case 'voiceStop': return { value:host.voice.stop() };
+        case 'voiceModel': {
+          const model=require('./voice-model.cjs');
+          if(data?.remove){ if(host.voice.active())throw Error('Stop voice input first.'); model.remove(host.dir); }
+          const s=model.status(host.dir);
+          return { value:{ready:s.ready,mb:model.MB} };
+        }
         case 'previewOpen': return { value:previews.open(data?.uuid,data?.url) };
         case 'previewReload': if(!previews.reload(data?.uuid))throw Error('Open a preview first.'); break;
         case 'browserOpen': require('./web-viewer.cjs').openViewer({ blank:true, parent:win }); break;

@@ -1268,6 +1268,7 @@ class Host {
             if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
             if(typeof data.showReasoning==='boolean')db.prefs.showReasoning=data.showReasoning;
             if(typeof data.pdfDocuments==='boolean')db.prefs.pdfDocuments=data.pdfDocuments;
+            if(['windows','moonshine'].includes(data.voiceEngine))db.prefs.voiceEngine=data.voiceEngine;
             if(data.fallback!==undefined)db.prefs.fallback=fallback.checkOrder(data.fallback);
             if(data.localContext!==undefined){
               check(Number.isInteger(data.localContext)&&data.localContext>=2048&&data.localContext<=262144,'Enter the local model’s context size in tokens, from 2,048 to 262,144.');

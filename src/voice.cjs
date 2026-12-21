@@ -143,4 +143,17 @@ function createVoice({ emit, run = spawn, now = () => Date.now(), env = process.
   return { start, stop, active: () => !!child, close: () => { if (child) finish(); } };
 }
 
-module.exports = { createVoice, tidy, windowsCulture, MESSAGES, SCRIPT };
+// Voice engine choice (0.69): Windows dictation, or offline Moonshine when
+// chosen in Settings. A session keeps the engine it started with.
+function createVoiceChoice({ windows, moonshine, choice }) {
+  let current = null;
+  const pick = () => (choice() === 'moonshine' ? moonshine() : windows);
+  return {
+    start(options) { if (current?.active()) return { listening: true }; current = pick(); return current.start(options); },
+    stop() { return current ? current.stop() : { listening: false }; },
+    active: () => !!current?.active(),
+    close() { current?.close(); }
+  };
+}
+
+module.exports = { createVoice, createVoiceChoice, tidy, windowsCulture, MESSAGES, SCRIPT };
