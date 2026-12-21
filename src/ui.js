@@ -1795,6 +1795,7 @@ window.relay.onEvent((key,value)=>{
     else if(value?.type==='error')say(value.message);
     return;
   }
+  if(key==='ocrProgress'){if(typeof fileOcrProgress==='function')fileOcrProgress(value);return;}
   if(key==='previews'){
     if(state&&value?.uuid===state.chat.uuid){
       state.previews=value.previews||[];

@@ -2,7 +2,7 @@
 // "Open anything": Office, Markdown and CSV in the file viewer without Python,
 // and the Maxwell viewer window for PDFs, local pages (scripts off) and links.
 // Electron, an isolated profile and synthetic fixtures only.
-const { app, safeStorage, BaseWindow, session } = require('electron');
+const { app, safeStorage, BaseWindow, BrowserWindow, session } = require('electron');
 const { join, resolve } = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -51,6 +51,35 @@ function pdf(text) {
   out += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n' + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
   out += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
   return out;
+}
+
+// A "scanned" one-page PDF: only a JPEG of the page, no text layer (0.67 OCR).
+function scanPdf(jpeg, width, height) {
+  const w = width / 2, h = height / 2, content = 'q ' + w + ' 0 0 ' + h + ' 0 0 cm /Im1 Do Q';
+  const parts = [Buffer.from('%PDF-1.4\n')], offsets = [];
+  const add = (n, head, stream) => {
+    offsets[n] = parts.reduce((s, p) => s + p.length, 0);
+    parts.push(Buffer.from(n + ' 0 obj\n' + head + (stream ? '\nstream\n' : '\nendobj\n')));
+    if (stream) parts.push(stream, Buffer.from('\nendstream\nendobj\n'));
+  };
+  add(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  add(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  add(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + h + '] /Contents 4 0 R /Resources << /XObject << /Im1 5 0 R >> >> >>');
+  add(4, '<< /Length ' + content.length + ' >>', Buffer.from(content));
+  add(5, '<< /Type /XObject /Subtype /Image /Width ' + width + ' /Height ' + height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>', jpeg);
+  const xref = parts.reduce((s, p) => s + p.length, 0);
+  parts.push(Buffer.from('xref\n0 6\n0000000000 65535 f \n' + offsets.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+    'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n'));
+  return Buffer.concat(parts);
+}
+// A picture of printed text, drawn by Chromium.
+async function textPicture(lines) {
+  const w = new BrowserWindow({ show: false, width: 1000, height: 420, webPreferences: { sandbox: true } });
+  await w.loadURL('data:text/html,' + encodeURIComponent('<body style="margin:0;background:#fff;color:#111;font:44px Arial,sans-serif;padding:40px">' + lines.map(l => '<p style="margin:0 0 24px">' + l + '</p>').join('') + '</body>'));
+  await wait(400);
+  const image = await w.webContents.capturePage();
+  w.destroy();
+  return image;
 }
 
 async function run() {
@@ -161,6 +190,36 @@ async function run() {
   reader.close();
   console.log('PASS PDF in the viewer window');
   await click('[data-file="close"]');
+
+  // 0.67.0: offline OCR for a scanned PDF and a picture, without network.
+  const scanImage = await textPicture(['Invoice 4821', 'Paid in full']);
+  const { width: sw, height: sh } = scanImage.getSize();
+  fs.writeFileSync(join(temp, 'scan.pdf'), scanPdf(scanImage.toJPEG(90), sw, sh));
+  fs.writeFileSync(join(temp, 'label.png'), (await textPicture(['Shipping label', 'Order 7730'])).toPNG());
+  const ocrRequests = [];
+  session.fromPartition('maxwell-ocr').webRequest.onCompleted(details => ocrRequests.push(details.url));
+  paths = [join(temp, 'scan.pdf'), join(temp, 'label.png')];
+  await click('[data-do="files"]');
+  await until('document.querySelector(".readerMain")', 'second file batch');
+  // Without the optional page tools the scan shows an empty state, with them a page picture; OCR is offered either way.
+  await until('document.querySelector("[data-file=ocr]")', 'OCR offered for a scanned PDF');
+  assert.match(await js('document.querySelector(".readerInfo").textContent'), /scanned pages need OCR|no selectable text/);
+  await click('[data-file="ocr"]');
+  await until('document.querySelector("#readerText")?.textContent.includes("4821")', 'scanned PDF text');
+  assert.match(await js('document.querySelector("#readerText").textContent'), /Invoice 4821[\s\S]*Paid in full/);
+  assert.match(await js('document.querySelector(".readerInfo").textContent'), /Text read with OCR from 1 of 1 page/);
+  assert.match(await js('document.querySelector(".fileMessage").textContent'), /Check it before attaching/);
+  assert.ok(await js('!!document.querySelector("[data-file=attach]")'), 'OCR text attaches like any excerpt');
+  assert.equal(await js('!!document.querySelector("[data-file=ocr]")'), false, 'read once');
+  await shot('viewer-ocr');
+  await choose(1);
+  await until('document.querySelector(".readerActions [data-file=ocr]")', 'OCR offered for a picture');
+  await click('.readerActions [data-file="ocr"]');
+  await until('document.querySelector("#readerText")?.textContent.includes("7730")', 'picture text');
+  assert.match(await js('document.querySelector("#readerText").textContent'), /Shipping label/);
+  assert.ok(ocrRequests.length > 3 && ocrRequests.every(u => u.startsWith('maxwell-ocr://app/')), 'OCR loaded only its own files: ' + ocrRequests.join(' '));
+  await click('[data-file="close"]');
+  console.log('PASS OCR reads a scanned PDF and a picture on this PC, ready to attach, with no network');
 
   // A web link: other schemes are refused, pop-ups stay in the viewer, permissions are denied.
   const server = http.createServer((req, res) => {

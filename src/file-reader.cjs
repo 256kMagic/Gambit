@@ -333,6 +333,23 @@ function reader() {
     ensure(same(await local(r.file,r.drives),r.stat),'The file changed. Open it again.');
     return {file:r.file,mode:r.item.viewer,name:r.item.name};
   }
-  return {open,release,page,handle,convert,viewTarget,info:token=>get(token).item};
+  // OCR (0.67): the bytes of a PDF without selectable text, or of a picture Chromium can decode.
+  async function ocrSource(token){
+    const r=get(token);
+    const pdf=r.item.format==='pdf'&&!r.item.text, image=r.item.kind==='image'&&!!r.item.url;
+    ensure(!r.item.blocked&&!r.item.error&&(pdf||image),'OCR reads scanned PDFs and JPEG, PNG, WebP, GIF, BMP or AVIF pictures.');
+    ensure(r.item.size<=64*MiB,'OCR reads files up to 64 MB.');
+    ensure(!r.ocr,'OCR is already reading this file.');
+    ensure(same(await local(r.file,r.drives),r.stat),'The file changed. Open it again.');
+    r.ocr=true;
+    try{return {bytes:await read(r,0,r.item.size),type:pdf?'pdf':'image',signal:r.controller.signal,done:result=>{
+      r.ocr=false;
+      if(!result||result.empty)return;
+      Object.assign(r.item,{text:result.text,truncated:!!result.truncated,ocr:true,
+        detail:'Text read with OCR from '+(pdf?result.read+' of '+result.pages+' page'+(result.pages===1?'':'s'):'the picture')+' · check it before attaching'});
+    }};}
+    catch(e){r.ocr=false;throw e;}
+  }
+  return {open,release,page,handle,convert,viewTarget,ocrSource,info:token=>get(token).item};
 }
 module.exports={reader,byteRange,topicFor,researchPrompt,local:file=>local(file),readLocalText};

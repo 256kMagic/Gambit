@@ -56,6 +56,18 @@ PDF.js 6.5.438, legacy build, with its character maps (vendor/pdfjs/)
   Apache License 2.0. License: vendor/pdfjs/LICENSE
   https://github.com/mozilla/pdf.js
 
+Tesseract.js 7.0.0 and tesseract.js-core 7.0.0, SIMD LSTM build (vendor/tesseract/)
+  Copyright the Tesseract.js authors (Project Naptha) and contributors.
+  Apache License 2.0. Licenses: vendor/tesseract/LICENSE-tesseract.js.md, vendor/tesseract/LICENSE-tesseract.js-core
+  Bundled notices for the buffer, ieee754, regenerator-runtime and zlib.js code
+  inside the minified files: vendor/tesseract/tesseract.min.js.LICENSE.txt and
+  vendor/tesseract/worker.min.js.LICENSE.txt
+  https://github.com/naptha/tesseract.js
+  The English model (vendor/tesseract/eng.traineddata.gz) is the Tesseract
+  tessdata_best integer model from Google and the Tesseract contributors,
+  Apache License 2.0, as packaged by @tesseract.js-data/eng 1.0.0 (MIT).
+  https://github.com/tesseract-ocr/tessdata_best
+
 The Windows build also contains Electron and Chromium. Their notices ship with
 the build as LICENSE and LICENSES.chromium.html.
 

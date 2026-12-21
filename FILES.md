@@ -7,7 +7,7 @@ Select **Open files**, press **Ctrl + O**, drop files into the main window or us
 | Input | Available in the viewer |
 | --- | --- |
 | Word, Excel, PowerPoint | Built in, with no Python or Office needed. Excel opens as a grid with column letters, row numbers and a tab for each sheet. Word opens as formatted text with headings, lists, tables and its PNG, JPEG, GIF and WebP pictures in place (up to 30 pictures, 8 MB each); **Attach** under a picture adds it to your next message, and other picture types are named in the text. PowerPoint opens slide by slide. **Plain text** shows the raw text to attach. Formulas show their last saved value, and macros, links and embedded objects never run or load. Macro-enabled and template variants work too. Older DOC, XLS and PPT files need the optional document tools and are best effort. |
-| PDF | The text layer, page by page, ready to attach, with no extra tools: Maxwell reads it with a built-in copy of PDF.js in a separate process with a time limit (up to 500 pages and 200,000 characters). **Open in PDF viewer** shows every page in Chromium's PDF viewer, with zoom, search, rotate and print. With the optional document tools, the file viewer also shows rendered pages. There is no OCR, so scanned pages show no text. |
+| PDF | The text layer, page by page, ready to attach, with no extra tools: Maxwell reads it with a built-in copy of PDF.js in a separate process with a time limit (up to 500 pages and 200,000 characters). **Open in PDF viewer** shows every page in Chromium's PDF viewer, with zoom, search, rotate and print. With the optional document tools, the file viewer also shows rendered pages. Scanned pages have no text layer: use **Read text (OCR)**, below. |
 | Other documents | RTF, EPUB, ODT, ODS and ODP text. Large documents may show only part of their contents. |
 | Text, source and data | UTF-8 and BOM-marked UTF-16. **Markdown** is shown formatted, including maths and Mermaid diagrams, with **Source** for the raw text. **CSV and TSV** open as a grid. **HTML and SVG** show as text, and **Open page (scripts off)** renders them in the Maxwell viewer without running scripts. Code files such as `.js`, `.py`, `.ps1`, `.cs` and `.json` are highlighted by their extension (partial previews stay plain); logs and other text show as inert text. Use the page controls for large files. |
 | Audiobooks and audio | M4B, MP3, M4A, WAV, FLAC, Ogg and other compatible codecs. Skip 15 seconds, change speed or jump to a chapter when the M4B has a Nero chapter index. |
@@ -17,6 +17,14 @@ Select **Open files**, press **Ctrl + O**, drop files into the main window or us
 | ZIP, TAR and TAR.GZ | Bounded directory listings. Archive members stay inside the archive. Some encrypted, split, extended or very large archives need another reader. |
 
 **Attach excerpt** opens a text review. Select a passage first, or edit the proposed excerpt. Only the filename and reviewed text join the chat. The next send may share that text with the selected assistant. The combined limit is 40,000 characters across 12 snapshots. Use **Preview handoff** to review all outgoing context. Playback and visual previews do not send the binary to a model. Project-enabled assistants may independently have access to files inside their selected project.
+
+## Read text from scans and pictures (OCR)
+
+A scanned PDF, or a JPEG, PNG, WebP, GIF, BMP or AVIF picture, offers **Read text (OCR)**. Maxwell reads the text on this PC with a built-in copy of Tesseract (English), then shows it like any other text, ready for **Attach excerpt…**. Check it first: OCR can misread words, especially in faint, rotated, handwritten or small print.
+
+- Nothing leaves the PC. The reading runs in a hidden window with no network access, no access to Maxwell or your files, and only the text comes back.
+- Up to 40 pages of a PDF, files up to 64 MB, 200,000 characters and 5 minutes per file. Closing the file viewer stops it.
+- A typical page takes a second or two. Pages with a text layer already show their text without OCR.
 
 ## The Maxwell viewer
 

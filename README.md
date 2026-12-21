@@ -17,7 +17,7 @@
 
 ![Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Maxwell 0.66.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Maxwell 0.67.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Now simply Maxwell.** Gambit became Nyquest Maxwell in 0.48.0 and is Maxwell from 0.63.0. Same app: updating keeps your chats, settings, projects and shortcuts. See [Coming from Gambit or Nyquest Maxwell](#coming-from-gambit-or-nyquest-maxwell).
 
@@ -59,7 +59,7 @@ No project is needed, and Maxwell remembers your team. See [Projects and swarms]
 - **Tool library** (**Ctrl + J**): over 400 tools, commands and shortcuts across all assistants, filtered by assistant and category.
 - **[Browser](WEB-TOOLS.md)**: Google, ChatGPT, Claude and other sites in tabs, each in its own private session.
 - **[Create](Google-Media.md)**: make images, video and music with Google's models from a chat.
-- **[Open files](FILES.md)** (**Ctrl + O**): read PDFs, Word files and audiobooks, and attach the parts you need.
+- **[Open files](FILES.md)** (**Ctrl + O**): read PDFs, Word files and audiobooks, read scanned pages and pictures with offline OCR, and attach the parts you need.
 - **Terminal**: the icon beside Send opens Codex, Claude Code, Antigravity or Grok Build in its own interactive terminal.
 - **PowerShell** (**Ctrl + `**): a console in the chat's project folder. Select output and add it to your message.
 - **Web browser** (**Ctrl + K** → *Open web browser*): an address bar, back and forward, search and developer tools (**F12**), in a private session cleared when Maxwell closes.

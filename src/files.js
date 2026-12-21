@@ -34,6 +34,12 @@ const timeLabel=n=>[Math.floor(n/3600),Math.floor(n/60)%60,Math.floor(n)%60].map
 let fileItems=[],fileIndex=0,scopeId='',fileCycle=0,fileLoading=false;
 const filesCall=window.relay.files;
 const mediaItem=f=>['audio','video'].includes(f.kind);
+// OCR (0.67) for a PDF without selectable text, or a picture shown in the viewer.
+const ocrable=f=>!f.error&&!f.blocked&&!f.text&&(f.format==='pdf'||f.kind==='image'&&!!f.url);
+function fileOcrProgress(value){
+  const f=fileItems[fileIndex];
+  if(viewer.open&&f?.token===value?.token&&value.pages)fileError('Reading '+(value.pages>1?'page '+value.page+' of '+value.pages:'the picture')+' on this PC…');
+}
 function pauseFile(){
   const p=within('video,audio');
   if(p){
@@ -82,6 +88,7 @@ function drawFiles(index=fileIndex){
     '<div>'+esc([f.format.toUpperCase(),sizeText(f.size),f.detail,f.truncated?'Partial preview':''].filter(Boolean).join(' · '))+'</div></div>'+
     '<div id="readerBody"></div><div class="readerActions"><span class="fileMessage" role="status"></span>'+
     (!f.blocked&&!f.error?fileAction('research','Research format','link'):'')+
+    (ocrable(f)?fileAction('ocr','Read text (OCR)','outline'):'')+
     (f.viewer&&!f.error?fileAction('view',f.viewer==='pdf'?'Open in PDF viewer':'Open page (scripts off)','outline'):'')+
     (shownPictures(f).length>1&&shownPictures(f).length<=6&&shownPictures(f).every(p=>p.size<=ATTACH_MAX)&&!f.error?fileAction('attachPictures','Attach all '+shownPictures(f).length+' pictures','outline'):'')+
     (f.text&&!f.error?fileAction('attach','Attach excerpt…','primary'):'')+'</div></section></div>';
@@ -94,7 +101,7 @@ function drawFiles(index=fileIndex){
   if(mediaItem(f))return showPlayer(f,body);
   // A PDF without the optional page tools still opens in the PDF viewer window.
   if(f.viewer==='pdf'&&!f.image&&!f.text){
-    body.innerHTML='<div class="readerEmpty"><span class="formatTile">PDF</span><h3>Read this PDF in the viewer</h3><p>The PDF viewer shows every page, with zoom, search and print. Nothing is shared.</p><div>'+fileAction('view','Open in PDF viewer','primary')+'</div></div>';
+    body.innerHTML='<div class="readerEmpty"><span class="formatTile">PDF</span><h3>Read this PDF in the viewer</h3><p>The PDF viewer shows every page, with zoom, search and print. Nothing is shared.</p><p>Scanned pages have no text to attach. <b>Read text (OCR)</b> reads up to 40 pages on this PC.</p><div>'+fileAction('ocr','Read text (OCR)','outline')+fileAction('view','Open in PDF viewer','primary')+'</div></div>';
     return;
   }
   // Rendered views: sheets and CSV as a grid, Markdown and Word as formatted text.
@@ -239,6 +246,15 @@ async function runFileAction(button){
     case 'plain':f.plain=!f.plain;return drawFiles();
     case 'source':f.source=!f.source;return drawFiles();
     case 'sheet':f.sheet=Number(button.dataset.index);return drawFiles();
+    case 'ocr':{
+      button.disabled=true;
+      fileError('Reading text on this PC…');
+      try{
+        const data=await filesCall('ocr',{token:f.token});
+        if(fileItems.includes(f)){Object.assign(f,data);if(fileItems[fileIndex]===f){drawFiles();fileError('Text read with OCR. Check it before attaching; OCR can misread words.',true);}}
+      }catch(e){if(viewer.contains(button))button.disabled=false;throw e;}
+      return;
+    }
     case 'view':{
       button.disabled=true;
       try{await filesCall('view',{token:f.token});fileError('Opened in the Maxwell viewer.');}

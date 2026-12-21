@@ -8,7 +8,9 @@ const path = require('node:path');
 const scheme = 'gambit-file';
 
 function registerScheme(){
-  protocol.registerSchemesAsPrivileged([{scheme,privileges:{standard:true,secure:true,stream:true}}]);
+  // maxwell-ocr serves the hidden OCR window only (src/ocr.cjs, 0.67); fetch is for its language data.
+  protocol.registerSchemesAsPrivileged([{scheme,privileges:{standard:true,secure:true,stream:true}},
+    {scheme:require('./ocr.cjs').SCHEME,privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 }
 
 function copySource(host){
@@ -134,6 +136,16 @@ function attachFiles(win,host){
         return true;
       }
       case 'release':return files.release();
+      case 'ocr':{
+        const source=await files.ocrSource(data.token);
+        let result;
+        try{
+          result=await require('./ocr.cjs').recognize(source,{signal:source.signal,
+            onProgress:p=>host.push?.('ocrProgress',{token:data.token,...p})});
+        }finally{source.done(result);}
+        if(result.empty)throw Error('OCR found no text. The scan may be too faint, rotated or handwritten.');
+        return files.info(data.token);
+      }
       case 'research':case 'build':{
         await startRequest(host,data.token,op==='build',data.proof);
         return host.view();
