@@ -181,7 +181,7 @@ function reviewAnimation({prompt,referenceIndex,referenceHash,film=false}){
   const latest=animationIntent(box.value,state.chat);
   const matches=latest?.referenceIndex===referenceIndex&&latest?.referenceHash===referenceHash&&
     !!latest.film===film&&(!film||latest.prompt===prompt);
-  const destination=state.project?'Project / Assets / Videos':'Downloads / Gambit';
+  const destination=state.project?'Project / Assets / Videos':'Downloads / '+(state.mediaFolder||'Maxwell');
   const description=film
     ?'Gemini receives this image and your motion prompt, then a music request with timing cues. Both requests use account quota. Maxwell syncs them on this PC.'
     :'Generate uploads this image and your prompt to the signed-in Gemini website. Plan limits apply. Other files stay in Maxwell.';
@@ -254,7 +254,7 @@ function mediaEditor(kind,mode='account',captured){
   const review=captured!==undefined||resume?.review;
   const initial=captured??resume?.prompt??(prior?.review?seed:prior?.prompt??seed);
   const auto=resume?.auto??(state.prefs?.autoWebMedia===true);
-  const destination=state.project?'Project / Assets / '+(kind==='music'?'Music':t.title+'s'):'Downloads / Gambit';
+  const destination=state.project?'Project / Assets / '+(kind==='music'?'Music':t.title+'s'):'Downloads / '+(state.mediaFolder||'Maxwell');
   const choices=models.map(x=>`<option value="${esc(x.id)}" ${x.id===prior?.model?'selected':''}>${esc(x.label)}</option>`).join('');
   const video=kind!=='video'?'':`<div class="media-pair"><label>Length<select id="duration">${Array.from({length:13},(_,i)=>'<option value="'+(i+3)+'" '+(i+3===(prior?.duration||10)?'selected':'')+'>'+(i+3)+' seconds</option>').join('')}</select></label>
     <label>Frame<select id="ratio"><option value="16:9">Landscape · 16:9</option><option value="9:16" ${prior?.ratio==='9:16'?'selected':''}>Portrait · 9:16</option></select></label></div>`;
@@ -288,7 +288,7 @@ function mediaEditor(kind,mode='account',captured){
     <section id="mediaApiPanel" aria-labelledby="mediaApiTab">
       <div class="pair media-heading"><span>API generation · Billed separately</span>${btn('mediaSettings','settings','API settings','link','',kind)}</div>
       <div class="media-models"><label>Model<select id="mediaModel">${choices}</select></label>${video}</div>
-      <p class="media-info">Only this prompt and the selected settings go to Google. The prompt and filename join the chat. The file stays in <b>Downloads / Gambit</b>.</p>
+      <p class="media-info">Only this prompt and the selected settings go to Google. The prompt and filename join the chat. The file stays in <b>Downloads / ${esc(state.mediaFolder||'Maxwell')}</b>.</p>
       <div class="media-meter ${m.warning?'high':''}">${icon('usage')}${m.used} of ${m.budget} daily API requests${m.warning?' · Near or over budget. Consider another provider.':''}</div>
     </section>
     </div>`,back+btn('copyMediaPrompt','copy','Copy prompt','outline')+generate+action,true);

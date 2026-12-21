@@ -46,7 +46,7 @@ One result can return to chat automatically. **Take over → Import file** lets 
 
 ## Start a swarm in one or two clicks
 
-From 0.46.0 a swarm works from any chat; a project is optional. Choose **Swarm** (or **Ctrl + G**), type `/swarm <goal>` in the message box, or pick a Swarm preset in **Ctrl + K**. The goal box starts with your message text. Pick a preset, check the team and choose **Start swarm** (or press **Ctrl + Enter**).
+From 0.46.0 a swarm works from any chat; a project is optional. Choose **Swarm** (or **Ctrl + G**), the **Swarm** button beside the message box (0.74, which takes what you typed as the goal), type `/swarm <goal>` in the message box, or pick a Swarm preset in **Ctrl + K**. The goal box starts with your message text. Pick a preset, check the team and choose **Start swarm** (or press **Ctrl + Enter**).
 
 | Preset | What happens |
 |---|---|

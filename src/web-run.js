@@ -17,7 +17,7 @@ function inlineGemini(asset,uuid,n){
   const tag=asset.kind==='image'?'img':asset.kind==='music'?'audio':'video';
   const type=asset.synced?'Synced film':mediaTypes[asset.kind].title;
   const location=asset.projectDir?leaf(asset.projectDir)+(asset.synced?' / Deliverables':
-    ' / Assets / '+({image:'Images',video:'Videos',music:'Music'})[asset.kind]):'Downloads / Gambit';
+    ' / Assets / '+({image:'Images',video:'Videos',music:'Music'})[asset.kind]):'Downloads / '+(state.mediaFolder||'Maxwell');
   const media=tag==='img'?`<img loading="lazy" src="${src}" alt="Generated image">`:
     `<${tag} controls preload="metadata" aria-label="${asset.synced?'Synced film':'Generated '+asset.kind}" src="${src}"></${tag}>`;
   return `<figure class="gem-asset${asset.synced?' synced':''}">${media}<figcaption>${icon('check',16)}<b>${type} saved</b>

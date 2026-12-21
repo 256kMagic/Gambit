@@ -925,3 +925,13 @@ test('API platform tools (0.55): PDFs as documents, reasoning summaries and gene
   // Image tool sends no PDFs.
   assert.equal(calls.at(-1).documents, undefined);
 });
+
+test('the view names the Create downloads folder: Maxwell, or a Gambit folder kept from before (0.74)', async t => {
+  const { host } = fixture(t);
+  host.mediaDir = undefined;
+  assert.equal(host.view().mediaFolder, 'Maxwell');
+  host.mediaDir = path.join(path.sep + 'Users', 'x', 'Downloads', 'Gambit');
+  assert.equal(host.view().mediaFolder, 'Gambit');
+  host.mediaDir = path.join(path.sep + 'Users', 'x', 'Downloads', 'Maxwell');
+  assert.equal(host.view().mediaFolder, 'Maxwell');
+});

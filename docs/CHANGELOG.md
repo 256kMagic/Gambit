@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit, and 0.48.0 to 0.62.0 Nyquest Maxwell.
 
+**New in 0.74.0** — **Swarm from the message box.** A **Swarm** button sits beside Voice and Pictures under the message box: it opens the Swarm launcher with what you typed as the goal, like `/swarm <goal>`, or shows the running swarm. **Fix:** Create and Gemini downloads named the folder `Downloads / Gambit` even on new installs, which save to `Downloads / Maxwell`; they now name the folder actually used.
+
 **New in 0.73.0** — **Better file reading.** **Settings → OCR also reads** adds one of 17 languages to English (Arabic, Chinese Simplified and Traditional, Dutch, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish, Ukrainian, Vietnamese). The tessdata_best model from `@tesseract.js-data/<language>` 1.0.0, the same source as the bundled English, downloads once from jsDelivr the first time OCR uses it and is used only when its size and SHA-256 match; the OCR window can load only that file. Word files now show pictures inside tables (after the table), inside text boxes, and in headers and footers (at the end), each once.
 
 **New in 0.72.0** — **Security update.** Electron 44.9.0 → 44.13.3, which includes the mitigation for compromised eMudhra intermediate certificates (the one high-severity `npm audit` finding), and `@electron/asar` 3.4.1 → 4.3.4, which drops the vulnerable `glob` (the two moderate findings). `npm audit` now reports none. Every unit test and packaged UI test passes on the new runtime.

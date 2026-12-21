@@ -209,7 +209,13 @@ test('review keeps edits local through mode and settings changes, then clears th
   assert.match(html,/data-do="webRecover" data-arg="image"/);
   assert.equal($('#mediaAccountPanel [data-do=webRecover]').disabled,false);
   assert.match(html,/data-do="webSendChat"/);
+  // 0.74: the folder actually used, Maxwell unless an existing Gambit folder is kept.
+  assert.match(html,/Downloads \/ Maxwell/);
+  state.mediaFolder='Gambit';
+  editor.reviewWebMedia('image','Arctic sunset');
   assert.match(html,/Downloads \/ Gambit/);
+  delete state.mediaFolder;
+  editor.reviewWebMedia('image','Arctic sunset');
   assert.equal($('#mediaPrompt').value,'Arctic sunset');
   assert.equal($('#webAuto').checked,false);
   assert.equal($('#popup .media-api-action').hidden,true);

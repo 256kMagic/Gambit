@@ -425,7 +425,8 @@ function composer() {
     (c.images||[]).map(i=>btn('imageRemove','image','<span class="ell">'+esc(i.name)+'</span><small>'+pictureSize(i.size)+'</small>'+icon('close',13),'chip','Remove picture '+i.name,i.id)).join('');
   $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
     btn('voice','mic','','mini'+(voice.on?' listening':''),voice.on?'Stop voice input · Ctrl + Shift + Space':'Voice input · Ctrl + Shift + Space. Speech is recognized on this PC and never saved. Windows voice typing (Win + H) also works.')+
-    mini('imagePick','image','Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
+    mini('imagePick','image','Attach pictures. You can also paste or drop them into the message.')+
+    mini('composeSwarm','swarm',swarmActive()?'View the running swarm':'Swarm · give this message to a team of assistants · Ctrl + G')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
     (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
@@ -1454,6 +1455,12 @@ async function act(op,arg='') {
     case 'branchCreate':case 'branchMerge':case 'branchKeep':case 'branchDiscard':case 'branchDiscardConfirm': return branchUI.act(op);
     case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
+    // The composer's Swarm button (0.74): the message becomes the swarm's goal, as with /swarm <goal>.
+    case 'composeSwarm': {
+      const goal=swarmActive()?'':box.value.trim();
+      if(goal){box.value='';resize();await saveDraft();}
+      return swarmAction('swarm',goal?{goal}:undefined);
+    }
     case 'liveChecks':case 'liveCheck':case 'liveChecksCopy': return liveChecksUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');

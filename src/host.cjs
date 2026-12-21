@@ -304,7 +304,9 @@ class Host {
     const pictures=this.images.get(rawChat.uuid), refreshable=rawChat.files?.some(f=>f.sourcePath);
     const chat=pictures||refreshable ? {...rawChat, ...(pictures && {images:images.summary(pictures)}),
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
-    return { ...workspace.view(this),version,prefs, configs, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
+    // The Create downloads folder's name (0.74): Maxwell, or an existing Gambit folder kept from before.
+    const mediaFolder = this.mediaDir ? path.basename(this.mediaDir) : 'Maxwell';
+    return { ...workspace.view(this),version,prefs, configs, mediaFolder, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null, updateFailed:this.updateFailed||null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,

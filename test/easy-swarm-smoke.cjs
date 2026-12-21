@@ -148,6 +148,16 @@ async function smoke() {
   await dismiss();
   console.log('PASS · /swarm ask from a chat without a project starts in one click and finishes on the board');
 
+  // 0.74: the Swarm button beside the message box takes the message as the goal.
+  await present('#tools [data-do=composeSwarm]');
+  await run('(()=>{const b=document.querySelector("#message");b.value="Compare the two plans";b.dispatchEvent(new Event("input",{bubbles:true}))})()');
+  await click('composeSwarm');
+  await present('#team');
+  assert.equal(await run(q('#swarmGoal') + '.value'), 'Compare the two plans');
+  assert.equal(await run(q('#message') + '.value'), '', 'the goal moved into the launcher');
+  await dismiss();
+  console.log('PASS · the composer Swarm button opens the launcher with the message as the goal');
+
   // 2. The launcher remembers the team; the drawer keeps per-worker editing and
   // Review prompts. Nyquest is now near its limit, so Start shows the review.
   await click('swarm');
