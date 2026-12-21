@@ -27,7 +27,7 @@ cli.listModels = async ({id}) => cli.fallbackModels(id);
 cli.runCli = async options => ({ text: /the flow/.test(options.prompt) ? DIAGRAM : MATHS });
 
 async function smoke() {
-  const host=new Host({dir:profile,vault:safeStorage,cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),dialog:{files:async()=>[notes]}});
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),dialog:{files:async()=>[notes]}});
   await host.scan();
   const win=await createWindow(host,false);
   const web=win.webContents, errors=[];

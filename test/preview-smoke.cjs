@@ -35,7 +35,7 @@ async function smoke() {
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   base='http://127.0.0.1:'+server.address().port+'/';
   const hostLabel='127.0.0.1:'+server.address().port;
-  const host=new Host({dir:profile,vault:safeStorage,cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({})});
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({})});
   await host.scan();
   const win=await createWindow(host,false);
   const web=win.webContents, errors=[];

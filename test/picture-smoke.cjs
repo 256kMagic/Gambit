@@ -21,7 +21,7 @@ cli.runCli = async options => {
   return {text:'Two pictures received.'};
 };
 async function smoke() {
-  const host=new Host({dir:profile,vault:safeStorage,cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({})});
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({})});
   await host.scan();
   const win=await createWindow(host,false);
   const web=win.webContents;

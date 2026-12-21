@@ -26,7 +26,7 @@ async function test(){
       return new Response('<!doctype html><title>Offline tab</title><textarea id="scratch"></textarea><a href="/next">Next</a>',{headers:{'Content-Type':'text/html'}});
     });
   }
-  const host=new Host({dir:temp,vault:safeStorage,cli:{fallbackModels:()=>[]},api:{},readMeters:async()=>({})});
+  const host=new Host({dir:temp,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:temp}),cli:{fallbackModels:()=>[]},api:{},readMeters:async()=>({})});
   const c=host.db.threads[0];
   c.title='Coastal film';
   c.notes='Keep the scene at dawn.';

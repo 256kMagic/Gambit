@@ -32,7 +32,7 @@ cli.runCli=async options=>{
   return {text};
 };
 async function smoke() {
-  const context={dir:profile, vault:safeStorage,cli,api:{checkApi:async()=>({models:['llama3.2','gpt-oss:20b']})},readMeters:async()=>({})};
+  const context={dir:profile, vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:['llama3.2','gpt-oss:20b']})},readMeters:async()=>({})};
   context.mediaDir=path.join(profile,'generated');
   context.mediaGenerate=async opts=>{
     assert.equal(opts.prompt,'An ink knight.');

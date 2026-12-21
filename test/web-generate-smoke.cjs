@@ -212,7 +212,7 @@ async function smoke(){
     downloads++;
     if(mode==='recover')usedOpaque=item.getURL().startsWith('blob:null/');
   });
-  const ctx={dir:temp,vault:safeStorage,cli:{fallbackModels:()=>[]},api:{},readMeters:async()=>({}),mediaDir:path.join(temp,'Downloads')};
+  const ctx={dir:temp,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:temp}),cli:{fallbackModels:()=>[]},api:{},readMeters:async()=>({}),mediaDir:path.join(temp,'Downloads')};
   const host=new Host(ctx);
   await host.command('projectCreate',{name:'Coastal film'});
   host.db.threads[0].notes='DO NOT INCLUDE PRIVATE NOTES';

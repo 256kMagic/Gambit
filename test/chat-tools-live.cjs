@@ -95,7 +95,7 @@ async function check(id,ctx){
   const args=[__filename,'--fixture',code];
   try{
     if(!fs.statSync(command).isFile())throw Error('node');
-    host=new Host({dir:temp.path,vault,cli,api,readMeters:async()=>({}),
+    host=new Host({dir:temp.path,vault:await ctx.createVault({storage:vault,dir:temp.path}),cli,api,readMeters:async()=>({}),
       dialog:{reviewExtension:async({message,detail,button})=>{
         const ok=permitStart&&button==='Run server'&&message==='Connect to '+server+'?'&&
           detail.endsWith(JSON.stringify({command,args,environmentKeys:[]},null,2));
@@ -190,7 +190,7 @@ async function run(opt){
   app.setPath('userData',fs.mkdtempSync(path.join(app.getPath('temp'),'gambit-chat-check-')));
   await app.whenReady();
   if(opt.live)cli.configureAgy(path.join(root,'tools','agy.exe'));
-  const context={opt,root,Host,agents,vault:safeStorage,defaults:api.defaults,...(opt.live?{cli,api}:fakeModel(agents))};
+  const context={opt,root,Host,agents,vault:safeStorage,createVault:require(path.join(src,'vault.cjs')).createVault,defaults:api.defaults,...(opt.live?{cli,api}:fakeModel(agents))};
   const results=await Promise.all(opt.selected.map(async id=>{
     const result=await check(id,context);
     console.log(JSON.stringify(result));

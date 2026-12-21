@@ -17,7 +17,7 @@ app.commandLine.appendSwitch('force-device-scale-factor','1');
 app.whenReady().then(async()=>{
   if(!process.argv.includes('--read-usage')) throw Error('Pass --read-usage to query installed CLI accounts.');
   cli.configureAgy(path.join(root,'dist/tools/agy.exe'));
-  const host = new Host({dir,vault:safeStorage,cli,readMeters});
+  const host = new Host({dir,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:dir}),cli,readMeters});
   await host.scan();
   await Promise.all(Object.keys(host.clis).filter(id=>host.clis[id].available).map(id=>host.status(id)));
   for(const id of ['codex','antigravity','claude']){

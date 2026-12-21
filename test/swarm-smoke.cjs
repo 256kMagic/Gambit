@@ -90,7 +90,7 @@ async function smoke() {
   fs.mkdirSync(projectRoot);
   fs.mkdirSync(out, { recursive: true });
   const context = {
-    dir: profile, projectRoot, mediaDir: path.join(profile, 'generated'), vault: safeStorage,
+    dir: profile, projectRoot, mediaDir: path.join(profile, 'generated'), vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),
     dialog: { directory: unavailable('folder picker'), files: unavailable('file picker') },
     readMeters: async () => ({}),
     cli: {

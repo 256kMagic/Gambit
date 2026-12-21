@@ -21,7 +21,7 @@ cli.listModels = async ({id}) => cli.fallbackModels(id);
 cli.runCli = async options => { prompts.push(options.prompt); return { text: 'Use port 4100 for the dev server. Tests live in spec/ and run with npm test.' }; };
 
 async function smoke() {
-  const host=new Host({dir:profile,vault:safeStorage,cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),dialog:{directory:async()=>work}});
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),dialog:{directory:async()=>work}});
   await host.scan();
   const win=await createWindow(host,false);
   const web=win.webContents, errors=[];

@@ -59,7 +59,7 @@ async function smoke(){
     if(cancel)blocked.push('renderer network request');
     done({cancel});
   });
-  const context={dir,vault:safeStorage,colabExe:path.join(dir,'colab-mcp.exe'),readMeters:async()=>({}),
+  const context={dir,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:dir}),colabExe:path.join(dir,'colab-mcp.exe'),readMeters:async()=>({}),
     dialog:{reviewExtension:async({message})=>{reviews.push(message);return true;}},
     cli:{discover:async()=>Object.fromEntries(agents.map(id=>[id,{available:true}])),fallbackModels,
       loginStatus:async()=>true,listModels:async({id})=>fallbackModels(id),runCli:forbidden('model call'),readQuota:async()=>[]},

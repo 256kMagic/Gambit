@@ -55,7 +55,7 @@ async function smoke() {
   git(['add', '-A']);
   git(['commit', '--quiet', '-m', 'start']);
   const context = {
-    dir: profile, projectRoot: path.join(profile, 'Projects'), mediaDir: path.join(profile, 'generated'), vault: safeStorage,
+    dir: profile, projectRoot: path.join(profile, 'Projects'), mediaDir: path.join(profile, 'generated'), vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),
     dialog: { directory: async () => repo, files: unavailable('file picker') },
     readMeters: async () => ({}),
     cli: {

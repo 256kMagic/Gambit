@@ -111,10 +111,10 @@ async function run() {
   };
   for (const [name, data] of Object.entries(files)) fs.writeFileSync(join(temp, name), data);
   let paths = [];
-  const host = new Host({ dir: temp, vault: safeStorage, readMeters: async () => ({}), dialog: { files: async () => paths }, cli: { fallbackModels: () => [] }, api: {} });
+  const host = new Host({ dir: temp, vault:await require(join(src,'vault.cjs')).createVault({storage:safeStorage,dir:temp}), readMeters: async () => ({}), dialog: { files: async () => paths }, cli: { fallbackModels: () => [] }, api: {} });
   const win = await createWindow(host, false);
   const web = win.webContents;
-  web.on('console-message', (_e, d) => { if (d?.level === 'error') console.log('Renderer error', String(d.message).slice(0, 160)); });
+  web.on('console-message', d => { if (d?.level === 'error') console.log('Renderer error', String(d.message).slice(0, 160)); });
   const js = expr => web.executeJavaScript(expr);
   const until = async (expr, what = expr) => { for (let i = 0; i < 150; i++) { if (await js('Boolean(' + expr + ')')) return; await wait(80); } throw Error('Timed out: ' + what); };
   const click = sel => js('document.querySelector(' + JSON.stringify(sel) + ').click()');

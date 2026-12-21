@@ -38,7 +38,7 @@ async function smoke(fixtures) {
   const south = path.join(fixtures, 'South', 'Harbor pilot');
   for (const folder of [projectRoot, north, south]) fs.mkdirSync(folder, { recursive: true });
   const host = new Host({
-    dir: profile, vault: safeStorage, projectRoot, readMeters: async () => ({}),
+    dir: profile, vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}), projectRoot, readMeters: async () => ({}),
     dialog: { directory: forbidden('folder picker'), files: forbidden('file picker') },
     cli: {
       discover: async () => Object.fromEntries(agents.map(id => [id, { available: true }])),

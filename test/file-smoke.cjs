@@ -23,14 +23,14 @@ async function run(){
     calls.push(o);
     return {text:'Fixture response for reader research.'};
   }};
-  const host=new Host({dir:temp,vault:safeStorage,readMeters:async()=>({}),dialog:{files:async()=>paths},cli,api:{}});
+  const host=new Host({dir:temp,vault:await require(join(src,'vault.cjs')).createVault({storage:safeStorage,dir:temp}),readMeters:async()=>({}),dialog:{files:async()=>paths},cli,api:{}});
   host.clis=Object.fromEntries(['codex','claude','antigravity'].map(id=>[id,{available:true}]));
   host.sessions.codex=true;
   host.db.threads[0].notes='PRIVATE_NOTE';
   const win=await createWindow(host,false);
   const web=win.webContents;
   web.setAudioMuted(true);
-  web.on('console-message',(_e,details)=>{if(details.level==='error')console.log('Renderer error',details.message?.slice(0,140));});
+  web.on('console-message',details=>{if(details.level==='error')console.log('Renderer error',details.message?.slice(0,140));});
   const js=expr=>web.executeJavaScript(expr);
   const until=async expr=>{
     for(let i=0;i<180;i++){if(await js('Boolean('+expr+')'))return;await wait(80);}

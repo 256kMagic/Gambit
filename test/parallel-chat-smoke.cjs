@@ -44,7 +44,7 @@ async function smoke() {
     done({cancel});
   });
   const context = {
-    dir:profile,vault:safeStorage,readMeters:async () => ({}),
+    dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),readMeters:async () => ({}),
     dialog:{directory:forbidden('directory dialog'),files:forbidden('file dialog')},
     cli:{
       discover:async () => Object.fromEntries(agents.map(id => [id,{available:true}])),

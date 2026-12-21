@@ -34,7 +34,7 @@ const server=http.createServer(async(req,res)=>{
 async function smoke(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   cli.configureAgy(path.resolve(root,'dist/tools/agy.exe'));
-  const host=new Host({dir,vault:safeStorage,cli,readMeters:async()=>({}),dialog:{reviewExtension:async()=>true},
+  const host=new Host({dir,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:dir}),cli,readMeters:async()=>({}),dialog:{reviewExtension:async()=>true},
     api:{runApi:async({toolbox,prompt})=>{
       if(toolbox.tools[0].name.endsWith('read_test_code')){
         assert.ok(prompt.includes('Maxwell verified')&&!prompt.includes('Blue Knight'));

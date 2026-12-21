@@ -25,7 +25,7 @@ async function smoke(){
     if(cancel)failures.push('Unexpected network request');
     done({cancel});
   });
-  const host=new Host({dir:profile,vault:safeStorage,cli:{},readMeters:async()=>({}),api:{
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli:{},readMeters:async()=>({}),api:{
     async runApi({toolbox}){
       const code=await waits[index++].promise;
       const text=await toolbox.call(toolbox.tools[0].name,{code});

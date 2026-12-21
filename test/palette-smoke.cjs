@@ -23,7 +23,7 @@ cli.runCli = async options => {
   return { text: 'Here is the fix for the zebra parser:\n\n```js\nconst greet = name => `hi ${name}`; // <img src=x onerror=alert(1)>\n```\n\n```\n<script>alert(2)</script>\n```' };
 };
 async function smoke() {
-  const host=new Host({dir:profile,vault:safeStorage,cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),
     dialog:{directory:async()=>work,files:async()=>[codeFile]}});
   await host.scan();
   const win=await createWindow(host,false);
