@@ -108,7 +108,7 @@ const STEPS = [
   } },
   { name: 'build', label: 'npm run build', async run(log) {
     await must(await node(['build.cjs'], log), 'build');
-    return 'dist/Gambit ' + require('../package.json').version;
+    return 'dist/Maxwell ' + require('../package.json').version;
   } },
   { name: 'smokes', label: 'Packaged UI smoke tests', async run(log) {
     const { SMOKES } = require('./run-smokes.cjs');

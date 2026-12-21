@@ -1,7 +1,7 @@
 'use strict';
 // The files of the pinned node-pty runtime that the x64 Windows terminal needs.
 // Setup installs them under app\terminal\node_modules\node-pty, next to
-// Gambit.exe. Sources, build scripts, tests, maps and debug symbols stay out.
+// Maxwell.exe. Sources, build scripts, tests, maps and debug symbols stay out.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');

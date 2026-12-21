@@ -86,14 +86,14 @@ function cliArgs(id, bridge) {
   const { command, args, env } = bridge.server;
   if (id === 'codex') {
     const table = '{' + Object.entries(env).map(([k, v]) => k + '=' + JSON.stringify(v)).join(',') + '}';
-    return ['-c', 'mcp_servers.gambit.command=' + JSON.stringify(command), '-c', 'mcp_servers.gambit.args=' + JSON.stringify(args),
-      '-c', 'mcp_servers.gambit.env=' + table, '-c', 'mcp_servers.gambit.tool_timeout_sec=' + bridge.timeout,
+    return ['-c', 'mcp_servers.maxwell.command=' + JSON.stringify(command), '-c', 'mcp_servers.maxwell.args=' + JSON.stringify(args),
+      '-c', 'mcp_servers.maxwell.env=' + table, '-c', 'mcp_servers.maxwell.tool_timeout_sec=' + bridge.timeout,
       // Maxwell reviews every call itself, and Codex runs with approvals off, so Codex must not ask again.
-      '-c', 'mcp_servers.gambit.default_tools_approval_mode="approve"',
-      '-c', 'mcp_servers.gambit.startup_timeout_sec=30'];
+      '-c', 'mcp_servers.maxwell.default_tools_approval_mode="approve"',
+      '-c', 'mcp_servers.maxwell.startup_timeout_sec=30'];
   }
   if (id === 'claude') {
-    return ['--mcp-config', JSON.stringify({ mcpServers: { gambit: { type: 'stdio', command, args, env } } }), '--allowedTools', 'mcp__gambit'];
+    return ['--mcp-config', JSON.stringify({ mcpServers: { maxwell: { type: 'stdio', command, args, env } } }), '--allowedTools', 'mcp__maxwell'];
   }
   return [];
 }

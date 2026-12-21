@@ -46,7 +46,7 @@ test('a branch folder is separate, merges cleanly into the checked-out branch an
   const profile = temp(t, 'profile');
   write(dir, 'b.txt', 'bee edited but not committed\n');
   const wt = await worktrees.create({ folder: path.join(dir, 'app'), profileDir: profile, title: 'Fix the thing!', uuid: 'u1' });
-  assert.match(wt.branch, /^gambit\/fix-the-thing-[0-9a-f]{6}$/);
+  assert.match(wt.branch, /^maxwell\/fix-the-thing-[0-9a-f]{6}$/);
   assert.equal(wt.baseBranch, 'main');
   assert.equal(wt.dirtyAtStart, 1);
   assert.equal(wt.folder, path.join(wt.path, 'app'));
@@ -71,13 +71,13 @@ test('a branch folder is separate, merges cleanly into the checked-out branch an
   assert.equal(merged.into, 'main');
   assert.equal(read(dir, 'app/a.txt'), 'one\nTWO\nthree\n');
   assert.equal(read(dir, 'app/new.txt'), 'new\n');
-  assert.match(await run(['log', '-1', '--format=%s']), /^Merge gambit\/fix-the-thing-/);
+  assert.match(await run(['log', '-1', '--format=%s']), /^Merge maxwell\/fix-the-thing-/);
   s = await worktrees.status(wt);
   assert.equal(s.uncommitted, 0);
   assert.equal((await worktrees.merge(wt)).reason, 'Nothing new to merge.');
   await worktrees.remove(wt);
   assert(!fs.existsSync(wt.path));
-  assert.match(await run(['branch', '--list', wt.branch]), /gambit\//);
+  assert.match(await run(['branch', '--list', wt.branch]), /maxwell\//);
 });
 
 test('conflicts are reported without touching the project, and discard deletes the branch', async t => {
@@ -128,7 +128,7 @@ test('a chat on a branch sends its agent to the branch folder and other chats ca
   const wt = created.worktree;
   assert.equal(created.view.chat.worktree.branch, wt.branch);
   const preview = await cmd('preview', { text: 'Edit', uuid: a });
-  assert.match(preview.prompt, /works on the git branch "gambit\//);
+  assert.match(preview.prompt, /works on the git branch "maxwell\//);
   assert.equal(preview.branch, wt.branch);
   const first = send('Edit on branch', a);
   await new Promise(r => setImmediate(r));
@@ -153,7 +153,7 @@ test('a chat on a branch sends its agent to the branch folder and other chats ca
   assert.equal(kept.view.chat.worktree, undefined);
   assert(!fs.existsSync(wt.path));
   assert.equal((await cmd('preview', { text: 'x', uuid: a })).branch, undefined);
-  assert.match(await run(['branch', '--list', wt.branch]), /gambit\//);
+  assert.match(await run(['branch', '--list', wt.branch]), /maxwell\//);
 });
 
 test('undo snapshots work inside a branch folder', async t => {

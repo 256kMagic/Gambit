@@ -166,7 +166,7 @@ test('runs allocate unique empty folders, exclude invalid workers and record pla
   assert.throws(() => writeReport(dir, runId, 'codex', 'é'.repeat(4194305)));
   for (const id of [...ids, 'gambit']) {
     const report = writeReport(dir, runId, id, 'Output only\n');
-    assert.equal(report, join(run.dir, id + '.md'));
+    assert.equal(report, join(run.dir, (id === 'gambit' ? 'Maxwell' : id) + '.md'), 'the synthesis is Maxwell.md');
     assert.throws(() => writeReport(dir, runId, id, 'replace'), /already/);
     assert.equal(read(report), 'Output only\n');
   }

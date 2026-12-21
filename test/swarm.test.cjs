@@ -192,7 +192,7 @@ test('parallel dispatch isolates writes, waits for everyone, then makes exactly 
   assert.deepEqual(fs.readdirSync(source),[]);
   const folder = path.join(dir,'Swarm',record.uuid);
   for (const worker of record.workers) assert.equal(fs.readFileSync(path.join(folder,worker.id+'.md'),'utf8'),worker.answer);
-  assert.match(fs.readFileSync(path.join(folder,'gambit.md'),'utf8'),/Final synthesis/);
+  assert.match(fs.readFileSync(path.join(folder,'Maxwell.md'),'utf8'),/Final synthesis/);
   const restored = open();
   assert.equal(restored.view().swarms[0].status,'done');
   assert.match(restored.preview('Next').prompt,/Maxwell Swarm.*Final synthesis/s);
@@ -380,7 +380,7 @@ test('branches: each coding worker edits its own git branch of the source, and m
   const record = host.db.swarms[0];
   assert.equal(record.branches, true);
   const codex = record.workers.find(w => w.id === 'codex'), claude = record.workers.find(w => w.id === 'claude');
-  assert.match(codex.branch.branch, /^gambit\/swarm-codex-/);
+  assert.match(codex.branch.branch, /^maxwell\/swarm-codex-/);
   assert.equal(calls.find(c => c.id === 'codex').cwd, codex.branch.folder);
   assert.equal(record.workers.find(w => w.id === 'nyquest').branch, undefined);
   assert.match(host.db.threads[0].turns.at(-1).answer, /Branches to review and merge/);
@@ -405,7 +405,7 @@ test('branches: each coding worker edits its own git branch of the source, and m
   await cmd('swarmBranchRemove', { runId: record.uuid, worker: 'codex' });
   assert(!fs.existsSync(codex.branch.path) && !fs.existsSync(claude.branch.path));
   assert.equal((await run(['branch', '--list', claude.branch.branch])).trim(), '');
-  assert.match(await run(['branch', '--list', codex.branch.branch]), /gambit/);
+  assert.match(await run(['branch', '--list', codex.branch.branch]), /maxwell/);
 });
 
 // Easy Swarms (0.46): runs without a library project.
@@ -448,7 +448,7 @@ test('a chat without a folder runs a read-only Swarm, keeps its run in the profi
   assert.equal(record.store, true);
   assert.equal(record.folder, '');
   assert.equal(record.project, path.join(temp, 'Swarm runs'));
-  assert(fs.existsSync(path.join(temp, 'Swarm runs', 'Swarm', record.uuid, 'gambit.md')));
+  assert(fs.existsSync(path.join(temp, 'Swarm runs', 'Swarm', record.uuid, 'Maxwell.md')));
   assert.equal(calls.find(c => c.id === 'codex').allowEdits, false);
   assert.deepEqual(host.view().swarms.map(r => r.uuid), [record.uuid]);
   await cmd('projectReveal', { area: 'run', runId: record.uuid }).catch(error => assert.doesNotMatch(error.message, /Choose a run/));
@@ -490,7 +490,7 @@ test('a plain git folder runs Build + Review: one branch, read-only reviewers, p
   const record = host.db.swarms[0];
   assert.equal(record.store, true);
   assert.equal(record.source, source);
-  assert.match(record.workers[0].branch.branch, /^gambit\//);
+  assert.match(record.workers[0].branch.branch, /^maxwell\//);
   assert.equal(record.workers[1].branch, undefined, 'A reviewer gets no branch');
   const reviewer = calls.find(c => c.id === 'claude' && !c.prompt.includes('As the lead'));
   assert.equal(reviewer.cwd, source);

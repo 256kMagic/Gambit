@@ -10,18 +10,21 @@ ManifestDPIAware true
 !include "FileFunc.nsh"
 !include "release.nsh"
 !addplugindir /x86-unicode "${plugins}"
-!define key "Software\Microsoft\Windows\CurrentVersion\Uninstall\local.gambit.workspace"
-!define appid "local.gambit.workspace"
-!define app "$INSTDIR\app\Gambit.exe"
-; From 0.63.0 the shortcuts are called Maxwell (Maxwell from 0.48.0,
-; Gambit before). The install folder, Gambit.exe, the uninstall key and the
-; app ID stay, so every update path, hash check and taskbar pin from earlier
-; versions keeps working.
+; From 0.63.0 everything is Maxwell's own: Programs\Maxwell, Maxwell.exe, the
+; uninstall key, the app ID and Maxwell.lnk. Before, Setup installed Gambit.exe
+; in Programs\Gambit (named Gambit, then Nyquest Maxwell from 0.48.0). Setup
+; moves such an install here, with a backup, and replaces its shortcuts.
+!define key "Software\Microsoft\Windows\CurrentVersion\Uninstall\Maxwell"
+!define appid "Maxwell.Desktop"
+!define app "$INSTDIR\app\Maxwell.exe"
 !define link "Maxwell.lnk"
+!define oldkey "Software\Microsoft\Windows\CurrentVersion\Uninstall\local.gambit.workspace"
+!define olddir "$LOCALAPPDATA\Programs\Gambit"
+!define oldapp "$LOCALAPPDATA\Programs\Gambit\app\Gambit.exe"
 !define oldlink "Nyquest Maxwell.lnk"
 Name "Maxwell ${version}"
 OutFile "${output}"
-InstallDir "$LOCALAPPDATA\Programs\Gambit"
+InstallDir "$LOCALAPPDATA\Programs\Maxwell"
 BrandingText "256kMagic   |   Maxwell for Windows"
 VIProductVersion "${version}.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Maxwell"
@@ -29,8 +32,8 @@ VIAddVersionKey /LANG=1033 "ProductVersion" "${version}"
 VIAddVersionKey /LANG=1033 "FileDescription" "Maxwell Setup for Windows x64"
 VIAddVersionKey /LANG=1033 "FileVersion" "${version}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
-!define MUI_ICON "${payload}\Gambit.ico"
-!define MUI_UNICON "${payload}\Gambit.ico"
+!define MUI_ICON "${payload}\Maxwell.ico"
+!define MUI_UNICON "${payload}\Maxwell.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install or update Maxwell ${version}"
 !define MUI_WELCOMEPAGE_TEXT "Close Maxwell first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. The integrated terminal is included. Bundled media tools are optional and not included.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
@@ -57,7 +60,7 @@ FunctionEnd
 
 Function .onInit
   SetShellVarContext current
-  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Gambit"
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Maxwell"
   StrCpy $quick 0
   ${GetParameters} $R0
   ClearErrors
@@ -88,28 +91,46 @@ FunctionEnd
 
 Var previous
 Var backup
+Var moving
+Var oldreg
 Section "Maxwell"
   SetShellVarContext current
   StrCpy $previous ""
+  StrCpy $moving 0
+  StrCpy $oldreg "${key}"
   ClearErrors
   ReadRegStr $0 HKCU "${key}" "InstallLocation"
-  IfErrors checkFresh
+  IfErrors checkOld
   StrCmp $0 "$INSTDIR" 0 occupied
   IfFileExists "$INSTDIR\Uninstall.exe" 0 occupied
-  !insertmacro hashOf "$INSTDIR\app\Gambit.exe"
+  !insertmacro hashOf "${app}"
   StrCpy $2 $1
   !insertmacro hashOf "$INSTDIR\app\resources\app.asar"
   StrCmp $2 "${targetExe}" 0 known
   StrCmp $1 "${targetAsar}" 0 known
   StrCpy $previous "${version}"
   Goto prepare
+checkOld:
+  ; Before 0.63.0 Setup installed Gambit.exe in Programs\Gambit. Recognise an
+  ; unmodified install there, as before, and move it to Programs\Maxwell.
+  ClearErrors
+  ReadRegStr $0 HKCU "${oldkey}" "InstallLocation"
+  IfErrors checkFresh
+  StrCmp $0 "${olddir}" 0 occupied
+  IfFileExists "${olddir}\Uninstall.exe" 0 occupied
+  IfFileExists "$INSTDIR\*.*" occupied
+  StrCpy $moving 1
+  StrCpy $oldreg "${oldkey}"
+  !insertmacro hashOf "${oldapp}"
+  StrCpy $2 $1
+  !insertmacro hashOf "${olddir}\app\resources\app.asar"
 known:
   ; From 0.28.0, Setup records the hashes of the files it installed, so an
   ; unmodified install of any later version is recognised without a list.
   ClearErrors
-  ReadRegStr $3 HKCU "${key}" "AppHash"
-  ReadRegStr $4 HKCU "${key}" "AsarHash"
-  ReadRegStr $5 HKCU "${key}" "DisplayVersion"
+  ReadRegStr $3 HKCU $oldreg "AppHash"
+  ReadRegStr $4 HKCU $oldreg "AsarHash"
+  ReadRegStr $5 HKCU $oldreg "DisplayVersion"
   IfErrors listed
   StrCmp $3 "" listed
   StrCmp $5 "" listed
@@ -224,26 +245,30 @@ prepare:
   nsProcess::_FindProcess "Gambit.exe"
   Pop $1
   StrCmp $1 0 running
+  nsProcess::_FindProcess "Maxwell.exe"
+  Pop $1
+  StrCmp $1 0 running
   InitPluginsDir
   ClearErrors
   !include "payload.nsh"
   WriteUninstaller "$PLUGINSDIR\Uninstall.exe"
   SetOutPath "$TEMP"
   IfErrors blocked
-  !insertmacro hashOf "$PLUGINSDIR\app\Gambit.exe"
+  !insertmacro hashOf "$PLUGINSDIR\app\Maxwell.exe"
   StrCmp $1 "${targetExe}" 0 blocked
   !insertmacro hashOf "$PLUGINSDIR\app\resources\app.asar"
   StrCmp $1 "${targetAsar}" 0 blocked
   ClearErrors
-  StrCmp $previous "" fresh upgrade
+  StrCmp $previous "" fresh
+  StrCmp $moving 1 move upgrade
 
 upgrade:
-  CreateDirectory "$LOCALAPPDATA\Gambit Backups"
+  CreateDirectory "$LOCALAPPDATA\Maxwell Backups"
   IfErrors blocked
   StrCpy $3 0
 reserve:
   IntOp $3 $3 + 1
-  StrCpy $backup "$LOCALAPPDATA\Gambit Backups\$previous-$3"
+  StrCpy $backup "$LOCALAPPDATA\Maxwell Backups\$previous-$3"
   System::Call 'kernel32::CreateDirectoryW(w "$backup", p 0) i.r1 ?e'
   Pop $2
   StrCmp $1 0 0 reserved
@@ -266,23 +291,6 @@ reserved:
   WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
   WriteRegStr HKCU "${key}" "DisplayName" "Maxwell"
   ClearErrors
-  System::Call 'ole32::CoInitialize(p 0) i.r6'
-  Push "$DESKTOP\${oldlink}"
-  Push "$DESKTOP\${link}"
-  Call RenameLink
-  Push "$SMPROGRAMS\${oldlink}"
-  Push "$SMPROGRAMS\${link}"
-  Call RenameLink
-  Push "$DESKTOP\Gambit.lnk"
-  Push "$DESKTOP\${link}"
-  Call RenameLink
-  Push "$SMPROGRAMS\Gambit.lnk"
-  Push "$SMPROGRAMS\${link}"
-  Call RenameLink
-  ${If} $6 = 0
-  ${OrIf} $6 = 1
-    System::Call 'ole32::CoUninitialize()'
-  ${EndIf}
   Goto finished
 retractBoth:
   Rename "$INSTDIR\Uninstall.exe" "$PLUGINSDIR\Uninstall.exe"
@@ -295,6 +303,91 @@ restoreApp:
 noBackup:
   RMDir "$backup"
   MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Maxwell and check free space. Keep any files in $backup for recovery." /SD IDOK
+  SetErrorLevel 4
+  Abort
+
+move:
+  ; Programs\Gambit to Programs\Maxwell. The old app goes to a backup first,
+  ; and every failure puts it back, so the old install keeps working.
+  CreateDirectory "$LOCALAPPDATA\Maxwell Backups"
+  IfErrors blocked
+  StrCpy $3 0
+moveReserve:
+  IntOp $3 $3 + 1
+  StrCpy $backup "$LOCALAPPDATA\Maxwell Backups\$previous-$3"
+  System::Call 'kernel32::CreateDirectoryW(w "$backup", p 0) i.r1 ?e'
+  Pop $2
+  StrCmp $1 0 0 moveReserved
+  StrCmp $2 183 moveReserve blocked
+moveReserved:
+  DetailPrint "Moving Maxwell to $INSTDIR. The previous app is backed up in $backup"
+  ClearErrors
+  Rename "${olddir}\app" "$backup\app"
+  IfErrors moveNoBackup
+  Rename "${olddir}\Uninstall.exe" "$backup\Uninstall.exe"
+  IfErrors moveRestoreApp
+  CreateDirectory "$INSTDIR"
+  IfErrors moveRestoreBoth
+  Rename "$PLUGINSDIR\app" "$INSTDIR\app"
+  IfErrors moveRestoreDir
+  Rename "$PLUGINSDIR\Uninstall.exe" "$INSTDIR\Uninstall.exe"
+  IfErrors moveRetractApp
+  ClearErrors
+  WriteRegStr HKCU "${key}" "DisplayName" "Maxwell"
+  WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
+  WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
+  WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${key}" "AppHash" "${targetExe}"
+  WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"
+  WriteRegStr HKCU "${key}" "DisplayIcon" '"${app}",0'
+  WriteRegStr HKCU "${key}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "${key}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  WriteRegDWORD HKCU "${key}" "NoModify" 1
+  WriteRegDWORD HKCU "${key}" "NoRepair" 1
+  WriteRegDWORD HKCU "${key}" "EstimatedSize" ${sizeKiB}
+  IfErrors moveRetractReg
+  DeleteRegKey HKCU "${oldkey}"
+  ; Optional tools from the ZIP (terminal runtime, Colab, media) move along.
+  ClearErrors
+  IfFileExists "${olddir}\tools\*.*" 0 +2
+  Rename "${olddir}\tools" "$INSTDIR\tools"
+  RMDir "${olddir}"
+  ClearErrors
+  System::Call 'ole32::CoInitialize(p 0) i.r6'
+  Push "$SMPROGRAMS"
+  Call MoveLinks
+  Push "$DESKTOP"
+  Call MoveLinks
+  ${If} $6 = 0
+  ${OrIf} $6 = 1
+    System::Call 'ole32::CoUninitialize()'
+  ${EndIf}
+  ; An installed app always has a Start menu shortcut.
+  IfFileExists "$SMPROGRAMS\${link}" moved
+  CreateShortcut "$SMPROGRAMS\${link}" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Maxwell"
+  WinShell::SetLnkAUMI "$SMPROGRAMS\${link}" "${appid}"
+moved:
+  ClearErrors
+  ; "Update now" in 0.62.0 and earlier reopens Programs\Gambit\app\Gambit.exe,
+  ; which has just moved, so Setup opens Maxwell itself.
+  ${If} $quick == 1
+    Exec '"${app}" --gambit-update=0'
+  ${EndIf}
+  Goto finished
+moveRetractReg:
+  DeleteRegKey HKCU "${key}"
+  Rename "$INSTDIR\Uninstall.exe" "$PLUGINSDIR\Uninstall.exe"
+moveRetractApp:
+  Rename "$INSTDIR\app" "$PLUGINSDIR\app"
+moveRestoreDir:
+  RMDir "$INSTDIR"
+moveRestoreBoth:
+  Rename "$backup\Uninstall.exe" "${olddir}\Uninstall.exe"
+moveRestoreApp:
+  Rename "$backup\app" "${olddir}\app"
+moveNoBackup:
+  RMDir "$backup"
+  MessageBox MB_OK|MB_ICONSTOP "Update failed. Close Maxwell and check free space. Your previous Maxwell is unchanged in ${olddir}." /SD IDOK
   SetErrorLevel 4
   Abort
 
@@ -327,7 +420,7 @@ fresh:
   CreateShortcut "$DESKTOP\${link}" "${app}" "" "$INSTDIR\app\marks\ink.ico" 0 SW_SHOWNORMAL "" "Maxwell"
   IfErrors cleanupStart
   WinShell::SetLnkAUMI "$DESKTOP\${link}" "${appid}"
-  ; You chose to replace the shortcuts, so older Gambit and Maxwell ones go too.
+  ; You chose to replace the shortcuts, so older Gambit and Nyquest Maxwell ones go too.
   Delete "$DESKTOP\Gambit.lnk"
   Delete "$SMPROGRAMS\Gambit.lnk"
   Delete "$DESKTOP\${oldlink}"
@@ -365,7 +458,7 @@ SectionEnd
 Function un.onInit
   SetShellVarContext current
   ReadRegStr $0 HKCU "${key}" "InstallLocation"
-  StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Gambit" 0 invalid
+  StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Maxwell" 0 invalid
   StrCmp $0 "$INSTDIR" ok
 invalid:
   MessageBox MB_OK|MB_ICONSTOP "Maxwell could not verify the installation folder. No files were removed." /SD IDOK
@@ -373,19 +466,15 @@ invalid:
 ok:
 FunctionEnd
 
-; An update renames a Gambit or Maxwell shortcut to Maxwell only when
-; it points to this copy and no Maxwell shortcut is there yet. Others stay.
-; Push the old path, then the new path.
-Function RenameLink
-  Exch $7
-  Exch
+; Pop a shortcut path; push its target, or "" if it cannot be read.
+Function LinkTarget
   Exch $0
   Push $1
   Push $2
   Push $3
   Push $4
+  StrCpy $4 ""
   IfFileExists "$0" 0 done
-  IfFileExists "$7" done
   System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i.r2'
   StrCmp $2 0 0 done
   System::Call '$1->0(g "{0000010b-0000-0000-C000-000000000046}", *p .r3) i.r2'
@@ -393,25 +482,59 @@ Function RenameLink
   System::Call '$3->5(w r0, i 0) i.r2'
   StrCmp $2 0 0 closeFile
   System::Call '$1->3(w .r4, i 1024, p 0, i 0) i.r2'
-  StrCmp $2 0 0 closeFile
-  StrCmp $4 "${app}" 0 closeFile
-  System::Call '$3->2()'
-  System::Call '$1->2()'
-  ClearErrors
-  Rename "$0" "$7"
-  ClearErrors
-  Goto done
+  StrCmp $2 0 closeFile
+  StrCpy $4 ""
 closeFile:
   System::Call '$3->2()'
 closeLink:
   System::Call '$1->2()'
 done:
+  StrCpy $0 $4
   Pop $4
   Pop $3
   Pop $2
   Pop $1
-  Pop $0
-  Pop $7
+  Exch $0
+FunctionEnd
+
+; Pop a folder (desktop or Start menu). Gambit, Nyquest Maxwell and Maxwell
+; shortcuts there that open the old Programs\Gambit copy are replaced by one
+; Maxwell shortcut to this copy. Shortcuts to anything else stay.
+Function MoveLinks
+  Exch $5
+  Push $6
+  Push $8
+  Push $9
+  StrCpy $8 0
+  StrCpy $6 "$5\Gambit.lnk"
+  Call MoveOne
+  StrCpy $6 "$5\${oldlink}"
+  Call MoveOne
+  StrCpy $6 "$5\${link}"
+  Call MoveOne
+  StrCmp $8 0 done
+  IfFileExists "$5\${link}" done
+  ClearErrors
+  CreateShortcut "$5\${link}" "${app}" "" "${app}" 0 SW_SHOWNORMAL "" "Maxwell"
+  IfErrors done
+  WinShell::SetLnkAUMI "$5\${link}" "${appid}"
+done:
+  ClearErrors
+  Pop $9
+  Pop $8
+  Pop $6
+  Pop $5
+FunctionEnd
+
+; MoveLinks helper: deletes $6 when it opens the old copy, and notes it in $8.
+Function MoveOne
+  Push $6
+  Call LinkTarget
+  Pop $9
+  StrCmp $9 "${oldapp}" 0 done
+  Delete "$6"
+  StrCpy $8 1
+done:
 FunctionEnd
 
 ; Only remove shortcuts that still point to this copy of Maxwell.

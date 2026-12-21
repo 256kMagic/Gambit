@@ -43,7 +43,7 @@ test('only the existing desktop link for this build with an app-owned icon may c
   const tmp=fs.mkdtempDisposableSync(path.join(__dirname,'look-'));
   t.after(()=>tmp.remove());
   const dir=tmp.path;
-  const exe=path.join(dir,'Gambit.exe'),link=path.join(dir,'Gambit.lnk'),icons=path.join(dir,'marks');
+  const exe=path.join(dir,'Maxwell.exe'),link=path.join(dir,'Gambit.lnk'),icons=path.join(dir,'marks');
   fs.mkdirSync(icons);
   const blue=path.join(icons,'ink.ico'),green=path.join(icons,'sage.ico');
   for(const file of [link,blue,green])fs.writeFileSync(file,'test');

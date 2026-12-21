@@ -78,7 +78,7 @@ function nativeKey(chat, projected, cwd, accessLevel, contextOnly, commandReview
 class Host {
   constructor({ dir, vault, cli, api, readMeters, dialog, push, mediaDir, mediaGenerate, projectRoot, colabExe }) {
     this.colabExe=colabExe;
-    this.projectRoot=projectRoot||path.join(dir,'Gambit Projects');
+    this.projectRoot=projectRoot||path.join(dir,'Maxwell Projects');
     Object.assign(this, { dir, vault, cli, api, readMeters, dialog, push, mediaDir, mediaGenerate });
     this.profile = path.join(dir, 'relay-v1.bin');
     this.store = new ProfileStore({ dir, profile: this.profile, vault });

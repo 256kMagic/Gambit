@@ -47,7 +47,7 @@ test('another node-pty version or a missing ConPTY file stops the installer buil
 
 test('the uninstaller removes every folder, deepest first, including folders with no files of their own', () => {
   const j = (...p) => path.join(...p);
-  const dirs = folders(['Gambit.exe', j('resources', 'app.asar'), j(PREFIX, 'package.json'), j(PREFIX, 'lib', 'index.js'),
+  const dirs = folders(['Maxwell.exe', j('resources', 'app.asar'), j(PREFIX, 'package.json'), j(PREFIX, 'lib', 'index.js'),
     j(PREFIX, 'lib', 'shared', 'conout.js'), j(PREFIX, 'prebuilds', 'win32-x64', 'conpty', 'conpty.dll')]);
   for (const need of ['terminal', j('terminal', 'node_modules'), PREFIX, 'resources']) assert.ok(dirs.includes(need), need);
   for (const [i, dir] of dirs.entries()) {

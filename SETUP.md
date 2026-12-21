@@ -26,11 +26,11 @@ npm.cmd run build
 if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 ~~~
 
-Open `dist\Gambit\Gambit.exe`. The build validates the application archive byte by byte. Keep `dist\Gambit` next to `dist\tools`. The second lockfile installs the Windows node-pty runtime for interactive terminal sessions. From 0.62.0, `tools\prepare-installer.cjs` also copies the x64 runtime files (about 2.6 MB, no sources or debug symbols) into Setup, which installs them under `app\terminal`. Allow GitHub downloads during the first build so Electron can fetch its runtime.
+Open `dist\Maxwell\Maxwell.exe`. The build validates the application archive byte by byte. Keep `dist\Maxwell` next to `dist\tools`. The second lockfile installs the Windows node-pty runtime for interactive terminal sessions. From 0.62.0, `tools\prepare-installer.cjs` also copies the x64 runtime files (about 2.6 MB, no sources or debug symbols) into Setup, which installs them under `app\terminal`. Allow GitHub downloads during the first build so Electron can fetch its runtime.
 
 To create the portable ZIP after a fresh source build, run `& .\tools\package-windows.ps1`. This writes a versioned archive and SHA-256 file under `dist\release`. It verifies the extracted file hashes and refuses to overwrite a previous archive. Use a fresh build directory without user files or logs.
 
-For source development, `npm.cmd start` runs the app without packaging. Both modes use the same Windows-encrypted Maxwell profile under `%APPDATA%\RelayWorkspace`. Close the other instance first. When packaging updates, `node .\build.cjs --stage` writes to `dist\Gambit-next` and keeps `dist\Gambit` intact. Add `--stage` after `--archive` for packaged tests that support staging.
+For source development, `npm.cmd start` runs the app without packaging. Both modes use the same Windows-encrypted Maxwell profile under `%APPDATA%\Maxwell` (`%APPDATA%\RelayWorkspace` before 0.63.0, moved on first start). Close the other instance first. When packaging updates, `node .\build.cjs --stage` writes to `dist\Maxwell-next` and keeps `dist\Maxwell` intact. Add `--stage` after `--archive` for packaged tests that support staging.
 
 ## Provider setup
 

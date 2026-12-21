@@ -259,7 +259,8 @@ function writeReport(dir, runId, id, text) {
   check(typeof text === 'string' && text.isWellFormed() && !text.includes('\0') &&
     Buffer.byteLength(text) <= reportLimit, 'Use a UTF-8 report up to 8 MiB.');
   const run = id === 'gambit' ? location(dir, 'run', runId) : path.dirname(location(dir, 'worker', runId, id));
-  const file = path.join(run, id + '.md');
+  // The final synthesis is Maxwell.md (gambit.md before 0.63.0).
+  const file = path.join(run, (id === 'gambit' ? 'Maxwell' : id) + '.md');
   check(!stat(file), 'This worker already has a report.');
   fs.writeFileSync(file, text, exclusive);
   return file;

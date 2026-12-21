@@ -39,7 +39,7 @@ Colab reports no runtime state or burn rate to Maxwell, so these use what it can
 - **Low-balance confirmation.** With a GPU or TPU runtime type and a low balance (at your warning threshold, at zero, or under one hour at the entered rate), cells wait until you check Colab and choose **I checked Colab · keep running today**. A new reading or a new day asks again.
 - **Bridge owner.** **/colab usage** and the sidebar card show which project and assistant hold the Colab connection, and for how long.
 
-**Windows setup** · Install Git and uv. In the source or extracted portable folder, run `.\tools\install-colab.ps1 -GambitOnly` in PowerShell. This verifies a pinned Google checkout and prepares an isolated Python 3.13 environment for Maxwell without changing any provider settings. To also register the server with Antigravity, install `agy.exe` beside the Colab folder in `dist\tools` (portable build, `tools`) and run the same script without `-GambitOnly`. Existing conflicting entries are preserved. Restart Maxwell, then use **/colab**. Normal use requires no terminal.
+**Windows setup** · Install Git and uv. In the source or extracted portable folder, run `.\tools\install-colab.ps1 -MaxwellOnly` in PowerShell. This verifies a pinned Google checkout and prepares an isolated Python 3.13 environment for Maxwell without changing any provider settings. To also register the server with Antigravity, install `agy.exe` beside the Colab folder in `dist\tools` (portable build, `tools`) and run the same script without `-GambitOnly`. Existing conflicting entries are preserved. Restart Maxwell, then use **/colab**. Normal use requires no terminal.
 
 ## Work directly in chat
 

@@ -10,7 +10,7 @@ the terminal; bundled media tools are optional and omitted from it.
    Keep Maxwell and tools together. This test build is unsigned. If Windows
    blocks it, verify the source and checksum before proceeding.
 
-2. Open Gambit\Gambit.exe. No Node.js installation is required. Check the
+2. Open Maxwell\Maxwell.exe. No Node.js installation is required. Check the
    version in Settings. This PC has its own profile, drafts and permissions.
    Never copy a Windows-encrypted profile, browser session or API key file.
 
@@ -37,7 +37,7 @@ instructions, use the extracted folder in place of dist in SETUP.md.
 For the built-in Colab connection, install Git and uv. Close Maxwell, open
 PowerShell in the extracted folder containing tools and run
 
-    .\tools\install-colab.ps1 -GambitOnly
+    .\tools\install-colab.ps1 -MaxwellOnly
 
 This downloads the pinned local server. It does not sign in, open a
 notebook or start cloud compute. Reopen Maxwell and enter /colab to check

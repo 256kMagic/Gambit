@@ -11,7 +11,10 @@ const crypto = require('node:crypto');
 const { git } = require('./checkpoints.cjs');
 
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
-const PREFIX = 'gambit/';
+// From 0.63.0 new branches start with maxwell/. Branches made by Gambit and
+// Nyquest Maxwell (gambit/) stay valid.
+const PREFIX = 'maxwell/';
+const OWN = /^(?:maxwell|gambit)\//;
 
 function slug(text) {
   const s = String(text || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase()
@@ -57,7 +60,7 @@ async function create({ folder, profileDir, title, uuid }) {
 
 function valid(wt) {
   return !!wt && typeof wt === 'object' && ['root', 'path', 'folder', 'branch', 'base'].every(k => typeof wt[k] === 'string' && wt[k]) &&
-    SHA.test(wt.base) && wt.branch.startsWith(PREFIX) && path.isAbsolute(wt.path) && path.isAbsolute(wt.root) &&
+    SHA.test(wt.base) && OWN.test(wt.branch) && path.isAbsolute(wt.path) && path.isAbsolute(wt.root) &&
     path.isAbsolute(wt.folder) && !path.relative(wt.path, wt.folder).startsWith('..');
 }
 function check(wt) {
@@ -109,8 +112,8 @@ async function conflicts(root, branch) {
 async function pending(wt) {
   const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gambit-wt-'));
   try {
-    const env = { GIT_INDEX_FILE: path.join(tmp, 'index'), GIT_AUTHOR_NAME: 'Maxwell', GIT_AUTHOR_EMAIL: 'gambit@localhost',
-      GIT_COMMITTER_NAME: 'Maxwell', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
+    const env = { GIT_INDEX_FILE: path.join(tmp, 'index'), GIT_AUTHOR_NAME: 'Maxwell', GIT_AUTHOR_EMAIL: 'maxwell@localhost',
+      GIT_COMMITTER_NAME: 'Maxwell', GIT_COMMITTER_EMAIL: 'maxwell@localhost' };
     const opts = { cwd: wt.path, env };
     await git(['read-tree', 'HEAD'], opts);
     await git(['add', '--all'], opts);

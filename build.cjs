@@ -10,7 +10,7 @@ const { NtExecutable, NtExecutableResource, Resource, Data } = require('resedit'
 
 const root = __dirname;
 const dist = path.join(root, 'dist');
-const out = path.join(dist, process.argv.includes('--stage') ? 'Gambit-next' : 'Gambit');
+const out = path.join(dist, process.argv.includes('--stage') ? 'Maxwell-next' : 'Maxwell');
 const runtime = require('electron');
 const packageFile = path.join(root, 'package.json');
 const manifest = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
@@ -49,7 +49,7 @@ function icons(stage) {
   const bytes = fs.readFileSync(source);
   const ico = Data.IconFile.from(bytes);
   assert.deepEqual(ico.icons.map(i=>i.data.width),[16,20,24,32,40,48,64,96,128,256]);
-  fs.writeFileSync(path.join(stage,'Gambit.ico'),bytes);
+  fs.writeFileSync(path.join(stage,'Maxwell.ico'),bytes);
   return ico.icons.map(i=>i.data);
 }
 
@@ -63,13 +63,13 @@ function executable(stage) {
   version.setProductVersion(manifest.version, 1033);
   version.setStringValues({ lang: 1033, codepage: 1200 }, {
     CompanyName: manifest.author?.name || manifest.author || 'Maxwell',
-    ProductName: 'Maxwell', FileDescription: 'Maxwell', InternalName: 'Gambit.exe',
-    OriginalFilename: 'Gambit.exe', LegalCopyright: manifest.copyright || '',
+    ProductName: 'Maxwell', FileDescription: 'Maxwell', InternalName: 'Maxwell.exe',
+    OriginalFilename: 'Maxwell.exe', LegalCopyright: manifest.copyright || '',
     FileVersion: manifest.version, ProductVersion: manifest.version,
   });
   version.outputToResourceEntries(resources.entries);
   resources.outputResource(exe);
-  fs.writeFileSync(path.join(stage, 'Gambit.exe'), Buffer.from(exe.generate()));
+  fs.writeFileSync(path.join(stage, 'Maxwell.exe'), Buffer.from(exe.generate()));
 }
 
 async function build() {
@@ -102,8 +102,8 @@ async function build() {
         return true;
       } });
     }
-    fs.renameSync(path.join(stage, 'Gambit.exe'), path.join(out, 'Gambit.exe'));
-    fs.renameSync(path.join(stage, 'Gambit.ico'), path.join(out, 'Gambit.ico'));
+    fs.renameSync(path.join(stage, 'Maxwell.exe'), path.join(out, 'Maxwell.exe'));
+    fs.renameSync(path.join(stage, 'Maxwell.ico'), path.join(out, 'Maxwell.ico'));
     fs.renameSync(path.join(stage, 'app.asar'), path.join(out, 'resources', 'app.asar'));
     console.log(`Maxwell ${manifest.version} (unsigned) built at ${out}. Keep this folder together.`);
   } finally {

@@ -16,7 +16,7 @@ The index is stored per library in your encrypted Maxwell profile. Import leaves
 
 ## First run
 
-1. Open **Projects** in the sidebar. The default library is `Documents\Gambit Projects` under your Windows account. **Open** shows it in Explorer, and the copy icon copies its path. **Change location** chooses a different local library. It keeps the previous files in place. Switch the location back to see them again.
+1. Open **Projects** in the sidebar. The default library is `Documents\Maxwell Projects` under your Windows account (`Documents\Gambit Projects` if you already had one). **Open** shows it in Explorer, and the copy icon copies its path. **Change location** chooses a different local library. It keeps the previous files in place. Switch the location back to see them again.
 2. Type a name and select **Create project**, or use **Link folder** to keep an existing working tree at its current path. For a linked project, **Source** opens that existing folder. The other folders and brief live in the Maxwell library. The link is stored in your encrypted profile. No existing project is moved or indexed automatically.
 3. In **Shared project brief**, save your goal, constraints, decisions and definition of done. Review the brief before sharing. Maxwell rereads it for shared-chat and swarm requests from chats attached to this project.
 4. Choose **Start a swarm**, or use **Ctrl + G** from chat. Give the team a goal and select the assistants. Select the model and effort on a row to change its saved provider settings.
@@ -98,7 +98,7 @@ All selected workers receive the goal, saved brief and assignment list. API work
 
 ### Swarms on branches
 
-When the project is linked to a source folder in a git repository, turn on **Create files** and **Work on branches**. Each coding assistant then gets its own new `gambit/swarm-…` branch of that repository, checked out in a separate folder in Maxwell's profile, and edits the project there. API workers still return text. Your checkout is not changed during the run.
+When the project is linked to a source folder in a git repository, turn on **Create files** and **Work on branches**. Each coding assistant then gets its own new `maxwell/swarm-…` branch of that repository, checked out in a separate folder in Maxwell's profile, and edits the project there. API workers still return text. Your checkout is not changed during the run.
 
 When the run finishes, each worker's card shows its branch: changed files, whether it merges cleanly, and **Run check**, **Merge** and **Discard**. **Run check** runs the folder's saved check (set in **Change access**) in that branch folder after you confirm the command, and shows pass or fail with the output. For several branches, choose **Branches** in the Swarm window. For each branch, Maxwell lists the changed files, asks git whether merging it into your checked-out branch would conflict, including work the agent did not commit, and notes files that another worker also changed. It suggests an order: clean merges first, then smaller changes. **Merge** commits the branch's uncommitted work with your git name and hooks, then merges it if there are no conflicts. Your project folder must have no uncommitted changes to tracked files. After each merge, the others are checked again. **Keep branch** removes the branch folder and keeps the branch. **Discard** deletes both. Nothing is pushed.
 

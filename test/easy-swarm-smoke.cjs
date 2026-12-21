@@ -141,7 +141,7 @@ async function smoke() {
   assert.deepEqual(calls.map(c => c.id).sort(), [...team].sort());
   assert(calls.every(c => !c.allowEdits));
   assert.equal(latest().store, true);
-  assert(fs.existsSync(path.join(profile, 'Swarm runs', 'Swarm', latest().uuid, 'gambit.md')));
+  assert(fs.existsSync(path.join(profile, 'Swarm runs', 'Swarm', latest().uuid, 'Maxwell.md')));
   assert(!await run(q('[data-do=swarmPublish]')), 'No Deliverables outside a project');
   assert.equal(host.view().chat.turns.at(-1).id, 'gambit');
   assert.deepEqual(host.view().prefs.swarm.workers, team);

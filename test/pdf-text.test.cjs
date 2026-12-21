@@ -51,8 +51,8 @@ test('the helper gets only the file path and system root, never Maxwell’s envi
     seen = { exe, args, options };
     throw Error('stop here');
   };
-  await assert.rejects(pdfText.extract(__filename, { run, exe: 'C:\\Gambit\\Gambit.exe' }));
-  assert.equal(seen.exe, 'C:\\Gambit\\Gambit.exe');
+  await assert.rejects(pdfText.extract(__filename, { run, exe: 'C:\\Maxwell\\Maxwell.exe' }));
+  assert.equal(seen.exe, 'C:\\Maxwell\\Maxwell.exe');
   assert.deepEqual(seen.args, ['--max-old-space-size=768', path.join(__dirname, '..', 'src', 'pdf-text.cjs')]);
   assert.deepEqual(Object.keys(seen.options.env).sort(), ['ELECTRON_RUN_AS_NODE', 'GAMBIT_PDF_FILE', 'SystemRoot']);
   assert.equal(seen.options.shell, false);

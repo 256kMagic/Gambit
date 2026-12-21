@@ -17,7 +17,7 @@ Only the latest release on the [Releases page](https://github.com/Nyquest-ai/nyq
 
 Maxwell is a local Windows app. There is no Maxwell server or account.
 
-- **Profile:** chats, settings, API keys and usage records are stored in one file encrypted with Windows data protection for your Windows account (Electron `safeStorage`), at `%APPDATA%\RelayWorkspace\relay-v1.bin`, with three encrypted backups beside it.
+- **Profile:** chats, settings, API keys and usage records are stored in one file encrypted with Windows data protection for your Windows account (Electron `safeStorage`), at `%APPDATA%\Maxwell\relay-v1.bin`, with three encrypted backups beside it.
 - **No telemetry:** Maxwell sends no analytics, crash reports or usage data to its authors. See the privacy statement in the [README](README.md#privacy-statement) for every network connection it makes.
 - **Isolated windows:** the main window runs sandboxed with context isolation, no Node.js integration and a strict content security policy (no remote scripts and no network access from the page). Websites, previews and documents open in separate sandboxed sessions with permission requests denied and navigation guarded.
 - **Rendered content:** Markdown, HTML and SVG from replies and files are sanitized with DOMPurify before display; code highlighting, maths and diagrams never run content from the source.

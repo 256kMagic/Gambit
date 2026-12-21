@@ -97,7 +97,7 @@ Maxwell checks for updates when it starts. When one is ready, choose **Update no
 
 ### Coming from Gambit or Nyquest Maxwell
 
-Gambit 0.47.0 and earlier find this release under **Settings → Updates** as usual, because each release also includes a `Gambit-Setup-<version>-x64.exe` copy of the same installer. Nyquest Maxwell 0.48.0 to 0.62.0 find it the same way through a `Nyquest-Maxwell-Setup-<version>-x64.exe` copy. Your shortcuts are renamed to Maxwell, and your chats, settings and projects stay where they are. Some names stay the same so that existing installs keep working: the install folder `%LOCALAPPDATA%\Programs\Gambit`, `Gambit.exe`, `Documents\Gambit Projects` and `Downloads\Gambit`.
+Gambit 0.47.0 and earlier find this release under **Settings → Updates** as usual, because each release also includes a `Gambit-Setup-<version>-x64.exe` copy of the same installer. Nyquest Maxwell 0.48.0 to 0.62.0 find it the same way through a `Nyquest-Maxwell-Setup-<version>-x64.exe` copy. From 0.63.0 Maxwell is Maxwell all the way down. The first update moves the app from `%LOCALAPPDATA%\Programs\Gambit` (`Gambit.exe`) to `%LOCALAPPDATA%\Programs\Maxwell` (`Maxwell.exe`), keeps the previous app in `%LOCALAPPDATA%\Maxwell Backups`, replaces your Gambit or Nyquest Maxwell shortcuts with Maxwell ones and opens Maxwell again. On its first start Maxwell moves its profile from `%APPDATA%\RelayWorkspace` to `%APPDATA%\Maxwell` and leaves a link at the old path. Your chats, settings and keys come along. A taskbar pin of the old app stops working, so pin Maxwell again. Folders with your own files stay where they are: an existing `Documents\Gambit Projects` and `Downloads\Gambit` keep being used, and new installs get `Maxwell Projects` and `Downloads\Maxwell`.
 
 ## Documentation
 
@@ -113,7 +113,7 @@ Gambit 0.47.0 and earlier find this release under **Settings → Updates** as us
 
 ## Storage and privacy
 
-Your chats, settings and keys are stored on this PC in `%APPDATA%\RelayWorkspace\relay-v1.bin`, encrypted with your Windows account, with three backups beside it. Hosted assistants process what you send them on their own servers. See the [user guide](docs/GUIDE.md#storage-and-privacy) for details.
+Your chats, settings and keys are stored on this PC in `%APPDATA%\Maxwell\relay-v1.bin`, encrypted with your Windows account, with three backups beside it. Hosted assistants process what you send them on their own servers. See the [user guide](docs/GUIDE.md#storage-and-privacy) for details.
 
 ### Privacy statement
 
@@ -132,7 +132,7 @@ Use [SETUP.md](SETUP.md) for a clean checkout. Then:
 npm ci
 npm run check        # static checks
 npm test             # unit tests
-npm run build        # dist\Gambit\Gambit.exe
+npm run build        # dist\Maxwell\Maxwell.exe
 npm run smoke:all    # every packaged UI test; -- --filter swarm runs a subset
 npm run verify       # all of the above plus release-file and coverage checks; required before a release
 npm run screenshots  # regenerates the pictures in this README

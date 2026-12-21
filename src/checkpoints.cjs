@@ -18,7 +18,7 @@ const KEEP_DAYS = 30;
 const MAX_FILES = 500;
 const MAX_PATCH = 400 * 1024;
 const SHADOW_EXCLUDE = ['node_modules/', '.venv/', 'venv/', '__pycache__/', '.next/', '.cache/', '*.log', 'Thumbs.db', 'desktop.ini'];
-const IDENTITY = { GIT_AUTHOR_NAME: 'Maxwell', GIT_AUTHOR_EMAIL: 'gambit@localhost', GIT_COMMITTER_NAME: 'Maxwell', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
+const IDENTITY = { GIT_AUTHOR_NAME: 'Maxwell', GIT_AUTHOR_EMAIL: 'maxwell@localhost', GIT_COMMITTER_NAME: 'Maxwell', GIT_COMMITTER_EMAIL: 'maxwell@localhost' };
 const HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 function git(args, { cwd, gitDir, workTree, env = {}, input, encoding = 'utf8', maxBuffer = 64 * 1024 * 1024, hooks = false } = {}) {

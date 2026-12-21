@@ -25,19 +25,19 @@ const files = filesAt(payload).sort();
 // folder, so updates back it up and the uninstaller removes it with the app.
 const terminal = require('./terminal-runtime.cjs').runtimeFiles(path.join(dist, 'tools', 'node_modules', 'node-pty'));
 const expected = filesAt(runtime).filter(f => f !== 'electron.exe' && !f.startsWith('resources\\'));
-expected.push('Gambit.exe', 'Gambit.ico', 'resources\\app.asar');
+expected.push('Maxwell.exe', 'Maxwell.ico', 'resources\\app.asar');
 for (const theme of Object.keys(require('../src/appearance.cjs').colors)) expected.push('marks\\'+theme+'.ico');
 assert.deepEqual(files,expected.sort(), 'Unexpected Windows package contents');
 const archive = path.join(payload,'resources/app.asar');
 const {version} = JSON.parse(asar.extractFile(archive,'package.json'));
 assert(/^\d+\.\d+\.\d+$/.test(version));
-assert.equal(version, require('../package.json').version, 'dist/Gambit is not built from this version. Run npm run build.');
+assert.equal(version, require('../package.json').version, 'dist/Maxwell is not built from this version. Run npm run build.');
 require('./release-guard.cjs').check(version, { stage: 'prepare' });
 const stage = path.join(dist, 'setup-'+(version === '0.17.3' ? '64fcf4b' : version));
 // From 0.63.0 the app is Maxwell. publish-release adds the earlier names.
 const output = path.join(dist,'release',require('./release-names.cjs').setupName(version));
 const digest = name => crypto.createHash('sha256').update(fs.readFileSync(path.join(payload,name))).digest('hex').toUpperCase();
-const targetExe = digest('Gambit.exe'), targetAsar = digest('resources/app.asar');
+const targetExe = digest('Maxwell.exe'), targetAsar = digest('resources/app.asar');
 if (version === '0.17.3') {
   assert.equal(targetExe,'40021105042FAB4EE8121C70826E68BCF5D558238D25B9F21307F90D1C9A4D2E');
   assert.equal(targetAsar,'D40C7CCA28DD676A4CDCD903FA77B228184D9D61407594E68708358679B64D69');

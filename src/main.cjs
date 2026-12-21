@@ -8,9 +8,12 @@ const api = require('./api.cjs');
 const { readMeters } = require('./meters.cjs');
 require('./file-window.cjs').registerScheme();
 
+const folders = require('./profile-folder.cjs');
 app.setName('Maxwell');
-app.setAppUserModelId('local.gambit.workspace');
-app.setPath('userData', path.join(app.getPath('appData'), 'RelayWorkspace'));
+// From 0.63.0 the app ID, like the install folder and executable, is Maxwell's.
+// Setup gives the Start menu shortcut the same ID, so notifications say Maxwell.
+app.setAppUserModelId('Maxwell.Desktop');
+app.setPath('userData', folders.profileDir(app.getPath('appData')));
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   require('./crash-log.cjs').install({ app, dir: app.getPath('userData'), version: require('../package.json').version, dialog });
@@ -26,7 +29,7 @@ else {
       app.isPackaged ? '../tools' : '../dist/tools','colab/runtime/Scripts/colab-mcp.exe');
     const colabExe = require('node:fs').lstatSync(colab,{throwIfNoEntry:false})?.isFile() ? colab : undefined;
     const host = new Host({ dir:app.getPath('userData'), vault:safeStorage, cli, api, readMeters, colabExe,
-      projectRoot:path.join(app.getPath('documents'),'Gambit Projects') });
+      projectRoot:folders.userFolder(app.getPath('documents'),'projects') });
     // A missing or unavailable external library shouldn't block ordinary chats.
     try {require('./projects.cjs').ensureRoot(require('./workspace.cjs').root(host));} catch { /* Projects shows the specific issue. */ }
     await host.scan();

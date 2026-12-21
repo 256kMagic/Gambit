@@ -169,7 +169,7 @@ test('Windows ConPTY round trip with a synthetic offline echo process', { skip: 
 });
 
 test('Setup installs the runtime next to the app; a portable copy keeps it in tools', () => {
-  const exe = 'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\app\\Gambit.exe';
+  const exe = 'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\app\\Maxwell.exe';
   assert.deepEqual(ptyDirs(true, exe), [
     'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\app\\terminal\\node_modules\\node-pty',
     'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\tools\\node_modules\\node-pty']);
@@ -226,7 +226,7 @@ test('the trimmed runtime Setup installs runs a ConPTY session from app\\termina
     fs.mkdirSync(path.dirname(path.join(app, f.rel)), { recursive: true });
     fs.copyFileSync(f.src, path.join(app, f.rel));
   }
-  const pty = loadPty(true, path.join(app, 'Gambit.exe'));
+  const pty = loadPty(true, path.join(app, 'Maxwell.exe'));
   const child = pty.spawn(node, ['-e', "process.stdout.write('READY');process.stdin.once('data',s=>{console.log('ECHO:'+s);process.exit()})"],
     { cols: 80, rows: 24, cwd: root, env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP }, useConpty: true, useConptyDll: true });
   let output = '';

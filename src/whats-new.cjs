@@ -3,7 +3,7 @@
 module.exports = {
   version: '0.63.0',
   items: [
-    "Nyquest Maxwell is now simply Maxwell. Same app: your chats, settings, projects and shortcuts stay as they are, and your desktop and Start menu shortcuts are renamed to Maxwell.",
+    "Nyquest Maxwell is now simply Maxwell, all the way down: the app is Maxwell.exe in Programs\\Maxwell, your profile is in AppData\\Roaming\\Maxwell, and your shortcuts are Maxwell. Your chats, settings and keys came along. If you pinned the old app to the taskbar, pin Maxwell again.",
     "Built-in console: Setup now installs the terminal, so the icon beside Send opens Codex, Claude Code, Antigravity and now Grok Build. Press Ctrl + ` (or Ctrl + K, Open PowerShell) for a PowerShell console in the chat's project folder, and add any output to your message.",
     "Bring Codex Cloud changes here: in a Codex chat with a project, choose Cloud changes in the options or Ctrl + K, enter the task ID or link, look at the files it changes, and Apply. The changes arrive as a turn with Undo.",
     "Antigravity can see pictures: attach a screenshot in an Antigravity chat and it goes through Antigravity's ACP mode when your version supports it, with the chat's usual access. Commands stay off in a reply with pictures unless per-command review is on.",

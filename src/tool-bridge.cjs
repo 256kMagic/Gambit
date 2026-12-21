@@ -1,8 +1,8 @@
 'use strict';
-// The "gambit" MCP server that Codex and Claude Code start for one reply.
+// The "maxwell" MCP server that Codex and Claude Code start for one reply.
 // It holds no tools itself: every list and call goes over a named pipe to the
 // Maxwell window that started the reply, which shows its usual approval card.
-// Run by Gambit.exe (or Electron) with ELECTRON_RUN_AS_NODE=1.
+// Run by Maxwell.exe (or Electron) with ELECTRON_RUN_AS_NODE=1.
 //
 //   GAMBIT_BRIDGE_PIPE  \\.\pipe\gambit-<uuid>, new for each reply
 //   GAMBIT_BRIDGE_KEY   one-time key for that pipe

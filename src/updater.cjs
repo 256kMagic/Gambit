@@ -180,7 +180,7 @@ async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir()
   return { file, version: found.version, sha256: actual };
 }
 
-// The installer refuses to run while any Gambit.exe is open, and Electron's
+// The installer refuses to run while any Maxwell.exe (or older Gambit.exe) is open, and Electron's
 // helper processes can outlive the main one. A hidden PowerShell waiter waits
 // for all of them, then starts Setup, noting each step in launch.log next to
 // the download. Windows ends a plain child when Maxwell quits, and PowerShell
@@ -233,13 +233,16 @@ function updateResult(argv = process.argv) {
   return null;
 }
 
-// Setup installs Maxwell in %LOCALAPPDATA%\Programs\Gambit and updates only
-// that copy. A portable folder or a source checkout can still download Setup,
-// but Setup installs a separate copy, so say so before it runs.
+// Setup installs Maxwell in %LOCALAPPDATA%\Programs\Maxwell (before 0.63.0,
+// Programs\Gambit with Gambit.exe, which Setup moves) and updates only that
+// copy. A portable folder or a source checkout can still download Setup, but
+// Setup installs a separate copy, so say so before it runs.
 function copyKind(exe = process.execPath, env = process.env) {
   if (/^electron(\.exe)?$/i.test(path.basename(exe))) return 'source';
-  const installed = env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs', 'Gambit', 'app', 'Gambit.exe');
-  return installed && path.resolve(exe).toLowerCase() === path.resolve(installed).toLowerCase() ? 'installed' : 'portable';
+  if (!env.LOCALAPPDATA) return 'portable';
+  const installed = [['Maxwell', 'Maxwell.exe'], ['Gambit', 'Gambit.exe']]
+    .map(([dir, file]) => path.resolve(env.LOCALAPPDATA, 'Programs', dir, 'app', file).toLowerCase());
+  return installed.includes(path.resolve(exe).toLowerCase()) ? 'installed' : 'portable';
 }
 
 module.exports = { updateResult, copyKind, compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };

@@ -428,7 +428,7 @@ function composer() {
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
     (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
-    (projectCapable(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^gambit\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
+    (projectCapable(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^(?:maxwell|gambit)\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
     (projectCapable(id)&&c.folder&&!c.worktree?btn('compareNew','compare','','folder branchBtn','Compare · send one task to two or three assistants, each on its own branch'):'')+
     (projectCapable(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
     optionsButton(c)+

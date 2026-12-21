@@ -1,6 +1,6 @@
 'use strict';
 // PDF text without the optional Python tools (0.41). The vendored PDF.js runs
-// in a separate Node process (Gambit.exe with ELECTRON_RUN_AS_NODE), so a
+// in a separate Node process (Maxwell.exe with ELECTRON_RUN_AS_NODE), so a
 // large or hostile PDF cannot stall Maxwell: it has a memory cap, a time limit
 // and no network, never evaluates font code, and returns only text as JSON.
 const { spawn } = require('node:child_process');

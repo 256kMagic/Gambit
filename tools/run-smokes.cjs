@@ -1,5 +1,5 @@
 'use strict';
-// Runs the packaged UI smoke tests one after another against dist/Gambit.
+// Runs the packaged UI smoke tests one after another against dist/Maxwell.
 //   npm run smoke:all                  every test below
 //   npm run smoke:all -- --filter swarm only tests whose name contains "swarm"
 //   npm run smoke:all -- --source      against src/ instead of the built archive
@@ -24,7 +24,7 @@ function options(argv) {
 }
 
 function builtVersion() {
-  const archive = path.join(root, 'dist', 'Gambit', 'resources', 'app.asar');
+  const archive = path.join(root, 'dist', 'Maxwell', 'resources', 'app.asar');
   if (!fs.existsSync(archive)) return '';
   return JSON.parse(require('@electron/asar').extractFile(archive, 'package.json')).version;
 }
@@ -66,12 +66,12 @@ async function main() {
   if (!source) {
     const version = builtVersion();
     const wanted = require('../package.json').version;
-    if (version !== wanted) throw new Error(version ? 'dist/Gambit is ' + version + ', not ' + wanted + '. Run npm run build first.' : 'No dist/Gambit build. Run npm run build first.');
+    if (version !== wanted) throw new Error(version ? 'dist/Maxwell is ' + version + ', not ' + wanted + '. Run npm run build first.' : 'No dist/Maxwell build. Run npm run build first.');
   }
   const electron = require('electron');
   const logs = path.join(root, 'dist', 'smoke-logs');
   fs.mkdirSync(logs, { recursive: true });
-  console.log('Running ' + names.length + ' smoke test' + (names.length === 1 ? '' : 's') + ' against ' + (source ? 'src/' : 'dist/Gambit') + '.');
+  console.log('Running ' + names.length + ' smoke test' + (names.length === 1 ? '' : 's') + ' against ' + (source ? 'src/' : 'dist/Maxwell') + '.');
   const results = [];
   for (const name of names) {
     const result = await runOne(electron, name, source, path.join(logs, name + '.log'));

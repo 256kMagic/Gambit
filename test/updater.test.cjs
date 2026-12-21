@@ -131,7 +131,7 @@ test('a release with both Setup names uses the Maxwell one; the Gambit copy is f
   // The installer waiter accepts either name.
   const calls = [];
   const fake = (exe, args) => { calls.push(args); const c = new (require('node:events'))(); setImmediate(() => c.emit('exit', 0)); return c; };
-  await updater.launchInstaller(path.join(os.tmpdir(), 'x', fresh), 1, fake, path.join(os.tmpdir(), 'Gambit.exe'));
+  await updater.launchInstaller(path.join(os.tmpdir(), 'x', fresh), 1, fake, path.join(os.tmpdir(), 'Maxwell.exe'));
   assert.equal(calls.length, 1);
 });
 
@@ -170,14 +170,14 @@ test('the installer waiter is started through WMI and waits for every Maxwell pr
     return child;
   };
   const file = path.join(os.tmpdir(), 'gambit-update-x', 'Gambit-Setup-0.19.0-x64.exe');
-  const exe = path.join(os.tmpdir(), 'Programs', 'Gambit', 'app', 'Gambit.exe');
+  const exe = path.join(os.tmpdir(), 'Programs', 'Gambit', 'app', 'Maxwell.exe');
   await updater.launchInstaller(file, 4321, fake(0), exe);
   assert.match(calls[0].exe, /powershell\.exe$/i);
   assert.ok(!calls[0].opts.detached, 'PowerShell started detached exits without running');
   const starter = calls[0].args.at(-1);
   assert.match(starter, /Invoke-CimMethod -ClassName Win32_Process -MethodName Create/);
   const waiter = Buffer.from(/-EncodedCommand ([A-Za-z0-9+/=]+)/.exec(starter)[1], 'base64').toString('utf16le');
-  assert.match(waiter, /Wait-Process -Id 4321 .*Get-Process -Name 'Gambit' .*\$_\.Path -eq \$exe .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe'/);
+  assert.match(waiter, /Wait-Process -Id 4321 .*Get-Process -Name 'Maxwell' .*\$_\.Path -eq \$exe .*Start-Process -FilePath '.*Gambit-Setup-0\.19\.0-x64\.exe'/);
   assert.ok(waiter.includes("$exe='" + exe + "'"));
   assert.ok(waiter.includes(path.join(path.dirname(file), 'launch.log')));
   assert.doesNotMatch(waiter, /\/UPDATE|--gambit-update/, 'without reopen Setup shows its pages and Maxwell stays closed');
@@ -190,15 +190,15 @@ test('the installer waiter is started through WMI and waits for every Maxwell pr
   await assert.rejects(updater.launchInstaller(file, 4321, fake(9), exe), /Setup could not be started \(code 9\)\. Run .*Gambit-Setup-0\.19\.0-x64\.exe/);
   await assert.rejects(updater.launchInstaller(path.join(os.tmpdir(), "it's", 'Gambit-Setup-0.19.0-x64.exe'), 1, fake(0), exe), /Invalid update file/);
   await assert.rejects(updater.launchInstaller(path.join(os.tmpdir(), 'other.exe'), 1, fake(0), exe), /Invalid update file/);
-  await assert.rejects(updater.launchInstaller(file, 1, fake(0), path.join(os.tmpdir(), '$x', 'Gambit.exe')), /Invalid update file/);
+  await assert.rejects(updater.launchInstaller(file, 1, fake(0), path.join(os.tmpdir(), '$x', 'Maxwell.exe')), /Invalid update file/);
 });
 
 test('a reopened Maxwell reads the Setup result from its command line', () => {
-  assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=0']), { code: 0 });
-  assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=5']), { code: 5 });
-  assert.deepEqual(updater.updateResult(['Gambit.exe', '--gambit-update=-1']), { code: -1 });
-  assert.equal(updater.updateResult(['Gambit.exe']), null);
-  assert.equal(updater.updateResult(['Gambit.exe', '--gambit-update=abc', '--gambit-update=123456']), null);
+  assert.deepEqual(updater.updateResult(['Maxwell.exe', '--gambit-update=0']), { code: 0 });
+  assert.deepEqual(updater.updateResult(['Maxwell.exe', '--gambit-update=5']), { code: 5 });
+  assert.deepEqual(updater.updateResult(['Maxwell.exe', '--gambit-update=-1']), { code: -1 });
+  assert.equal(updater.updateResult(['Maxwell.exe']), null);
+  assert.equal(updater.updateResult(['Maxwell.exe', '--gambit-update=abc', '--gambit-update=123456']), null);
 });
 
 test('the real waiter outlives the process that started it and logs each step', { skip: process.platform !== 'win32' }, async t => {
@@ -208,7 +208,7 @@ test('the real waiter outlives the process that started it and logs each step', 
   // A stand-in for Maxwell starts the waiter and exits straight away, as Maxwell does.
   const parent = require('node:child_process').spawn(process.execPath, ['-e',
     'require(process.argv[1]).launchInstaller(process.argv[2], process.pid, undefined, process.argv[3]).then(() => process.exit(0), e => { console.error(e.message); process.exit(1); })',
-    require.resolve('../src/updater.cjs'), file, path.join(dir, 'Gambit.exe')], { stdio: ['ignore', 'ignore', 'pipe'] });
+    require.resolve('../src/updater.cjs'), file, path.join(dir, 'Maxwell.exe')], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   parent.stderr.on('data', d => { stderr += d; });
   assert.equal(await new Promise(r => parent.on('exit', r)), 0, stderr);

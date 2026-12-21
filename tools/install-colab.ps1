@@ -1,12 +1,14 @@
-# Git and uv are required. Use -GambitOnly to skip native CLI registration.
+# Git and uv are required. Use -MaxwellOnly to skip native CLI registration.
+# -GambitOnly is the same switch under its earlier name.
 [CmdletBinding()]
-param([string]$UvPath, [switch]$GambitOnly)
+param([string]$UvPath, [Alias('GambitOnly')][switch]$MaxwellOnly)
 
 $ErrorActionPreference = 'Stop'
 $origin = 'https://github.com/googlecolab/colab-mcp.git'
 $revision = 'b9ab3899e0f1fa493390b1fd6d54aa2e464ecdf1'
 $parent = Split-Path -Parent $PSScriptRoot
-$dist = if (Test-Path -LiteralPath (Join-Path $parent 'Gambit\Gambit.exe') -PathType Leaf) {
+$dist = if ((Test-Path -LiteralPath (Join-Path $parent 'Maxwell\Maxwell.exe') -PathType Leaf) -or
+            (Test-Path -LiteralPath (Join-Path $parent 'Gambit\Gambit.exe') -PathType Leaf)) {
     $parent
 } else {
     Join-Path $parent 'dist'
@@ -40,8 +42,8 @@ function Test-ColabRegistration {
     return $true
 }
 
-if (!$GambitOnly -and !(Test-Path -LiteralPath $agy -PathType Leaf)) {
-    throw 'Use -GambitOnly to set up Colab for Maxwell alone or install agy.exe in the tools folder for Antigravity registration.'
+if (!$MaxwellOnly -and !(Test-Path -LiteralPath $agy -PathType Leaf)) {
+    throw 'Use -MaxwellOnly to set up Colab for Maxwell alone or install agy.exe in the tools folder for Antigravity registration.'
 }
 foreach ($item in @($dist, $tools, $folder, $source, $runtime, "$folder\python", "$folder\cache")) {
     if (Test-Path -LiteralPath $item) {
@@ -51,7 +53,7 @@ foreach ($item in @($dist, $tools, $folder, $source, $runtime, "$folder\python",
         }
     }
 }
-if (!$GambitOnly) { $null = Test-ColabRegistration }
+if (!$MaxwellOnly) { $null = Test-ColabRegistration }
 if (!$UvPath) {
     $UvPath = Join-Path $folder 'bootstrap\bin\uv.exe'
     if (!(Test-Path -LiteralPath $UvPath -PathType Leaf)) {
@@ -106,7 +108,7 @@ if (!(Test-Path -LiteralPath $server -PathType Leaf)) { throw 'Missing Colab MCP
 & "$runtime\Scripts\python.exe" -I -B -c "import sys, importlib.metadata as md; sys.exit(sys.version_info[:2] != (3, 13) or md.version('colab-mcp') != '1.0.1')"
 if ($LASTEXITCODE -ne 0) { throw 'Colab MCP version verification failed.' }
 
-if ($GambitOnly) {
+if ($MaxwellOnly) {
     Write-Output 'Colab MCP 1.0.1 is ready for Maxwell. Restart Maxwell and use /colab. No provider settings were changed.'
     return
 }

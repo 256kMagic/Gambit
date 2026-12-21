@@ -49,7 +49,7 @@ async function createWindow(host, show = true) {
   // Voice input (0.40): Windows dictation on this PC; text comes back as 'voice' events.
   host.voice ||= require('./voice.cjs').createVoice({emit:event=>host.push?.('voice',event)});
   const previews=require('./preview.cjs').createPreviews({host,parent:win,openViewer:require('./web-viewer.cjs').openViewer});
-  host.mediaDir ||= path.join(app.getPath('downloads'),'Gambit');
+  host.mediaDir ||= require('./profile-folder.cjs').userFolder(app.getPath('downloads'),'downloads');
   const send = (name, value) => { if (!win.isDestroyed()) web.send('event',name,value); };
   // Off-screen windows, such as test runs, never notify or flash the taskbar.
   const notify = show ? require('./notify.cjs').createNotifier({ win, host, Notification: require('electron').Notification, send }) : () => {};

@@ -11,7 +11,7 @@ const zlib = require('node:zlib');
 const assert = require('node:assert/strict');
 const { setTimeout: wait } = require('node:timers/promises');
 const root = resolve(__dirname, '..');
-const src = process.argv.includes('--archive') ? join(root, 'dist', 'Gambit', 'resources/app.asar/src') : join(root, 'src');
+const src = process.argv.includes('--archive') ? join(root, 'dist', 'Maxwell', 'resources/app.asar/src') : join(root, 'src');
 const { registerScheme } = require(join(src, 'file-window.cjs'));
 registerScheme();
 const { Host } = require(join(src, 'host.cjs'));

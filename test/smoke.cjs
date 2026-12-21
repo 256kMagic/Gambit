@@ -45,7 +45,7 @@ async function smoke() {
   if(process.platform==='win32'&&process.argv.includes('--archive')){
     const {shell}=require('electron');
     const {syncShortcut}=require(path.join(src,'appearance.cjs'));
-    const exe=path.resolve(src,'../../../Gambit.exe');
+    const exe=path.resolve(src,'../../../Maxwell.exe');
     const link=path.join(profile,'Test shortcut.lnk');
     assert.ok(fs.existsSync(exe));
     assert.ok(shell.writeShortcutLink(link,'create',{target:exe,icon:exe,iconIndex:0,description:'Fixture'}));

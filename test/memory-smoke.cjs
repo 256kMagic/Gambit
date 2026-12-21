@@ -12,7 +12,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(),'relay-ui-'));
 const work = fs.mkdtempSync(path.join(os.tmpdir(),'relay-memory-'));
 fs.writeFileSync(path.join(work,'index.js'),'console.log(1)\n');
 app.setPath('userData',profile);
-const src = process.argv.includes('--archive')?path.join(root,'dist','Gambit','resources/app.asar/src'):path.join(root,'src');
+const src = process.argv.includes('--archive')?path.join(root,'dist','Maxwell','resources/app.asar/src'):path.join(root,'src');
 const { Host } = require(path.join(src,'host.cjs'));
 const { createWindow } = require(path.join(src,'window.cjs'));
 const cli = require(path.join(src,'cli.cjs'));

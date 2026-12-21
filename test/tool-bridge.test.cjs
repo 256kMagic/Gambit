@@ -112,11 +112,11 @@ test('the bundled MCP server refuses to start without a Maxwell pipe and key', a
 });
 
 test('per-CLI settings keep the key out of everything except the bridge process environment', () => {
-  const bridge = { server: { command: 'C:\\G\\Gambit.exe', args: ['C:\\G\\tool-bridge.cjs'], env: { ELECTRON_RUN_AS_NODE: '1', GAMBIT_BRIDGE_PIPE: 'p', GAMBIT_BRIDGE_KEY: 'k' } }, timeout: 1200 };
+  const bridge = { server: { command: 'C:\\G\\Maxwell.exe', args: ['C:\\G\\tool-bridge.cjs'], env: { ELECTRON_RUN_AS_NODE: '1', GAMBIT_BRIDGE_PIPE: 'p', GAMBIT_BRIDGE_KEY: 'k' } }, timeout: 1200 };
   const codex = cliArgs('codex', bridge);
   assert.equal(codex.filter(a => a === '-c').length, codex.length / 2);
-  assert.ok(codex.includes('mcp_servers.gambit.command="C:\\\\G\\\\Gambit.exe"'), 'a TOML basic string');
-  assert.ok(codex.includes('mcp_servers.gambit.default_tools_approval_mode="approve"'));
-  assert.deepEqual(cliArgs('claude', bridge).slice(2), ['--allowedTools', 'mcp__gambit']);
+  assert.ok(codex.includes('mcp_servers.maxwell.command="C:\\\\G\\\\Maxwell.exe"'), 'a TOML basic string');
+  assert.ok(codex.includes('mcp_servers.maxwell.default_tools_approval_mode="approve"'));
+  assert.deepEqual(cliArgs('claude', bridge).slice(2), ['--allowedTools', 'mcp__maxwell']);
   assert.deepEqual(cliArgs('antigravity', bridge), []);
 });
