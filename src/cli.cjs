@@ -427,6 +427,7 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
   if (imageFiles.some(file => !localPath(file) || file.includes(','))) throw new Error('Pictures could not be prepared.');
   if (images.length && id === 'grok' && !(imageFiles.length === 1 && imageFiles[0].endsWith('.json'))) throw new Error('Pictures could not be prepared.');
   const pictures = id === 'codex' ? imageFiles.flatMap(file => ['--image', file]) : [];
+  const winbox = id === 'codex' ? codexWindowsSandbox() : [];
   const choice = cliModelArgs(id, model, effort);
   const resume = session?.mode === 'resume' ? session.id : '';
   // A branched chat continues a copy of the CLI's session (0.51): Codex exec fork,
@@ -454,18 +455,18 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
     // Review mode takes the changes as custom instructions on stdin; a preset target
     // (--uncommitted) would need git commands its Windows sandbox refuses headless.
     if (native.review) return {
-      args: ['-a', 'never', '--sandbox', 'read-only', 'exec', 'review', '--json', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check', ...choice, '-'],
+      args: ['-a', 'never', '--sandbox', 'read-only', 'exec', 'review', '--json', '--ephemeral', '--ignore-user-config', ...winbox, '--skip-git-repo-check', ...choice, '-'],
       input: prompt
     };
     // exec resume has no --sandbox or --color. The top-level sandbox applies.
     if (resume) return {
       args: [...(full || native.web ? ['--search'] : []), '-a', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only',
-        'exec', fork ? 'fork' : 'resume', '--json', '--ignore-user-config', '--skip-git-repo-check',
+        'exec', fork ? 'fork' : 'resume', '--json', '--ignore-user-config', ...winbox, '--skip-git-repo-check',
         ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []), ...choice, ...pictures, resume, '-'],
       input: prompt
     };
     return {
-      args: [...(full || native.web ? ['--search'] : []), '-a', 'never', 'exec', '--json', ...(native.subagents ? ['--subagents'] : []), ...(session ? [] : ['--ephemeral']), '--ignore-user-config', '--skip-git-repo-check',
+      args: [...(full || native.web ? ['--search'] : []), '-a', 'never', 'exec', '--json', ...(native.subagents ? ['--subagents'] : []), ...(session ? [] : ['--ephemeral']), '--ignore-user-config', ...winbox, '--skip-git-repo-check',
         ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []),
         '--color', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only', ...choice, ...pictures, '-'],
       input: prompt
@@ -837,6 +838,24 @@ function mergeActivity(a, b) {
 const MISSING_SESSION = /no conversation found|no rollout found|thread\/resume failed|conversation "[^"]*" not found/i;
 const CLAUDE_TOOLS = { Edit: 'edits', MultiEdit: 'edits', Write: 'edits', NotebookEdit: 'edits',
   Read: 'reads', Glob: 'searches', Grep: 'searches', Bash: 'commands', PowerShell: 'commands' };
+
+// Codex on Windows (0.77). --ignore-user-config also drops [windows] sandbox,
+// and without it this Codex refuses every write at workspace-write ("write
+// approval failed"). Pass back only that mode: the user's elevated or
+// unelevated, otherwise unelevated, Codex's mode that needs no administrator setup.
+function codexWindowsSandbox({ platform = process.platform, env = process.env, home = os.homedir(), read = file => require('node:fs').readFileSync(file, 'utf8') } = {}) {
+  if (platform !== 'win32') return [];
+  let mode = 'unelevated';
+  try {
+    const text = read(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'));
+    const rows = text.split(/\r?\n/), at = rows.findIndex(l => /^\s*\[windows\]\s*(?:#.*)?$/.test(l));
+    const next = rows.findIndex((l, i) => i > at && /^\s*\[/.test(l));
+    const section = at < 0 ? [] : rows.slice(at + 1, next < 0 ? undefined : next);
+    const value = section.map(l => /^\s*sandbox\s*=\s*"(elevated|unelevated)"\s*(?:#.*)?$/.exec(l)?.[1]).find(Boolean);
+    if (value) mode = value;
+  } catch { /* No user config: the default above. */ }
+  return ['-c', 'windows.sandbox=' + mode];
+}
 
 async function runCli(options) {
   // Per-command review for Antigravity runs over ACP (0.54), where agy asks before each command.
@@ -1247,5 +1266,5 @@ async function listModels({ id, cwd, signal }) {
 
 // For the ACP runner (acp.cjs), which shares discovery, usage and activity with print mode.
 const _internal = { findCli, compat, tokens, activityLog, failure, terminate, checkSession };
-module.exports = { _internal, opencodeConfig, opencodeModels, grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
+module.exports = { codexWindowsSandbox, _internal, opencodeConfig, opencodeModels, grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
   listModels, fallbackModels, cliModelArgs, mergeActivity, missingFlags, REQUIRED_FLAGS, invocation };

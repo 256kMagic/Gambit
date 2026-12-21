@@ -53,6 +53,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.77.0': 'Codex can edit projects again on Windows, and Easy Swarm checks itself. ',
   '0.76.0': 'Electron 45 and a profile key for the encrypted profile. ',
   '0.75.0': 'Live checks that run themselves, and a tidier Settings. ',
   '0.74.0': 'A Swarm button beside the message box. ',

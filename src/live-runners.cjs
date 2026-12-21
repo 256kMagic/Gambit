@@ -3,8 +3,8 @@
 // the user's own sign-ins and tools, after the user chose Run: OCR reads a page
 // Maxwell draws, Grok Build names a word in a picture, OpenCode writes a file in
 // a temporary folder, the Time starter MCP server answers a call, and Moonshine
-// transcribes a sentence spoken by Windows' speech synthesizer. Easy Swarm and
-// Colab stay guided, and Update now records itself when Maxwell reopens.
+// transcribes a sentence spoken by Windows' speech synthesizer. Since 0.77 Easy
+// Swarm runs too; Colab stays guided, and Update now records itself on reopen.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -18,11 +18,13 @@ const AUTO = {
   'grok-pictures': 'Sends Grok Build one small picture with your Grok sign-in.',
   opencode: 'Asks OpenCode to write one file in a temporary folder, with your OpenCode sign-in.',
   'mcp-starter': 'Starts the Time starter server (downloads mcp-server-time once with uv) and asks it the time in Tokyo.',
-  moonshine: 'Has Windows say a sentence and transcribes it with Moonshine (downloads the 44 MB model once).'
+  moonshine: 'Has Windows say a sentence and transcribes it with Moonshine (downloads the 44 MB model once).',
+  'easy-swarm': 'Two signed-in coding assistants each add a file on their own branch of a throwaway repository, then both branches are merged. Runs in a temporary chat that is deleted afterwards.'
 };
 const SELF = { update: 'Records itself when Update now reopens Maxwell on a new version.' };
 const WORDS = ['ORANGE', 'PLANET', 'GUITAR', 'WINDOW', 'TURTLE', 'CASTLE', 'ROCKET', 'BRIDGE'];
 const SENTENCE = 'The quick brown fox jumps over the lazy dog.';
+const labels = id => require('./core.cjs').labels[id] || id;
 const words = text => String(text || '').toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/).filter(Boolean);
 
 // A PNG of text, drawn in a hidden window.
@@ -99,6 +101,58 @@ const RUNNERS = {
     } finally {
       await client?.close().catch(() => {});
       fs.rmSync(work, { recursive: true, force: true });
+    }
+  },
+  // Two coding assistants each add one file on their own branch of a throwaway
+  // repository, both branches merge, and the files must be on the main branch.
+  // It runs in a temporary chat, which is deleted afterwards (0.77).
+  async 'easy-swarm'({ host }) {
+    const { connections } = host.view();
+    const team = ['claude', 'codex', 'grok', 'opencode', 'antigravity'].filter(id => connections[id]?.available && connections[id].signedIn !== false).slice(0, 2);
+    if (team.length < 2) throw Object.assign(Error('Easy Swarm needs two signed-in coding assistants; this PC has ' + (team.length ? 'only ' + labels(team[0]) : 'none') + '.'), { skip: true });
+    const repo = temp('swarm');
+    const git = (...args) => childProcess.execFileSync('git', ['-c', 'user.name=Maxwell live check', '-c', 'user.email=live-check@maxwell.invalid', ...args], { cwd: repo, windowsHide: true, encoding: 'utf8' });
+    git('init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(repo, 'README.md'), '# Maxwell live check\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Start');
+    const previous = host.db.active, token = randomInt(1e6, 1e7);
+    const files = Object.fromEntries(team.map(id => [id, 'swarm-' + id + '-' + token + '.txt']));
+    let chat, runId;
+    try {
+      await host.command('new', {});
+      chat = host.db.threads.find(t => t.uuid === host.db.active);
+      chat.folder = repo;
+      chat.title = 'Live check · Easy Swarm';
+      host.save();
+      const input = { goal: 'Automatic Maxwell live check ' + token + '. Each worker adds exactly one small file; change nothing else.', write: true, branches: true, lead: '',
+        assignments: team.map(id => ({ id, task: 'Create a file named ' + files[id] + ' in your current folder containing exactly: ' + id + ' ' + token + '\nDo not change any other file, and do not commit.' })) };
+      const review = await host.command('swarmPreview', input);
+      await host.command('swarmStart', { ...input, signature: review.signature });
+      const record = host.db.swarms.find(r => r.goal === input.goal);
+      if (!record) return { result: 'fail', note: 'The swarm did not start.' };
+      runId = record.uuid;
+      for (const id of team) {
+        const worker = record.workers.find(w => w.id === id);
+        if (!worker?.branch) return { result: 'fail', note: labels(id) + ' did not get a branch (' + (worker?.status || 'missing') + ').' };
+        const merged = await host.command('swarmBranchMerge', { runId, worker: id });
+        if (!merged.result?.merged) return { result: 'fail', note: labels(id) + '’s branch did not merge: ' + String(merged.result?.reason || merged.result?.message || 'no changes').slice(0, 80) +
+          ' (' + worker.status + ': ' + String(worker.error || worker.answer || '').replace(/\s+/g, ' ').slice(0, 160) + ')' };
+      }
+      const missing = team.filter(id => { try { return fs.readFileSync(path.join(repo, files[id]), 'utf8').trim() !== id + ' ' + token; } catch { return true; } });
+      if (missing.length) return { result: 'fail', note: 'After merging, the file from ' + missing.map(labels).join(' and ') + ' was missing or different.' };
+      return { result: 'pass', note: team.map(labels).join(' and ') + ' each worked on a branch, and both merges landed on main.' };
+    } finally {
+      // Remove the branch folders, the run record and the temporary chat, then go back.
+      const record = runId && host.db.swarms.find(r => r.uuid === runId);
+      for (const w of record?.workers || []) if (w.branch && !w.branch.removed) await host.command('swarmBranchRemove', { runId, worker: w.id, discard: true, confirm: true }).catch(() => {});
+      if (record) host.db.swarms = host.db.swarms.filter(r => r !== record);
+      if (chat && host.db.active === chat.uuid) await host.command('delete', {}).catch(() => {});
+      if (host.db.threads.some(t => t.uuid === previous)) host.db.active = previous;
+      host.save();
+      host.push?.('refresh', { uuid: previous });
+      // Windows can hold the folder for a moment after git exits; cleanup never decides the result.
+      try { fs.rmSync(repo, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {}
     }
   },
   async moonshine({ host, electron, signal }) {

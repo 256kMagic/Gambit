@@ -17,10 +17,11 @@ function swap(t, id, fn) {
 }
 
 test('every automatic check is a live check, and the guided ones have no runner', () => {
+  assert.equal(typeof runners.RUNNERS['easy-swarm'], 'function', 'Easy Swarm runs since 0.77');
   const ids = live.CHECKS.map(c => c.id);
   for (const id of Object.keys(runners.AUTO)) { assert.ok(ids.includes(id), id); assert.equal(typeof runners.RUNNERS[id], 'function', id); }
   assert.deepEqual(Object.keys(runners.SELF), ['update']);
-  for (const id of ['easy-swarm', 'colab-a', 'update']) assert.ok(!runners.RUNNERS[id], id);
+  for (const id of ['colab-a', 'update']) assert.ok(!runners.RUNNERS[id], id);
   const listed = live.list(host().dir);
   assert.equal(listed.find(c => c.id === 'ocr').auto, runners.AUTO.ocr);
   assert.equal(listed.find(c => c.id === 'update').self, runners.SELF.update);
@@ -66,4 +67,11 @@ test('PCM16 WAV samples become floats and words compare loosely', () => {
   assert.deepEqual([...samples], [0.5, -1]);
   assert.throws(() => runners.pcm16(Buffer.alloc(44)), /could not be read/);
   assert.deepEqual(runners.words('The QUICK, brown fox.'), ['the', 'quick', 'brown', 'fox']);
+});
+
+test('Easy Swarm needs two signed-in coding assistants, and says so without recording', async () => {
+  const h = { ...host(), view: () => ({ connections: { claude: { available: true, signedIn: true }, codex: { available: false } } }) };
+  const r = await runners.run('easy-swarm', { host: h, version: '0.77.0' });
+  assert.deepEqual(r, { ran: false, note: 'Easy Swarm needs two signed-in coding assistants; this PC has only Claude.' });
+  assert.equal(live.list(h.dir).find(c => c.id === 'easy-swarm').last, null);
 });

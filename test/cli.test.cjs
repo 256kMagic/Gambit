@@ -308,6 +308,8 @@ test('full project access uses provider-scoped network and command options for o
     if (id==='codex') {
       assert.ok(args.includes('--search') && args.includes('workspace-write'));
       assert.ok(args.includes('sandbox_workspace_write.network_access=true') && args.includes('--ignore-user-config'));
+      // 0.77: on Windows the sandbox mode comes back after --ignore-user-config, or Codex refuses every write.
+      if (process.platform==='win32') assert.match(args.join(' '), /--ignore-user-config -c windows.sandbox=(?:un)?elevated/);
     } else if (id==='claude') {
       assert.ok(args.includes('--restricted') && args.includes('--strict-mcp-config'));
       assert.equal(args[args.indexOf('--permission-mode')+1],'auto');
@@ -934,4 +936,17 @@ test('Assistant options reach each CLI run: Plan mode note, read-only access and
   // Switches an assistant does not offer are ignored, not passed on.
   await assert.rejects(runCli({ id: 'codex', prompt, cwd, accessLevel: 'read', agentOptions: { memory: true } }));
   assert.ok(!calls.at(-1).args.includes('--search'));
+});
+
+test('Codex on Windows gets its sandbox mode from the user config, otherwise unelevated (0.77)', () => {
+  const { codexWindowsSandbox: mode } = require('../src/cli.cjs');
+  const config = text => () => text;
+  assert.deepEqual(mode({ platform: 'linux' }), []);
+  assert.deepEqual(mode({ platform: 'win32', read: () => { throw Error('none'); } }), ['-c', 'windows.sandbox=unelevated']);
+  assert.deepEqual(mode({ platform: 'win32', read: config('model = "x"\r\n[windows]\r\nsandbox = "elevated" # set up\r\n[other]\r\nsandbox = "unelevated"\r\n') }), ['-c', 'windows.sandbox=elevated']);
+  assert.deepEqual(mode({ platform: 'win32', read: config('[other]\nsandbox = "elevated"\n') }), ['-c', 'windows.sandbox=unelevated'], 'only the [windows] section counts');
+  assert.deepEqual(mode({ platform: 'win32', read: config('[windows]\nsandbox = "anything; rm"\n') }), ['-c', 'windows.sandbox=unelevated'], 'unknown values are not passed on');
+  let read = '';
+  mode({ platform: 'win32', env: { CODEX_HOME: 'C:\\codex-home' }, read: f => { read = f; return ''; } });
+  assert.match(read, /codex-home[\\/]config\.toml$/);
 });
