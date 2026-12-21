@@ -44,6 +44,27 @@ async function smoke(){
       return {text:result,usage:{input:100,output:2}};
     }}});
   await host.scan();
+  // Fixed CLI answers and an empty home folder (0.76), so the plugin panels look
+  // the same on every PC and on a GitHub runner without the CLIs. Parsing real
+  // CLI output is covered by test/vendor-extensions.test.cjs. --live-catalog
+  // keeps the real CLIs.
+  if(!process.argv.includes('--live-catalog')){
+    const vendor=require(path.join(src,'vendor-extensions.cjs'));
+    const home=fs.mkdtempSync(path.join(app.getPath('temp'),'gambit-extensions-home-'));
+    const answers={
+      codex:{'plugin list --json':{installed:[{id:'github@openai-curated',version:'1.0',enabled:true}]},
+        'plugin list --json --available':{installed:[{id:'github@openai-curated',version:'1.0',enabled:true}],
+          available:Array.from({length:30},(_,i)=>({pluginId:'sample-'+i+'@openai-curated',description:'Sample plugin '+i}))},
+        'plugin marketplace list --json':[{name:'openai-curated'}],'mcp list --json':[]},
+      claude:{'plugin list --json':{installed:[]},
+        'plugin list --json --available':{installed:[],available:Array.from({length:30},(_,i)=>({pluginId:'helper-'+i+'@sample',description:'Helper '+i}))},
+        'plugin marketplace list --json':[{name:'sample'}]},
+      antigravity:{'plugin list --json':{installed:[]},'mcp list':'No MCP servers configured.'}
+    };
+    host.extensions.adapter={...vendor,inventory:options=>vendor.inventory(options,{home,env:{},
+      discover:async()=>({[options.id]:{available:true}}),
+      run:async(ctx,args)=>{const data=answers[ctx.id]?.[args.join(' ')];if(data===undefined)throw Error('Provider command was declined.');return typeof data==='string'?data:JSON.stringify(data);}})};
+  }
   host.db.secrets.nyquest='fixture';
   const win=await createWindow(host,false);
   const web=win.webContents;

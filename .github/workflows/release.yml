@@ -92,8 +92,6 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
-          # Reads the Codex and Claude plugin catalogs in the user profile; both PCs run it.
-          MAXWELL_SMOKE_SKIP: extensions-smoke
         run: npm run verify
       - name: Keep the verify logs
         if: always()

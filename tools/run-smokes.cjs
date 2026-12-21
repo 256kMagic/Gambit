@@ -5,9 +5,8 @@
 //   npm run smoke:all -- --source      against src/ instead of the built archive
 // Prints a pass or fail table and exits 1 if any test fails. Full output for
 // each test is kept in dist/smoke-logs/<name>.log.
-// MAXWELL_SMOKE_SKIP=name,name skips tests that need this PC's own setup; the
-// release workflow uses it for extensions-smoke, which reads the Codex and
-// Claude plugin catalogs in the user profile. Skipped tests show as SKIP.
+// MAXWELL_SMOKE_SKIP=name,name skips tests for a one-off run; skipped tests
+// show as SKIP. Since 0.76 the release workflow skips none.
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');

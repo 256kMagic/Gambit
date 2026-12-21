@@ -67,10 +67,10 @@ test('the checksum file is "<sha256>  <name>" for the installer', () => {
   assert.throws(() => writeChecksum(dir, 'missing.exe'), /Compile Setup first/);
 });
 
-test('the workflow skips only the UI test that needs this PC’s plugin catalogs, and names each stand-in CLI', () => {
+test('the workflow runs every UI test (0.76) and names each stand-in CLI', () => {
   const { SMOKES, skipList } = require('../tools/run-smokes.cjs');
   const skipped = [...yml.matchAll(/MAXWELL_SMOKE_SKIP: (.+)/g)].map(m => m[1].trim());
-  assert.deepEqual(skipped, ['extensions-smoke']);
+  assert.deepEqual(skipped, [], 'no UI test is skipped on GitHub');
   assert.deepEqual(skipList({ MAXWELL_SMOKE_SKIP: ' extensions-smoke , ' }), ['extensions-smoke']);
   assert.deepEqual(skipList({}), []);
   assert.ok(SMOKES.includes('extensions-smoke'));
