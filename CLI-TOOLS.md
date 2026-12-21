@@ -10,7 +10,7 @@ Use **Tool library** and select **Terminal**. Search for a task such as “revie
 4. To work with an existing native conversation, select **Resume** first. Open the tool dropdown again once that conversation is active. Saved histories, queues and context belong to the selected provider.
 5. Use the provider’s exit action to finish normally. **Stop** ends the foreground terminal and keeps its output visible for copying. **Stop & close** closes it too. Check detached jobs, remote tasks and schedules separately in the provider.
 
-Grok Build opens in the same terminal. Its commands are not in the catalog yet, so type `/` to see them.
+Grok Build and OpenCode open in the same terminal. Their commands are not in the catalog yet, so type `/` to see them. In the terminal, OpenCode uses its own permission settings, not the ask-first rule Maxwell sets for chat replies.
 
 For a plain console, press **Ctrl + `** or choose **Ctrl + K** → *Open PowerShell*. It starts Windows PowerShell in the chat's project folder, without CLI tools or handoffs. **Add selection to message** puts selected output in the message box as a code block.
 

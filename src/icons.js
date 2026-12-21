@@ -67,6 +67,9 @@ function logo(id,size=27) {
   } else if (id==='xai'||id==='grok') {
     // A plain ring and stroke for Grok, drawn in the current text colour.
     body='<circle cx="15" cy="17" r="9.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M6 28 27 4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
+  } else if (id==='opencode') {
+    // A plain terminal frame with a cursor for OpenCode, in the current text colour.
+    body='<rect x="3.5" y="5.5" width="25" height="21" rx="4" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M9 12l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 21h7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>';
   } else if (id==='nyquest') return '<img class="logo" alt="" src="nyquest.png" width="'+size+'" height="'+size+'">';
   else return icon(id==='local'?'terminal':'import',size);
   return '<svg class="logo '+id+'" aria-hidden="true" viewBox="0 0 32 32" width="'+size+'" height="'+size+'">'+body+'</svg>';

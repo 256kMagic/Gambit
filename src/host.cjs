@@ -350,7 +350,9 @@ class Host {
     }
     // API assistants work on a linked project through Maxwell's project tools.
     report.projectTools=!agents.includes(chat.id)&&chat.folder&&!contextOnly&&!tool&&this.db.prefs.apiProjectTools!==false?report.accessLevel:'';
-    report.commandReview=!contextOnly && (reviewAgents.includes(chat.id)||report.projectTools==='edit') && !!chat.folder && report.accessLevel==='edit' && this.db.prefs.reviewCommands===true;
+    // OpenCode (0.68) asks Maxwell before every command over ACP, so at Project edits it always gets the review card.
+    report.commandReview=!contextOnly && !!chat.folder && report.accessLevel==='edit' &&
+      ((reviewAgents.includes(chat.id)||report.projectTools==='edit') && this.db.prefs.reviewCommands===true || chat.id==='opencode');
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
     report.images=images.summary(this.images.get(chat.uuid)||[]);
     if(documents.length)report.documents=documents.map(({name,size})=>({name,size}));
@@ -513,7 +515,7 @@ class Host {
         : undefined;
       const request={ ...options, prompt, ...(messages && { messages }), ...(pictures.length && { images: images.forRequest(pictures) }), ...(tool && {tool, question:text.trim()}), cwd, allowEdits,accessLevel,formatSearch,
         ...(id==='antigravity'&&accessLevel==='full'&&{question:text.trim()}),
-        ...(id==='antigravity' && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
+        ...((id==='antigravity'||id==='opencode') && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
         ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
         ...(p.review && {review:true}),
         // 0.55: reasoning summaries (Settings) and PDFs as documents, for API assistants only.
@@ -525,7 +527,7 @@ class Host {
       try {
         if(!contextOnly&&!review)toolbox=this.extensions.toolbox(controller.signal,history,request.onStatus,bridgeable?bridgeHost.MAX_CALLS:undefined);
         // Antigravity asks before its own commands over ACP (0.54); the others use Maxwell's command tool.
-        if(p.commandReview&&id==='antigravity')request.approveCommand=createCommandApprover({
+        if(p.commandReview&&(id==='antigravity'||id==='opencode'))request.approveCommand=createCommandApprover({
           host:this,cwd,signal:controller.signal,history,onStatus:request.onStatus,chat,request:token.request});
         else if(p.commandReview){
           const cmdToolbox=createCommandToolbox({
@@ -1094,7 +1096,7 @@ class Host {
             await this.cli.launchLogin({ id, cwd: this.blank });
           } else if (op === 'install') {
             // Install in a visible WinGet window, look again, then open the CLI's own sign-in.
-            check(id === 'claude' || id === 'antigravity' || id === 'grok', 'Maxwell can install Claude Code, Antigravity and Grok Build.');
+            check(id === 'claude' || id === 'antigravity' || id === 'grok' || id === 'opencode', 'Maxwell can install Claude Code, Antigravity, Grok Build and OpenCode.');
             check(!this.clis[id]?.available, labels[id] + ' is already installed.');
             await this.cli.launchInstall({ id });
             await this.scan();

@@ -17,7 +17,8 @@ const CLIS = {
   codex: { name: 'Codex', command: 'codex', override: 'RELAY_CODEX_PATH' },
   claude: { name: 'Claude Code', command: 'claude', override: 'RELAY_CLAUDE_PATH' },
   antigravity: { name: 'Antigravity', command: 'agy', override: 'RELAY_AGY_PATH' },
-  grok: { name: 'Grok Build', command: 'grok', override: 'RELAY_GROK_PATH' }
+  grok: { name: 'Grok Build', command: 'grok', override: 'RELAY_GROK_PATH' },
+  opencode: { name: 'OpenCode', command: 'opencode', override: 'RELAY_OPENCODE_PATH' }
 };
 
 // Main process only. Use an installer-verified binary outside the app archive.
@@ -112,6 +113,11 @@ async function findCli(id) {
         const roaming = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
         candidates.push(...npmCodex(path.join(roaming, 'npm')));
       }
+      // OpenCode (0.68): npm's package ships the native opencode.exe, and WinGet's Anomaly.OpenCode.
+      if (id === 'opencode') {
+        const roaming = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+        candidates.push(path.join(roaming, 'npm', 'node_modules', 'opencode-ai', 'bin', file), path.join(home, '.opencode', 'bin', file));
+      }
       for (const local of locals) {
         if (id === 'antigravity') candidates.push(path.join(local, 'agy', 'bin', file));
         if (id === 'grok') {
@@ -119,6 +125,11 @@ async function findCli(id) {
             candidates.push(path.join(local, 'Microsoft', 'WinGet', 'Packages', dir, file));
           }
           candidates.push(path.join(home, '.grok', 'bin', file));
+        }
+        if (id === 'opencode') {
+          for (const dir of await filesIn(path.join(local, 'Microsoft', 'WinGet', 'Packages'), /^Anomaly\.OpenCode_/)) {
+            candidates.push(path.join(local, 'Microsoft', 'WinGet', 'Packages', dir, file));
+          }
         }
         candidates.push(path.join(local, 'Microsoft', 'WinGet', 'Links', file));
       }
@@ -165,7 +176,9 @@ const REQUIRED_FLAGS = {
   antigravity: [['--help'], ['--input-format', '--output-format', '--sandbox', '--disable-slash-commands',
     '--mode', '--settings', '--model', '--conversation']],
   grok: [['--help'], ['--single', '--output-format', '--permission-mode', '--tools', '--deny', '--session-id', '--resume',
-    '--model', '--no-subagents', '--no-memory', '--disable-web-search']]
+    '--model', '--no-subagents', '--no-memory', '--disable-web-search']],
+  // OpenCode runs only as an ACP agent; its help lists the subcommands.
+  opencode: [['--help'], ['acp', 'models', 'auth']]
 };
 const compatCache = new Map();
 function probe(file, id, args) {
@@ -208,7 +221,9 @@ async function loginStatus({ id, cwd }) {
     codex: ['login', 'status'],
     claude: ['auth', 'status', '--json'],
     antigravity: ['login', '--status'],
-    grok: ['models']
+    grok: ['models'],
+    // Lists stored provider credentials (0.68); none means OpenCode cannot reach a model.
+    opencode: ['auth', 'list']
   };
   if (!Object.hasOwn(args, id)) return null;
   let output = '';
@@ -217,6 +232,7 @@ async function loginStatus({ id, cwd }) {
       onChunk(chunk) { output = (output + chunk).slice(-32_768); },
       finish(code, stderr) {
         if (id === 'grok') return code === 0 ? !/not authenticated|not signed in/i.test(output + stderr) : /not authenticated|not signed in/i.test(output + stderr) ? false : null;
+        if (id === 'opencode') return code === 0 ? (/\b0 credentials?\b|no credentials/i.test(output + stderr) ? false : true) : null;
         if (id === 'claude') {
           const { loggedIn } = JSON.parse(output);
           return typeof loggedIn === 'boolean' && Number(!loggedIn) === code ? loggedIn : null;
@@ -241,7 +257,9 @@ async function launchLogin({ id, cwd }) {
     throw new Error('Choose a local folder for sign-in.');
   }
   const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const command = id === 'grok'
+  const command = id === 'opencode'
+    ? "Start-Process -FilePath $env:RELAY_LOGIN_EXE -ArgumentList 'auth','login' -WorkingDirectory $env:RELAY_LOGIN_DIR -WindowStyle Normal -ErrorAction Stop"
+    : id === 'grok'
     ? "Start-Process -FilePath $env:RELAY_LOGIN_EXE -ArgumentList 'login','--oauth' -WorkingDirectory $env:RELAY_LOGIN_DIR -WindowStyle Normal -ErrorAction Stop"
     : id === 'claude'
     ? "Start-Process -FilePath $env:RELAY_LOGIN_EXE -ArgumentList 'auth','login' -WorkingDirectory $env:RELAY_LOGIN_DIR -WindowStyle Normal -ErrorAction Stop"
@@ -258,9 +276,9 @@ async function launchLogin({ id, cwd }) {
 // Install a missing CLI with its publisher's WinGet package, in a visible
 // window the user watches. Fixed package IDs and a fixed script only; nothing
 // from the window or a prompt is passed in. Resolves when the window closes.
-const WINGET = { claude: 'Anthropic.ClaudeCode', antigravity: 'Google.AntigravityCLI', grok: 'xAI.GrokBuild' };
+const WINGET = { claude: 'Anthropic.ClaudeCode', antigravity: 'Google.AntigravityCLI', grok: 'xAI.GrokBuild', opencode: 'Anomaly.OpenCode' };
 function installCommand(id) {
-  if (!Object.hasOwn(WINGET, id)) throw new Error('Maxwell can install Claude Code, Antigravity and Grok Build. Install Codex from the Microsoft Store or npm.');
+  if (!Object.hasOwn(WINGET, id)) throw new Error('Maxwell can install Claude Code, Antigravity, Grok Build and OpenCode. Install Codex from the Microsoft Store or npm.');
   const name = CLIS[id].name;
   return [
     "$Host.UI.RawUI.WindowTitle = 'Maxwell · Install " + name + "'",
@@ -306,7 +324,7 @@ const MODEL_ID = /^[a-z\d][a-z\d_.:@/+\-]{0,199}$/i;
 const COMMON = ['low', 'medium', 'high', 'xhigh', 'max'];
 // Grok Build's canonical levels; a model accepts only those its menu offers,
 // and `grok models` does not list them, so the picker offers the common three.
-const LEVELS = { codex: ['none', 'minimal', ...COMMON, 'ultra', 'persistent'], claude: COMMON, antigravity: ['none', ...COMMON], grok: ['none', 'minimal', ...COMMON] };
+const LEVELS = { codex: ['none', 'minimal', ...COMMON, 'ultra', 'persistent'], claude: COMMON, antigravity: ['none', ...COMMON], grok: ['none', 'minimal', ...COMMON], opencode: [] };
 const GROK_EFFORTS = ['low', 'medium', 'high'];
 const VARIANT = /-(none|low|medium|high|xhigh|max)$/;
 const catalogs = new Map();
@@ -338,6 +356,8 @@ function fallbackModels(id) {
     { id: 'grok-4.7', label: 'Grok 4.7', efforts: [...GROK_EFFORTS], isDefault: true },
     { id: 'grok-4.6', label: 'Grok 4.6', efforts: [...GROK_EFFORTS] }
   ].map(m => ({ ...m, description: 'Suggested model. Refresh after signing in to see the models on your plan.' }));
+  // OpenCode picks from the providers you signed in to; refresh lists them as provider/model.
+  if (id === 'opencode') return [{ id: '', label: 'OpenCode default', efforts: [], isDefault: true, description: 'The model set in OpenCode. Refresh to choose one of your providers\' models.' }];
   return [];
 }
 
@@ -552,9 +572,32 @@ function childEnv(id, effort) {
         // An inherited Claude effort overrides even --effort. Keep it for Auto.
         (id === 'claude' && effort && /^CLAUDE_CODE_EFFORT_LEVEL$/i.test(key)) ||
         (id !== 'antigravity' && /^(GEMINI_API_KEY|GOOGLE_API_KEY)$/i.test(key)) ||
-        (id !== 'grok' && /^XAI_API_KEY$/i.test(key))) delete env[key];
+        (id !== 'grok' && /^XAI_API_KEY$/i.test(key)) ||
+        // Maxwell sets OpenCode's inline config itself (0.68); an inherited one must not loosen it.
+        /^OPENCODE_(CONFIG_CONTENT|PERMISSION)$/i.test(key)) delete env[key];
   }
   return env;
+}
+
+// OpenCode's own rules allow every tool unless told otherwise. Maxwell's inline
+// config, which OpenCode loads after user and project config, makes it ask
+// first for everything, so each request reaches Maxwell's access rules and the
+// command review. Version 2 takes a rule list, version 1 one value for all tools.
+function opencodeConfig(version = '') {
+  const major = Number(/^(\d+)\./.exec(String(version))?.[1] || 0);
+  return JSON.stringify(major >= 2 ? { permissions: [{ action: '*', resource: '*', effect: 'ask' }] } : { permission: 'ask' });
+}
+// "provider/model" lines from `opencode models`.
+function opencodeModels(body) {
+  const list = [], seen = new Set();
+  for (const line of String(body).split(/\r?\n/)) {
+    const id = line.trim();
+    if (!/^[a-z\d][\w.-]*\/[\w.:@+\/-]+$/i.test(id) || !MODEL_ID.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    list.push({ id, label: id, efforts: [] });
+    if (list.length >= 400) break;
+  }
+  return list.length ? [{ id: '', label: 'OpenCode default', efforts: [], isDefault: true }, ...list] : [];
 }
 
 // Only return actionable, fixed diagnostics. CLI stderr, rejected prompts, tool
@@ -798,6 +841,8 @@ const CLAUDE_TOOLS = { Edit: 'edits', MultiEdit: 'edits', Write: 'edits', Notebo
 async function runCli(options) {
   // Per-command review for Antigravity runs over ACP (0.54), where agy asks before each command.
   if (options.id === 'antigravity' && typeof options.approveCommand === 'function') return require('./acp.cjs').runAcp(options);
+  // OpenCode (0.68) always runs over ACP, with the chat's access and, when on, per-command review.
+  if (options.id === 'opencode') return require('./acp.cjs').runAcp({ ...options, ...acpAccess(options, 'opencode') });
   const images = validRequestImages(options.images);
   if (!images.length) return runCliTurn(options, []);
   // Antigravity pictures (0.60) go over ACP with the chat's access, since print mode takes none.
@@ -814,13 +859,14 @@ async function runCli(options) {
 }
 
 // Print mode's access for an Antigravity ACP reply without per-command review (0.60).
-function acpAccess({ allowEdits, chatAccess, accessLevel, agentOptions, prompt }) {
+function acpAccess({ allowEdits, chatAccess, accessLevel, agentOptions, prompt }, id = 'antigravity') {
   const project = chatAccess === undefined || chatAccess === 'project';
   const options = require('./agent-options.cjs');
-  const native = options.effective('antigravity', agentOptions, { edits: allowEdits === true && project &&
-    (accessLevel === undefined || accessLevel === 'edit' || accessLevel === 'full'), full: false });
+  const edits = allowEdits === true && project && (accessLevel === undefined || accessLevel === 'edit' || accessLevel === 'full');
+  const native = options.effective(id, agentOptions, { edits, full: edits && accessLevel === 'full' });
+  // OpenCode at Full access may run commands inside the project without review, as the other CLIs do there.
   return { prompt: native.plan ? options.PLAN_NOTE + '\n\n' + prompt : prompt,
-    policy: { reads: project, edits: native.edits, web: chatAccess !== 'context' } };
+    policy: { reads: project, edits: native.edits, web: chatAccess !== 'context', ...(id === 'opencode' && { commands: native.full }) } };
 }
 
 async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, onDelta, onStatus, formatSearch=false, chatAccess, accessLevel, question, session, bridge, agentOptions, review }, images, imageFiles = []) {
@@ -1180,6 +1226,15 @@ async function listModels({ id, cwd, signal }) {
         return grokModels(body);
       }
     });
+  } else if (id === 'opencode') {
+    let body = '';
+    models = await execute({ id, cwd, signal, timeout: 30_000, args: ['models'], input: '',
+      onChunk(chunk) { body = (body + chunk).slice(-262_144); },
+      finish(code, stderr) {
+        if (code !== 0) throw failure(id, stderr);
+        return opencodeModels(body);
+      }
+    });
   } else if (id === 'claude') {
     // Claude Code documents versions and effort levels, but does not expose
     // an account-specific 'models' subcommand. Never start a turn for this.
@@ -1191,6 +1246,6 @@ async function listModels({ id, cwd, signal }) {
 }
 
 // For the ACP runner (acp.cjs), which shares discovery, usage and activity with print mode.
-const _internal = { findCli, tokens, activityLog, failure, terminate, checkSession };
-module.exports = { _internal, grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
+const _internal = { findCli, compat, tokens, activityLog, failure, terminate, checkSession };
+module.exports = { _internal, opencodeConfig, opencodeModels, grokModels, grokEffortMenu, discover, runCli, readQuota, configureAgy, loginStatus, launchLogin, launchInstall, installCommand, childEnv, execute,
   listModels, fallbackModels, cliModelArgs, mergeActivity, missingFlags, REQUIRED_FLAGS, invocation };

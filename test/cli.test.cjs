@@ -752,10 +752,11 @@ test('Install uses only the publisher WinGet packages in a visible window and wa
     assert.match(text, /Read-Host/, 'the window stays open until the user closes it');
   }
   assert.match(installCommand('grok'), /winget install --id xAI\.GrokBuild --exact --source winget/);
+  assert.match(installCommand('opencode'), /winget install --id Anomaly\.OpenCode --exact --source winget/);
   // PowerShell itself must accept each script, with no stray else. It is only parsed, never run.
   if (process.platform === 'win32') {
     const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    for (const id of ['claude', 'antigravity', 'grok']) {
+    for (const id of ['claude', 'antigravity', 'grok', 'opencode']) {
       const script = Buffer.from(installCommand(id), 'utf16le').toString('base64');
       const check = "$e=$null; $s=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('" + script + "')); " +
         "$ast=[System.Management.Automation.Language.Parser]::ParseInput($s,[ref]$null,[ref]$e); " +
@@ -767,7 +768,7 @@ test('Install uses only the publisher WinGet packages in a visible window and wa
     }
   }
   assert.throws(() => installCommand('codex'), /Microsoft Store or npm/);
-  assert.throws(() => installCommand('constructor'), /can install Claude Code, Antigravity and Grok Build/);
+  assert.throws(() => installCommand('constructor'), /can install Claude Code, Antigravity, Grok Build and OpenCode/);
   const calls = installMock(t, (child, call) => setImmediate(() => child.finish(0)));
   await launchInstall({ id: 'claude' });
   const { exe, args, options } = calls.at(-1);

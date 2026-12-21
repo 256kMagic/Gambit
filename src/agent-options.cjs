@@ -17,7 +17,8 @@ const SUPPORT = {
   codex: ['web', 'plan', 'subagents', 'cloud'],
   claude: ['web', 'plan', 'subagents'],
   antigravity: ['plan'],
-  grok: ['web', 'plan', 'subagents', 'memory']
+  grok: ['web', 'plan', 'subagents', 'memory'],
+  opencode: ['plan']
 };
 // A saved Codex Cloud environment ID, as shown in Codex Cloud's environment settings.
 const CLOUD_ENV = /^[A-Za-z0-9][\w.:-]{0,99}$/;

@@ -12,6 +12,9 @@
 // reads, and edits where allowed, inside the project; commands are refused with a note.
 // Grok Build's ACP server runs commands it considers safe (such as mkdir) without
 // asking, so it keeps its print-mode rules; see docs/PLATFORM-PARITY.md.
+// OpenCode (0.68) runs every reply here. Maxwell's inline config makes it ask before
+// every tool, requests are decided as above (commands also run unasked at Full access),
+// and an edit or command that completes without having asked stops the reply.
 // Spec: https://agentclientprotocol.com (protocol version 1, JSON-RPC over stdio).
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
@@ -26,16 +29,22 @@ const PREAMBLE = 'Maxwell access for this reply: you can read, search and edit f
   'Each terminal command asks the user for approval in Maxwell, so run only the commands the request needs. ' +
   'If the user declines a command, do not retry it or work around it; report what could not be checked. ' +
   'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
-// The access a picture reply has without per-command review (0.60).
-function preamble(policy) {
+// The access a reply has from its policy (0.60), with command review or Full-access commands (0.68).
+function preamble(policy, review = false) {
   if (!policy) return PREAMBLE;
+  const commands = review ? 'Each terminal command asks the user for approval in Maxwell, so run only the commands the request needs. ' +
+      'If the user declines a command, do not retry it or work around it; report what could not be checked. '
+    : policy.commands ? 'You can run terminal commands inside this project when the request needs them. '
+    : 'Terminal commands are not available in this reply, so do not run any; say which commands would be needed instead. ';
   return 'Maxwell access for this reply: ' + (policy.edits ? 'you can read, search and edit files in this project. '
     : policy.reads ? 'you can read and search files in this project, but not edit them. ' : 'answer from the supplied chat context; do not read local files. ') +
     'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ' +
-    'Terminal commands are not available in this reply, so do not run any; say which commands would be needed instead. ' +
-    'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
+    commands + 'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
 }
 const NO_IMAGES = 'This Antigravity version cannot read pictures. Update Antigravity, switch to Claude, Codex or an API assistant, or remove the pictures.';
+const noImages = name => name === 'Antigravity' ? NO_IMAGES : 'This ' + name + ' version or model cannot read pictures. Switch models or assistants, or remove the pictures.';
+// Kinds that change the project or run something; OpenCode must have asked first.
+const GUARDED = ['edit', 'delete', 'move', 'execute'];
 
 // One JSON-RPC peer over a child's stdio. Requests from the agent go to onRequest,
 // notifications to onNotify; replies to our requests settle their promises.
@@ -135,7 +144,7 @@ async function decide(params, cwd, approve, policy = { reads: true, edits: true,
     // A command whose working folder lies outside the project is refused unseen.
     if (!contained) return { ...answer(false), note: 'outside' };
     const { command, reason } = commandOf(call);
-    if (typeof approve !== 'function') return { ...answer(false), command, refused: true };
+    if (typeof approve !== 'function') return policy.commands ? { ...answer(true), command, approved: true, unreviewed: true } : { ...answer(false), command, refused: true };
     const approved = !!(await approve({ command, reason })) && !!allow;
     return { ...answer(approved), command, approved };
   }
@@ -146,10 +155,13 @@ async function decide(params, cwd, approve, policy = { reads: true, edits: true,
   return answer(false);
 }
 
+const id2 = update => String(update?.toolCallId ?? '');
 async function runAcp(options) {
   const cli = require('./cli.cjs');
   const { findCli, tokens, activityLog, failure, terminate, checkSession } = cli._internal;
   const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand, policy } = options;
+  const id = options.id === 'opencode' ? 'opencode' : 'antigravity', guarded = id === 'opencode';
+  const name = id === 'opencode' ? 'OpenCode' : 'Antigravity';
   signal?.throwIfAborted();
   if (typeof prompt !== 'string' || !prompt.trim()) throw Error('Enter a prompt.');
   // Per-command review passes approveCommand; a picture reply without it passes the access policy.
@@ -157,16 +169,18 @@ async function runAcp(options) {
   const images = require('./images.cjs').validRequestImages(options.images);
   checkSession(session);
   if (session?.fork) throw Error('Invalid session.');
-  const choice = cli.cliModelArgs('antigravity', model, effort);
+  const choice = cli.cliModelArgs(id, model, effort);
   const modelId = choice[0] === '--model' ? choice[1] : '';
-  const found = await findCli('antigravity');
+  const found = await findCli(id);
   if (!found.available) throw Error(found.detail);
+  const env = cli.childEnv(id, effort);
+  if (id === 'opencode') env.OPENCODE_CONFIG_CONTENT = cli.opencodeConfig((await cli._internal.compat(id, found.path).catch(() => ({}))).version);
   if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw Error('Select an existing local project folder.');
   signal?.throwIfAborted();
-  const child = childProcess.spawn(found.path, ['acp'], { cwd, shell: false, windowsHide: true, env: cli.childEnv('antigravity', effort), stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = childProcess.spawn(found.path, ['acp'], { cwd, shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
   const log = activityLog(cwd);
   let text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false;
-  const seen = new Map();
+  const seen = new Map(), asked = new Set();
   const declined = [], refused = [];
   return new Promise((resolve, reject) => {
     const finish = (error, value) => {
@@ -183,9 +197,10 @@ async function runAcp(options) {
     };
     const idle = () => {
       clearTimeout(idleTimer);
-      if (!waiting) idleTimer = setTimeout(() => finish(Object.assign(Error('Antigravity reported no progress for 15 minutes. Changes may be saved. Check your project before continuing.'), { code: 'CLI_IDLE_TIMEOUT' })), IDLE_MS);
+      // Late messages after the reply settled must not start a new idle timer.
+      if (!waiting && !settled) idleTimer = setTimeout(() => finish(Object.assign(Error(name + ' reported no progress for 15 minutes. Changes may be saved. Check your project before continuing.'), { code: 'CLI_IDLE_TIMEOUT' })), IDLE_MS);
     };
-    ceiling = setTimeout(() => finish(Object.assign(Error('Antigravity exceeded the 120-minute total runtime limit. Changes may be saved. Check your project before continuing.'), { code: 'CLI_MAX_DURATION' })), MAX_MS);
+    ceiling = setTimeout(() => finish(Object.assign(Error(name + ' exceeded the 120-minute total runtime limit. Changes may be saved. Check your project before continuing.'), { code: 'CLI_MAX_DURATION' })), MAX_MS);
     const pendingPermissions = new Set();
     const rpc = peer(child, {
       onActivity: idle,
@@ -201,6 +216,13 @@ async function runAcp(options) {
           const call = { ...seen.get(id), ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) };
           seen.set(id, call);
           if (typeof call.title === 'string' && call.status !== 'completed' && call.status !== 'failed') onStatus?.(call.title.slice(0, 120));
+          // OpenCode was told to ask first; a change or command that never asked means its own rules overrode Maxwell's.
+          if (guarded && call.status === 'completed' && GUARDED.includes(call.kind) && !asked.has(id2(u))) {
+            if (sessionId) rpc.notify('session/cancel', { sessionId });
+            finish(Object.assign(Error('OpenCode ran ' + JSON.stringify(String(call.title || call.kind).slice(0, 120)) + ' without asking Maxwell, so Maxwell stopped the reply. ' +
+              'Check managed or global OpenCode permission settings, and review the changes with Review and undo.'), { code: 'ACP_UNASKED' }));
+            return;
+          }
           if (call.status === 'completed') {
             const kind = { edit: 'edits', delete: 'edits', move: 'edits', execute: 'commands', read: 'reads', search: 'searches' }[call.kind];
             if (kind) log.add(kind, kind === 'edits' ? localFile(paths(call)[0]) || '' : undefined, id);
@@ -210,6 +232,7 @@ async function runAcp(options) {
       async onRequest(method, params) {
         if (method !== 'session/request_permission') throw Object.assign(Error('Method not found'), { code: -32601 });
         if (signal?.aborted || params.sessionId !== sessionId) return { outcome: { outcome: 'cancelled' } };
+        if (params.toolCall?.toolCallId != null) asked.add(String(params.toolCall.toolCallId));
         waiting++;
         clearTimeout(idleTimer);
         const token = {};
@@ -230,42 +253,53 @@ async function runAcp(options) {
       setTimeout(() => finish(new DOMException('Stopped.', 'AbortError')), 3000).unref?.();
     };
     signal?.addEventListener('abort', cancel, { once: true });
-    child.on('error', () => finish(Error('Could not launch agy. Check your Antigravity installation.')));
+    child.on('error', () => finish(Error(id === 'opencode' ? 'Could not launch opencode. Check your OpenCode installation.' : 'Could not launch agy. Check your Antigravity installation.')));
     child.stdin.on('error', () => {});
     child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-8192); });
-    child.on('close', code => finish(failure('antigravity', stderr || 'Antigravity stopped (exit ' + code + ').')));
+    child.on('close', code => finish(failure(id, stderr || name + ' stopped (exit ' + code + ').')));
     idle();
     (async () => {
       const init = await rpc.request('initialize', { protocolVersion: PROTOCOL,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
         clientInfo: { name: 'maxwell', title: 'Maxwell', version: require('../package.json').version } });
-      if (init.protocolVersion !== PROTOCOL) throw Error('This Antigravity version speaks a different ACP version. Update Antigravity.');
-      if (images.length && init.agentCapabilities?.promptCapabilities?.image !== true) throw Object.assign(Error(NO_IMAGES), { code: 'AGY_NO_IMAGES' });
+      if (init.protocolVersion !== PROTOCOL) throw Error('This ' + name + ' version speaks a different ACP version. Update ' + name + '.');
+      if (images.length && init.agentCapabilities?.promptCapabilities?.image !== true) throw Object.assign(Error(noImages(name)), { code: 'AGY_NO_IMAGES' });
+      let opened;
       if (session?.mode === 'resume') {
-        try { await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [] }); }
-        catch (e) { throw Object.assign(Error('Antigravity could not find its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
+        try { opened = await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [] }); }
+        catch (e) { throw Object.assign(Error(name + ' could not find its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
         sessionId = session.id;
       } else {
         const created = await rpc.request('session/new', { cwd, mcpServers: [] });
-        if (typeof created.sessionId !== 'string' || !created.sessionId) throw Error('Antigravity did not start a session.');
+        if (typeof created.sessionId !== 'string' || !created.sessionId) throw Error(name + ' did not start a session.');
         sessionId = created.sessionId;
+        opened = created;
       }
-      // Default mode asks before commands. A chosen model applies to this session.
-      await rpc.request('session/set_mode', { sessionId, modeId: 'default' });
-      if (modelId) await rpc.request('session/set_model', { sessionId, modelId });
+      if (id === 'opencode') {
+        // OpenCode's modes are its agents: plan when this reply may not edit, build otherwise, if it offers them.
+        const modes = (opened?.modes?.availableModes || []).map(m => m?.id);
+        const mode = policy?.edits ? 'build' : 'plan';
+        if (modes.includes(mode)) await rpc.request('session/set_mode', { sessionId, modeId: mode });
+        // Its model is a config option with provider/model values.
+        if (modelId) await rpc.request('session/set_config_option', { sessionId, configId: 'model', value: modelId });
+      } else {
+        // Default mode asks before commands. A chosen model applies to this session.
+        await rpc.request('session/set_mode', { sessionId, modeId: 'default' });
+        if (modelId) await rpc.request('session/set_model', { sessionId, modelId });
+      }
       signal?.throwIfAborted();
       const result = await rpc.request('session/prompt', { sessionId, prompt: [
         ...images.map(({ mime, data }) => ({ type: 'image', mimeType: mime, data })),
-        { type: 'text', text: preamble(policy) + prompt }] });
+        { type: 'text', text: preamble(policy, typeof approveCommand === 'function') + prompt }] });
       const u = result.usage || {};
-      usage = tokens('antigravity', { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cached_input_tokens: u.cachedReadTokens });
+      usage = tokens(id, { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cached_input_tokens: u.cachedReadTokens });
       if (signal?.aborted || result.stopReason === 'cancelled') throw new DOMException('Stopped.', 'AbortError');
-      if (result.stopReason === 'refusal') throw Error('Antigravity declined this request.');
+      if (result.stopReason === 'refusal') throw Error(name + ' declined this request.');
       // After a declined command Antigravity may end the turn without a word. Say what happened.
-      if (!text.trim() && !declined.length && !refused.length) throw failure('antigravity', stderr || 'empty reply');
+      if (!text.trim() && !declined.length && !refused.length) throw failure(id, stderr || 'empty reply');
       const quote = c => '`' + String(c).slice(0, 200).replace(/`/g, "'") + '`';
-      let reply = text.trim() ? text : declined.length ? 'Antigravity stopped after you declined ' + quote(declined.at(-1)) + '.'
-        : 'Antigravity stopped after asking to run ' + quote(refused.at(-1)) + '.';
+      let reply = text.trim() ? text : declined.length ? name + ' stopped after you declined ' + quote(declined.at(-1)) + '.'
+        : name + ' stopped after asking to run ' + quote(refused.at(-1)) + '.';
       if (refused.length) reply += '\n\n*Maxwell note: commands are off in a reply with pictures unless per-command review is on, so ' +
         (refused.length === 1 ? quote(refused[0]) + ' did' : refused.length + ' commands did') + ' not run.*';
       if (declined.length && text.trim()) reply += '\n\n*Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
@@ -275,4 +309,4 @@ async function runAcp(options) {
   });
 }
 
-module.exports = { PROTOCOL, PREAMBLE, NO_IMAGES, preamble, peer, localFile, inside, paths, commandOf, decide, runAcp };
+module.exports = { PROTOCOL, PREAMBLE, NO_IMAGES, GUARDED, preamble, peer, localFile, inside, paths, commandOf, decide, runAcp };

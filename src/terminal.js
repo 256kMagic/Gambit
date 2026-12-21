@@ -2,7 +2,7 @@
 
 // The native UI has its own session. Nothing here writes the chat database.
 (() => {
-  const names = { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity', grok: 'Grok Build', powershell: 'PowerShell' };
+  const names = { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity', grok: 'Grok Build', opencode: 'OpenCode', powershell: 'PowerShell' };
   let active;
   window.relay.onTerminal(event => active?.receive(event));
 

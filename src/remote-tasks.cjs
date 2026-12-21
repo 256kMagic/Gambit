@@ -13,7 +13,7 @@ const NAMES = { codex: 'codex', claude: 'claude', 'claude code': 'claude', antig
 const HELP = ['Maxwell tasks from Telegram',
   'Send any message to give it to the assistant in your Telegram chat in Maxwell.',
   '/new [task] start a fresh Telegram chat (same assistant and project)',
-  '/use codex|claude|antigravity|openai|anthropic|grok|googleai|nyquest|local',
+  '/use codex|claude|antigravity|opencode|openai|anthropic|grok|googleai|nyquest|local',
   '/status what is running and waiting',
   '/inbox what needs you in Maxwell',
   '/last send the last reply again',
@@ -86,7 +86,7 @@ class RemoteTasks {
   }
   use(name) {
     const id = NAMES[name.toLowerCase()] || (providers.includes(name.toLowerCase()) ? name.toLowerCase() : '');
-    if (!id || !providers.includes(id)) return this.say('Choose one of: codex, claude, antigravity, openai, anthropic, grok, nyquest, local.');
+    if (!id || !providers.includes(id)) return this.say('Choose one of: codex, claude, antigravity, opencode, openai, anthropic, grok, nyquest, local.');
     const chat = this.chat() || this.create('', null);
     if (this.busy(chat)) return this.say('Still working on the last task. Send /stop first.');
     if (!this.host.view().connections[id]?.available) return this.say(labels[id] + ' is not set up in Maxwell. Open Connections there first.');

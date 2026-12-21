@@ -41,7 +41,7 @@ function voiceChip(){
     btn('voice','close','','chip-refresh','Stop voice input')+'</span>';
 }
 const pictureSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
-const agents = ['codex','claude','antigravity','grok'];
+const agents = ['codex','claude','antigravity','grok','opencode'];
 const all = [...agents,'nyquest','openai','anthropic','xai','googleai','local'];
 const shortTime = t => new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const stamp = t => new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -64,7 +64,8 @@ function status(id) {
     (c.signedIn === true?'Signed in':c.signedIn === false?'Sign in':'CLI found') : c.detail;
 }
 function assistantList() {
-  return all.filter((id,n)=>n<4 || state.chat.id===id || state.connections[id].saved || state.connections[id].env || state.usage[id].used);
+  // OpenCode is optional: listed once installed, not as a setup prompt.
+  return all.filter((id,n)=>n<4 || id==='opencode'&&state.connections[id]?.available || state.chat.id===id || state.connections[id].saved || state.connections[id].env || state.usage[id].used);
 }
 function pickAlternative() {
   return assistantList().filter(id=>id!==state.chat.id && possible(id) && !state.usage[id].warning && (id!=='local'||state.usage[id].used))
@@ -326,7 +327,7 @@ function inspector() {
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
 // Assistant options (0.50): switches for each coding CLI's own features.
 // The host keeps the same list in src/agent-options.cjs and ignores the rest.
-const AGENT_OPTIONS={codex:['web','plan','subagents','cloud'],claude:['web','plan','subagents'],antigravity:['plan'],grok:['web','plan','subagents','memory']};
+const AGENT_OPTIONS={codex:['web','plan','subagents','cloud'],claude:['web','plan','subagents'],antigravity:['plan'],grok:['web','plan','subagents','memory'],opencode:['plan']};
 const OPTION_TEXT={
   plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
   web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
@@ -878,7 +879,7 @@ function setup(id=state.chat.id) {
   modal('Connections',`<div class="settings"><div class="tabs">${options}</div><div class="fields">
     <div class="pair"><h3>${logo(id,25)}${metalabel(id)}</h3><small>${status(id)}</small></div>
     ${id==='nyquest'?'<p>Use a personal access token for shared chat or open the Nyquest website with a separate sign-in.</p>'+btn('browser','globe','Open Nyquest web app','outline','','nyquest'):''}
-    ${agent?`<p>${esc(c.available?(id==='codex'?'Uses your Codex CLI login, including ChatGPT sign-in.':id==='claude'?'Uses Claude Code authentication. Desktop sign-in may be separate.':id==='grok'?'Uses xAI Grok Build and its Grok account sign-in (SuperGrok or X Premium+), or XAI_API_KEY if set.':'Uses the Google Antigravity CLI.') : c.detail)}</p>
+    ${agent?`<p>${esc(c.available?(id==='codex'?'Uses your Codex CLI login, including ChatGPT sign-in.':id==='claude'?'Uses Claude Code authentication. Desktop sign-in may be separate.':id==='grok'?'Uses xAI Grok Build and its Grok account sign-in (SuperGrok or X Premium+), or XAI_API_KEY if set.':id==='opencode'?'Uses OpenCode and the providers you signed in to with opencode auth login. Maxwell asks before each change or command.':'Uses the Google Antigravity CLI.') : c.detail)}</p>
       <div class="path">${esc(c.path)}</div>
       ${c.available&&c.version?'<small>Version '+esc(c.version)+'</small>':''}
       ${c.available&&c.missing?.length?'<div class="notice warn">This '+esc(metalabel(id))+' CLI version no longer lists options Maxwell uses: '+esc(c.missing.join(', '))+'. Replies may fail. Update the CLI or Maxwell.</div>':''}

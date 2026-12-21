@@ -159,7 +159,8 @@ async function smoke() {
     ['xai','Compare the two layouts','Listing what each layout shows.'],
     ['googleai','Explain the cache policy','Reading the cache settings.'],
     ['local','Check the naming rules','Looking for repeated labels.'],
-    ['grok','Trace the build script','Following the build steps.']
+    ['grok','Trace the build script','Following the build steps.'],
+    ['opencode','Find the slow test','Timing each test file.']
   ].map(([id,text,partial],n)=>({id,text,partial,status:'Step '+(n+1),answer:'Result for '+text.toLowerCase()+'.'}));
   assert.deepEqual(new Set(jobs.map(j=>j.id)),new Set(providers));
   await until(q('#welcome'));
@@ -294,7 +295,7 @@ async function smoke() {
   assert.equal(requests[0].signal.aborted,false);
   assert.equal(await js(q('#streaming')+'.textContent'),other.partial);
   phase='finish in reverse and mixed order after reload';
-  for (const n of [10,9,8,7,5,6,0]) requests[n].resolve({text:jobs[n].answer});
+  for (const n of [11,10,9,8,7,5,6,0]) requests[n].resolve({text:jobs[n].answer});
   await until('!state.running && !'+q('#chatTabs .running')+' && '+q('#stream .answer'));
   assert.equal(await js(q('#stream .answer')+'.innerText.trim()'),jobs[0].answer);
   await open(jobs[2].uuid);
@@ -382,7 +383,7 @@ async function smoke() {
   }
   assert.deepEqual(blocked,[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS · eleven simultaneous chats, ten providers, live overview, distinct Codex models, isolated streams, targeted stop, background failure, reviewed Antigravity retry, unread replies, draft, persistent project access, reload and restart, two window sizes');
+  console.log('PASS · twelve simultaneous chats, eleven providers, live overview, distinct Codex models, isolated streams, targeted stop, background failure, reviewed Antigravity retry, unread replies, draft, persistent project access, reload and restart, two window sizes');
 }
 
 app.whenReady().then(smoke).then(()=>app.exit(0)).catch(error=>{
