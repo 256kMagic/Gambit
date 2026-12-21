@@ -424,7 +424,11 @@ function board(run){
     }).catch(()=>branchRows.delete(run.uuid));
   }
 }
+// Runs whose swarmStart has returned. A progress snapshot sent during the run
+// can arrive after that reply; it must not mark a finished run as running again.
+const settledRuns=new Set();
 function incomingSwarm(run){
+  if(settledRuns.has(run.uuid))return;
   const first=!liveRun||liveRun.uuid!==run.uuid;
   liveRun=run;
   if(first){
@@ -446,6 +450,7 @@ async function startTeam(){
   try {next=await call('swarmStart',input);}
   catch(e){err=e;next=await call('view');}
   finally{launching=false;liveRun=null;}
+  if(!err&&next.swarms?.[0])settledRuns.add(next.swarms[0].uuid);
   const open=dlg.open&&($('#swarmBoard')||$('#swarmPreview')||$('#team'));
   draw(next,true);
   if(err){if(open)await teamConfig();throw err;}

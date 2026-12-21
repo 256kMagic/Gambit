@@ -255,9 +255,12 @@ async function smoke() {
   const latest = () => host.view().swarms[0];
   const settled = async () => {
     await until(() => !host.view().running, 'all workers stopped');
-    // The window refreshes its state with its own view call after the last
-    // worker; a GitHub runner took over 6 s, so allow it 20 s.
-    await until('!state.running', 'the window sees the swarm finished', 360);
+    await until('!state.running', 'the window sees the swarm finished');
+    // A progress snapshot delivered after swarmStart returned (seen on a slow
+    // runner) must not mark the finished run as running again.
+    host.push('swarm', { ...structuredClone(latest()), status: 'running' });
+    await wait(300);
+    assert.equal(await run('state.running'), false, 'a late snapshot left the window running');
     await present('#swarmBoard');
   };
   const jobs = await configure(team, goal, {write:true, lead:'claude'});
