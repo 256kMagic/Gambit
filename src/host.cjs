@@ -12,6 +12,7 @@ const colabUsage = require('./colab-usage.cjs');
 const agentOptions = require('./agent-options.cjs');
 const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
+const liveChecks = require('./live-checks.cjs');
 const worktrees = require('./worktrees.cjs');
 const telegram = require('./telegram.cjs');
 const schedules = require('./schedules.cjs');
@@ -876,6 +877,9 @@ class Host {
       return this.updateView();
     }
     if (op === 'diagnostics') return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir) };
+    if (op === 'liveChecks') return liveChecks.list(this.dir);
+    if (op === 'liveCheckRecord') return liveChecks.record(this.dir, String(data?.check || ''), String(data?.result || ''), String(data?.note || '').slice(0, 300), version);
+    if (op === 'liveChecksReport') return liveChecks.report(this.dir, version);
     if (op === 'clearDiagnostics') { this.diagnostics.clear(); crashLog.clear(this.dir); return { version, entries: [], crashes: [] }; }
     if (op === 'chatOverview') return this.chatOverview(data.uuids);
     if (op === 'schedules') return this.scheduler.list();

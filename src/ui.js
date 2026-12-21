@@ -1079,7 +1079,7 @@ function preferences() {
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Maxwell resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Maxwell’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Maxwell ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
-    btn('updates','sync','Updates','outline')+btn('telegram','chat','Telegram','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
+    btn('updates','sync','Updates','outline')+btn('telegram','chat','Telegram','outline')+btn('liveChecks','check','Live checks','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
   voiceModelNote();
 }
@@ -1295,7 +1295,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
@@ -1439,6 +1439,7 @@ async function act(op,arg='') {
     case 'branchCreate':case 'branchMerge':case 'branchKeep':case 'branchDiscard':case 'branchDiscardConfirm': return branchUI.act(op);
     case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
+    case 'liveChecks':case 'liveCheck':case 'liveChecksCopy': return liveChecksUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
     case 'copyDiagnostics': {

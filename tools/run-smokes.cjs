@@ -12,7 +12,9 @@ const path = require('node:path');
 const SMOKES = ['smoke', 'parallel-chat-smoke', 'parallel-tools-smoke', 'extensions-smoke', 'picture-smoke', 'undo-smoke',
   'update-smoke', 'viewer-smoke', 'palette-smoke', 'preview-smoke', 'diagrams-smoke', 'voice-smoke', 'moonshine-smoke', 'memory-smoke', 'swarm-smoke', 'easy-swarm-smoke',
   // 0.49: offline smokes that ran only by hand before. file-smoke needs the Python fixtures (SETUP.md), so it stays manual.
-  'browser-smoke', 'colab-smoke', 'project-import-smoke', 'web-generate-smoke', 'native-smoke'];
+  'browser-smoke', 'colab-smoke', 'project-import-smoke', 'web-generate-smoke', 'native-smoke',
+  // 0.71
+  'live-checks-smoke'];
 const TIMEOUT = 5 * 60_000;
 const root = path.resolve(__dirname, '..');
 
