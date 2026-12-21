@@ -31,10 +31,6 @@ jobs:
       actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-    env:
-      # The runner's TEMP is an 8.3 short path; Maxwell treats a mismatch as a link.
-      TEMP: ${{ runner.temp }}
-      TMP: ${{ runner.temp }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,6 +76,10 @@ jobs:
           New-Item -ItemType Directory -Path $media -Force | Out-Null
           Copy-Item -LiteralPath $programs[0].FullName -Destination "$media\ffmpeg.exe"
       - name: Verify (check, tests, build, packaged UI tests)
+        # The runner's TEMP is an 8.3 short path; Maxwell treats a mismatch as a link.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: npm run verify
       - name: Keep the verify logs
         if: always()

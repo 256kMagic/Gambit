@@ -23,6 +23,8 @@ test('the workflow runs on v* tags and by hand, and only a pushed tag publishes'
   assert.match(publish, /contents: write/);
   assert.equal(yml.match(/contents: write/g).length, 1, 'only the publish job can write');
   assert.match(yml, /GITHUB_REF_NAME -ne "v\$v"/, 'the tag must match package.json');
+  // GitHub rejects the runner context outside steps, and then runs nothing.
+  for (const job of yml.split(/\n {2}(?=[\w-]+:\n)/).slice(1)) assert.doesNotMatch(job.split(/\n {4}steps:/)[0], /\$\{\{ runner\./, job.split('\n')[0]);
 });
 
 test('the build runs the full verify before anything is packaged', () => {
