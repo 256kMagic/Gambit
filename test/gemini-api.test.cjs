@@ -36,7 +36,7 @@ test('the Gemini API is a billed API connection with its own label, endpoint and
   assert.equal(labels.gemini, 'Gemini');
   assert.ok(!providers.includes('gemini'));
   // Google Search and code execution (0.58); no pictures tool, since Create draws pictures.
-  assert.deepEqual(PROVIDER_TOOLS.googleai, ['webSearch', 'codeInterpreter']);
+  assert.deepEqual(PROVIDER_TOOLS.googleai, ['webSearch', 'codeInterpreter', 'webFetch']);
   validateTool('googleai', '', 'gemini-helium');
   assert.throws(() => validateTool('googleai', 'imageGeneration', 'gemini-helium'), /does not support/);
 });

@@ -22,11 +22,13 @@ class ApiError extends Error {}
 // 0.55: Grok web search and image generation, and OpenAI image generation.
 const PROVIDER_TOOLS = {
   openai: ['webSearch', 'codeInterpreter', 'imageGeneration'],
-  anthropic: ['webSearch', 'codeInterpreter'],
+  // 0.59: Claude web fetch, Grok X Search and Grok code execution.
+  anthropic: ['webSearch', 'codeInterpreter', 'webFetch'],
   nyquest: ['webSearch'],
-  xai: ['webSearch', 'imageGeneration'],
+  xai: ['webSearch', 'imageGeneration', 'xSearch', 'codeInterpreter'],
   // 0.58: Google Search and code execution through Gemini's Interactions API.
-  googleai: ['webSearch', 'codeInterpreter']
+  // 0.59: URL context, Gemini's reader for links in the message.
+  googleai: ['webSearch', 'codeInterpreter', 'webFetch']
 };
 function validateTool(id, key, model) {
   if (key === '') return;
@@ -46,7 +48,7 @@ function validateTool(id, key, model) {
     }
     return;
   }
-  // Grok images come from Grok Imagine whatever the chat model; search needs a Grok 4 model.
+  // Grok images come from Grok Imagine whatever the chat model; search, X Search and code need a Grok 4 model.
   if (id === 'xai') {
     if (key === 'imageGeneration') return;
     if (!/^grok-4(?:[.-][a-z0-9.-]*)?$/i.test(name)) throw new ApiError('This tool is unavailable for the selected model. Choose the provider default or turn off the tool.');
@@ -366,14 +368,20 @@ function sourceLink(value) {
 // The APIs stream text before all citations are known. Track only attribution
 // and tool status, then add links to the final text used for display + handoff.
 // Raw tool arguments, results, container logs and thinking never enter chat.
+// Sources: web search and X Search cite HTTPS links; Claude's web fetch lists the pages it read.
+const SOURCE_TOOLS = ['webSearch', 'xSearch', 'webFetch'];
+const ACTIVITY = { webSearch: 'Searching the web…', xSearch: 'Searching X…', webFetch: 'Reading the page…', codeInterpreter: 'Running code with the provider…' };
+const UNCONFIRMED = { webSearch: '*No web search was confirmed for this reply.*', xSearch: '*No X search was confirmed for this reply.*',
+  webFetch: '*No page was read for this reply. Claude reads only links that appear in the conversation.*', codeInterpreter: '*No code execution was confirmed for this reply.*' };
 function toolReport({ id, tool, onStatus }, headers) {
-  const search = tool === 'webSearch';
+  const search = SOURCE_TOOLS.includes(tool);
+  const fetched = new Map();
   const positions = new Map();
   const starts = new Map();
   const pending = [];
   let used = false, failed = false, links = 0;
   function activity() {
-    if (!used) onStatus?.(search ? 'Searching the web…' : 'Running code with the provider…');
+    if (!used) onStatus?.(ACTIVITY[tool] || ACTIVITY.codeInterpreter);
     used = true;
   }
   function cite(citation, offset, type) {
@@ -396,6 +404,11 @@ function toolReport({ id, tool, onStatus }, headers) {
   function claudeBlock(block) {
     if (block?.type === 'server_tool_use') activity();
     if (block?.type?.endsWith('_tool_result') && block.content?.type?.endsWith('_error')) failed = true;
+    // Web fetch citations point into the fetched document, not a URL; keep the page itself.
+    if (tool === 'webFetch' && block?.type === 'web_fetch_tool_result' && block.content?.type === 'web_fetch_result' && fetched.size < 20) {
+      const link = sourceLink(block.content.url);
+      if (link) fetched.set(link, block.content.url);
+    }
   }
   function accept(event, item, before, after, streaming) {
     if (id === 'openai') {
@@ -411,7 +424,9 @@ function toolReport({ id, tool, onStatus }, headers) {
       if (!streaming || event.type === 'response.completed') {
         let offset = 0;
         for (const output of item.output || []) {
-          if (output.type === (search ? 'web_search_call' : 'code_interpreter_call')) {
+          // Grok's X Search runs as custom tool calls named x_keyword_search and the like.
+          if (output.type === (tool === 'xSearch' ? 'custom_tool_call' : search ? 'web_search_call' : 'code_interpreter_call') &&
+              (tool !== 'xSearch' || /^x_[a-z_]+$/.test(output.name))) {
             activity();
             if (['failed', 'incomplete', 'cancelled'].includes(output.status)) failed = true;
           }
@@ -459,8 +474,9 @@ function toolReport({ id, tool, onStatus }, headers) {
       }
     }
     flushClaude(text.length);
-    if (failed) note = '*The provider reported a tool error. Check the result before relying on it.*';
-    else if (!used) note = search ? '*No web search was confirmed for this reply.*' : '*No code execution was confirmed for this reply.*';
+    if (fetched.size) { links += fetched.size; note = 'Claude read ' + [...fetched.keys()].join(' · '); }
+    if (failed) note = (note ? note + '\n\n' : '') + '*The provider reported a tool error. Check the result before relying on it.*';
+    else if (!used) note = UNCONFIRMED[tool] || UNCONFIRMED.codeInterpreter;
     else if (search && !links) note = '*The provider supplied no usable HTTPS citations.*';
     const parts = [];
     let last = 0;
@@ -878,7 +894,8 @@ function withDocuments(id, data, list) {
 
 // Gemini Interactions API (0.58): Google Search with sources, code execution and thought
 // summaries in one request. Not streamed, and store: false keeps nothing at Google.
-// https://aistudio.google.com/docs/google-search · /docs/code-execution · /docs/thinking
+// https://aistudio.google.com/docs/google-search · /docs/code-execution · /docs/thinking · /docs/url-context
+const GEMINI_TOOLS = { webSearch: 'google_search', codeInterpreter: 'code_execution', webFetch: 'url_context' };
 const GEMINI_INTERACTIONS = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const GEMINI_API_REVISION = '2026-05-20';
 const GEMINI_FAILED = 'Provider did not finish the answer. Check usage before trying again.';
@@ -890,19 +907,19 @@ async function geminiInteraction(options, model, effort, tool) {
   const reasoning = options.reasoning === true && showsReasoning('googleai', model);
   const data = { model: model.replace(/^models\//, ''), store: false, background: false, stream: false,
     input: [...images.map(({ mime, data: base64 }) => ({ type: 'image', mime_type: mime, data: base64 })), { type: 'text', text: prompt }] };
-  if (tool) data.tools = [{ type: tool === 'webSearch' ? 'google_search' : 'code_execution' }];
+  if (tool) data.tools = [{ type: GEMINI_TOOLS[tool] }];
   const config = {};
   if (effort) config.thinking_level = effort;
   if (reasoning) config.thinking_summaries = 'auto';
   if (Object.keys(config).length) data.generation_config = config;
-  onStatus?.(tool === 'webSearch' ? 'Searching with Google…' : tool ? 'Running code with Gemini…' : 'Gemini is thinking…');
+  onStatus?.({ webSearch: 'Searching with Google…', codeInterpreter: 'Running code with Gemini…', webFetch: 'Reading the page…' }[tool] || 'Gemini is thinking…');
   const result = await request(options, GEMINI_INTERACTIONS, data, async (res, signal) => geminiResult(await json(res, signal), tool, reasoning));
   onDelta?.(result.text);
   return result;
 }
 function geminiResult(item, tool, wanted) {
   if (!record(item) || item.error || item.status !== 'completed' || !Array.isArray(item.steps)) throw new ApiError(GEMINI_FAILED);
-  let text = '', reasoning = '', searched = false, ran = false, failed = false, pictures = 0, image;
+  let text = '', reasoning = '', searched = false, ran = false, read = false, failed = false, pictures = 0, image;
   const cites = [], queries = new Set();
   for (const step of item.steps) {
     if (!record(step)) continue;
@@ -914,6 +931,7 @@ function geminiResult(item, tool, wanted) {
       for (const q of Array.isArray(step.arguments?.queries) ? step.arguments.queries : []) if (typeof q === 'string' && q.trim() && q.length <= 200 && queries.size < 8) queries.add(q.trim());
     }
     if (step.type === 'google_search_result') searched = true;
+    if (step.type === 'url_context_call' || step.type === 'url_context_result') read = true;
     if (step.type === 'code_execution_call') ran = true;
     if (step.type === 'code_execution_result') { ran = true; if (step.is_error === true) failed = true; }
     if (step.type !== 'model_output' || !Array.isArray(step.content)) continue;
@@ -956,7 +974,8 @@ function geminiResult(item, tool, wanted) {
   if (failed) notes.push('*The provider reported a tool error. Check the result before relying on it.*');
   else if (tool === 'webSearch' && !searched) notes.push('*No web search was confirmed for this reply.*');
   else if (tool === 'codeInterpreter' && !ran) notes.push('*No code execution was confirmed for this reply.*');
-  else if (tool === 'webSearch' && !at.size) notes.push('*The provider supplied no usable HTTPS citations.*');
+  else if (tool === 'webFetch' && !read && !at.size) notes.push('*No page was read for this reply. Gemini reads only public links that appear in the conversation.*');
+  else if ((tool === 'webSearch' || tool === 'webFetch') && !at.size) notes.push('*The provider supplied no usable HTTPS citations.*');
   // Google asks apps to show the searches behind a grounded answer. Plain links, never Google's HTML.
   if (tool === 'webSearch' && queries.size) notes.push('Google Search: ' + [...queries].map(q => '[' + q.replace(/[[\]\\`*_<>]/g, ' ').replace(/\s+/g, ' ').trim() + '](https://www.google.com/search?q=' + encodeURIComponent(q) + ')').join(' · '));
   if (pictures > (image ? 1 : 0)) notes.push('*Gemini made ' + pictures + (pictures === 1 ? ' picture' : ' pictures') + (image ? '; the first is saved with this reply.' : ' that could not be read.') + '*');
@@ -1032,7 +1051,7 @@ async function runApi(options) {
   // Project tools and MCP stay on the compatible endpoint, which supports function calls.
   if (id === 'googleai' && tool && options.toolbox) throw new ApiError('Gemini runs Google Search and code execution without project tools or MCP. Turn off one of them for this message.');
   if (id === 'googleai' && !options.toolbox && (tool || (options.reasoning === true && showsReasoning(id, model)))) return geminiInteraction(options, model, effort, tool);
-  const responses = id === 'openai' || (id === 'xai' && tool === 'webSearch');
+  const responses = id === 'openai' || (id === 'xai' && ['webSearch', 'xSearch', 'codeInterpreter'].includes(tool));
   if (responses) {
     route = '/responses';
     data.input = multi || prompt;
@@ -1040,8 +1059,9 @@ async function runApi(options) {
     if (id === 'openai' && effort) data.reasoning = { effort };
     if (id === 'openai' && options.reasoning === true && showsReasoning(id, model)) data.reasoning = { ...data.reasoning, summary: 'auto' };
     if (id === 'xai') {
-      // xAI chooses when to search; the reply notes when no search was confirmed.
-      data.tools = [{ type: 'web_search' }];
+      // xAI chooses when to use the tool; the reply notes when no use was confirmed.
+      // https://docs.grok.com/docs/guides/tools/overview (x_search and code_interpreter, 0.59)
+      data.tools = [{ type: { webSearch: 'web_search', xSearch: 'x_search', codeInterpreter: 'code_interpreter' }[tool] }];
       options = { ...options, responses: true };
     } else if (tool === 'imageGeneration') {
       data.tools = [{ type: 'image_generation' }];
@@ -1068,9 +1088,13 @@ async function runApi(options) {
       }
       if (effort) data.output_config = { effort };
       if (options.reasoning === true && showsReasoning(id, model)) data.thinking = { type: 'adaptive', display: 'summarized' };
+      // Web fetch (0.59) reads only URLs from the conversation, never ones found in tool results.
+      // https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
       if (tool) data.tools = [tool === 'webSearch'
         ? { type: 'web_search_20250305', name: 'web_search', max_uses: 3 }
-        : { type: 'code_execution_20250825', name: 'code_execution' }];
+        : tool === 'webFetch'
+          ? { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 5, max_content_tokens: 50000, url_sources: { client_tool_results: { type: 'none' } } }
+          : { type: 'code_execution_20250825', name: 'code_execution' }];
     } else {
       if (id === 'nyquest' && tool === 'webSearch') {
         // Only the last user message should be eligible as a search query.

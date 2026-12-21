@@ -34,6 +34,24 @@ const apiTools = [
     source: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool'
   },
   {
+    id: 'anthropic', key: 'webFetch', group: 'Research', title: 'Web fetch',
+    detail: 'Let Claude read a web page or PDF whose link is in your message, and list the pages it read.',
+    hint: 'Up to 5 pages. Token fees only. Claude reads only links that appear in the conversation.',
+    source: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool'
+  },
+  {
+    id: 'xai', key: 'xSearch', group: 'Research', title: 'X Search',
+    detail: 'Let Grok search posts and threads on X and cite them. Needs a Grok 4 model.',
+    hint: 'Search and token fees apply. Queries may use chat context.',
+    source: 'https://docs.grok.com/developers/tools/x-search'
+  },
+  {
+    id: 'xai', key: 'codeInterpreter', group: 'Analysis', title: 'Code execution',
+    detail: 'Let Grok write and run Python in an xAI sandbox for calculations and data analysis. Needs a Grok 4 model.',
+    hint: 'Tool and token fees apply. Text answers only. No access to this PC.',
+    source: 'https://docs.grok.com/docs/guides/tools/code-execution-tool'
+  },
+  {
     id: 'xai', key: 'webSearch', group: 'Research', title: 'Web search',
     detail: 'Let Grok search the public web and cite its sources when needed. Needs a Grok 4 model.',
     hint: 'Search and token fees apply. Queries may use chat context.',
@@ -50,6 +68,12 @@ const apiTools = [
     detail: 'Let Gemini search Google and cite its sources, with links to the searches it ran. Needs Gemini 3 or newer.',
     hint: 'Search and token fees apply. The reply arrives in one piece. Queries may use chat context.',
     source: 'https://aistudio.google.com/docs/google-search'
+  },
+  {
+    id: 'googleai', key: 'webFetch', group: 'Research', title: 'URL context',
+    detail: 'Let Gemini read the public web pages or PDFs linked in your message, up to 20, and cite them.',
+    hint: 'Token fees apply. The reply arrives in one piece. Paywalled, private and video links are not read.',
+    source: 'https://aistudio.google.com/docs/url-context'
   },
   {
     id: 'googleai', key: 'codeInterpreter', group: 'Analysis', title: 'Code execution',

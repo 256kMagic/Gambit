@@ -29,7 +29,7 @@ test('tool allowlist: Grok search on Grok 4 models, images for OpenAI and Grok, 
   validateTool('xai', 'imageGeneration', 'grok-3-mini');
   validateTool('openai', 'imageGeneration', 'gpt-6.3-astra');
   assert.throws(() => validateTool('openai', 'imageGeneration', 'gpt-4o'), /unavailable/);
-  for (const [id, key] of [['anthropic', 'imageGeneration'], ['xai', 'codeInterpreter'], ['nyquest', 'imageGeneration'], ['local', 'webSearch'], ['__proto__', 'webSearch'], ['openai', 'toString']]) {
+  for (const [id, key] of [['anthropic', 'imageGeneration'], ['xai', 'webFetch'], ['nyquest', 'imageGeneration'], ['local', 'webSearch'], ['__proto__', 'webSearch'], ['openai', 'toString']]) {
     assert.throws(() => validateTool(id, key, ''), /does not support/, id + ' ' + key);
   }
 });
