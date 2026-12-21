@@ -170,7 +170,7 @@ test('the installer waiter is started through WMI and waits for every Maxwell pr
     return child;
   };
   const file = path.join(os.tmpdir(), 'gambit-update-x', 'Gambit-Setup-0.19.0-x64.exe');
-  const exe = path.join(os.tmpdir(), 'Programs', 'Gambit', 'app', 'Maxwell.exe');
+  const exe = path.join(os.tmpdir(), 'Programs', 'Maxwell', 'app', 'Maxwell.exe');
   await updater.launchInstaller(file, 4321, fake(0), exe);
   assert.match(calls[0].exe, /powershell\.exe$/i);
   assert.ok(!calls[0].opts.detached, 'PowerShell started detached exits without running');

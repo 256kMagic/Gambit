@@ -10,7 +10,7 @@ const dist = path.resolve(__dirname, '../dist');
 assert(process.argv[2], 'Give the electron-builder x86-unicode plugins directory.');
 const plugins = fs.realpathSync(process.argv[2]);
 for (const dll of ['StdUtils.dll', 'nsProcess.dll']) assert(fs.existsSync(path.join(plugins, dll)), 'No ' + dll + ' in ' + plugins);
-const payload = path.join(dist, 'Gambit');
+const payload = path.join(dist, 'Maxwell');
 const runtime = path.dirname(require('electron'));
 function filesAt(dir, prefix = '') {
   assert(fs.lstatSync(dir).isDirectory(), dir);

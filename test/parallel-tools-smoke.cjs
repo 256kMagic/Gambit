@@ -7,7 +7,7 @@ const {setTimeout:wait}=require('node:timers/promises');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const src=process.argv.includes('--archive')?
-  path.join(root,'dist',process.argv.includes('--stage')?'Gambit-next':'Gambit','resources/app.asar/src'):
+  path.join(root,'dist',process.argv.includes('--stage')?'Maxwell-next':'Maxwell','resources/app.asar/src'):
   path.join(root,'src');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'gambit-parallel-tools-'));
 for(const key of ['userData','sessionData','documents','downloads'])app.setPath(key,profile);

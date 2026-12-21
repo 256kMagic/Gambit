@@ -10,7 +10,7 @@ const root = path.resolve(__dirname,'..');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(),'relay-ui-'));
 app.setPath('userData',profile);
 app.commandLine.appendSwitch('force-device-scale-factor','1');
-const src = process.argv.includes('--archive')?path.join(root,'dist',process.argv.includes('--stage')?'Gambit-next':'Gambit','resources/app.asar/src'):path.join(root,'src');
+const src = process.argv.includes('--archive')?path.join(root,'dist',process.argv.includes('--stage')?'Maxwell-next':'Maxwell','resources/app.asar/src'):path.join(root,'src');
 const { Host } = require(path.join(src,'host.cjs'));
 const { createWindow } = require(path.join(src,'window.cjs'));
 const cli = require(path.join(src,'cli.cjs'));

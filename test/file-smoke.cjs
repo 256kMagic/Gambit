@@ -7,7 +7,7 @@ const os=require('node:os');
 const assert=require('node:assert/strict');
 const {setTimeout:wait}=require('node:timers/promises');
 const root=resolve(__dirname,'..');
-const src=process.argv.includes('--archive')?join(root,'dist',process.argv.includes('--stage')?'Gambit-next':'Gambit','resources/app.asar/src'):join(root,'src');
+const src=process.argv.includes('--archive')?join(root,'dist',process.argv.includes('--stage')?'Maxwell-next':'Maxwell','resources/app.asar/src'):join(root,'src');
 const {registerScheme}=require(join(src,'file-window.cjs'));
 registerScheme();
 const {Host}=require(join(src,'host.cjs'));

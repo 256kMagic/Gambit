@@ -12,7 +12,7 @@ for(const id of ['userData','sessionData','documents','downloads'])app.setPath(i
 app.commandLine.appendSwitch('force-device-scale-factor','1');
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('mute-audio');
-const src=process.argv.includes('--archive')?path.join(root,'dist',process.argv.includes('--stage')?'Gambit-next':'Gambit','resources/app.asar/src'):path.join(root,'src');
+const src=process.argv.includes('--archive')?path.join(root,'dist',process.argv.includes('--stage')?'Maxwell-next':'Maxwell','resources/app.asar/src'):path.join(root,'src');
 const {Host}=require(path.join(src,'host.cjs'));
 const {createWindow}=require(path.join(src,'window.cjs'));
 const {localAsset}=require(path.join(src,'studio.cjs'));

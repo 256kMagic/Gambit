@@ -145,7 +145,7 @@ function runElectron(electron) {
   });
   app.whenReady().then(async () => {
     const root = path.join(__dirname, '..');
-    const src = archive ? path.join(root, 'dist', staged ? 'Gambit-next' : 'Gambit', 'resources', 'app.asar', 'src')
+    const src = archive ? path.join(root, 'dist', staged ? 'Maxwell-next' : 'Maxwell', 'resources', 'app.asar', 'src')
       : path.join(root, 'src');
     const { attachSites } = require(path.join(src, 'sites.cjs'));
     let ok = true;

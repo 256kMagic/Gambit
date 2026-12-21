@@ -180,7 +180,7 @@ async function check(id,ctx){
 async function run(opt){
   const {app,safeStorage}=require('electron');
   const base=path.resolve(__dirname,'..');
-  const src=opt.archive?path.join(base,'dist',opt.stage?'Gambit-next':'Gambit','resources/app.asar/src'):path.join(base,'src');
+  const src=opt.archive?path.join(base,'dist',opt.stage?'Maxwell-next':'Maxwell','resources/app.asar/src'):path.join(base,'src');
   const {Host}=require(path.join(src,'host.cjs'));
   const {agents}=require(path.join(src,'core.cjs'));
   const api=require(path.join(src,'api.cjs')),cli=require(path.join(src,'cli.cjs'));
