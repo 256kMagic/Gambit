@@ -79,4 +79,23 @@ Each phase: build it, add unit tests for every new option on every assistant, ru
 
 All seven phases shipped in 0.50.0 to 0.56.0. Everything not integrated is recorded in the tables above as waiting on the platform or out, each with its reason, and is checked again when an assistant ships a new version.
 
+## Second pass (checked 2026-12-20, after 0.56.0)
+
+A second review of every platform, against the providers' current documentation and the Codex CLI's own `--help`, found gaps the first pass missed. None of them is waiting on a platform:
+
+- **No Gemini API connection.** Google is the only assistant maker with a CLI (Antigravity) but no API connection, although Nyquest Maxwell already keeps a Gemini API key for Create. Gemini's [OpenAI-compatible endpoint](https://aistudio.google.com/docs/openai) gives streamed chat, pictures, a model list and `reasoning_effort` (`minimal` to `xhigh`, per model); the native `streamGenerateContent` API adds Google Search grounding with sources, code execution and thought summaries.
+- **Hosted tools added since the first pass.** The Claude API's [web fetch tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool) (`web_fetch`, reads a page or PDF named in the conversation), and the Grok API's [X Search and Code Execution](https://docs.grok.com/docs/guides/tools/overview) tools (`x_search`, `code_interpreter`).
+- **Antigravity pictures.** Print mode takes no pictures, but ACP prompts can carry image blocks when the agent says so (`promptCapabilities.image`), and Nyquest Maxwell already speaks ACP to `agy` since 0.54.
+- **Codex Cloud changes stay in the cloud.** A Codex Cloud reply's code changes are only in the cloud task. `codex cloud diff <task>` prints them as a unified diff, which Nyquest Maxwell can review and apply with its own checkpoint, so Undo works as for local edits.
+
+| Phase | Release | Scope | Tests |
+|---|---|---|---|
+| 8 · Gemini API | 0.57.0 | A **Gemini API** connection through the OpenAI-compatible endpoint: streamed replies, pictures, the models the key can use, per-model effort, rate limits and spending; uses Create's Gemini key unless its own is saved | Simulated streams, the request body per model and effort, the key fallback, labels, swarm and handoff membership |
+| 9 · Gemini tools | 0.58.0 | Google Search with sources, code execution and thought summaries through Gemini's native streaming API | Simulated native streams with grounding metadata, code parts and thought parts |
+| 10 · More hosted tools | 0.59.0 | Claude **Web fetch**, Grok **X search** and Grok **Code execution** in the Tool library | Request bodies and simulated streams for each tool |
+| 11 · Antigravity pictures | 0.60.0 | Pictures in Antigravity chats over ACP when `agy` advertises image prompts, with the chat's access deciding its requests when per-command review is off | The scripted ACP agent with and without image support, access decisions per level |
+| 12 · Codex Cloud changes | 0.61.0 | **Bring changes here** on a Codex Cloud reply: `codex cloud diff`, Nyquest Maxwell's review, then apply with a checkpoint for Undo | Simulated `codex cloud diff` output, refused and empty diffs, apply and undo on a temporary repository |
+
+Each phase follows the rules above: unit tests for every new path, `npm run verify`, commit, push and green CI. Live checks that cost money or need a CLI this PC lacks are listed in each release's notes for the user to run.
+
 Code signing through the SignPath Foundation stays a separate track. It ships in whichever release follows its approval.
