@@ -6,6 +6,10 @@
 // (Project edits): file reads and edits inside the project are allowed, anything
 // outside it, native MCP tools and other actions are refused. Nothing is ever allowed
 // "always", so every command is asked about.
+// Pictures (0.60): print mode takes none, so an Antigravity reply with pictures also runs
+// here, as image blocks, when agy says it accepts them (promptCapabilities.image). Without
+// per-command review, its requests are decided by the chat's access as in print mode:
+// reads, and edits where allowed, inside the project; commands are refused with a note.
 // Grok Build's ACP server runs commands it considers safe (such as mkdir) without
 // asking, so it keeps its print-mode rules; see docs/PLATFORM-PARITY.md.
 // Spec: https://agentclientprotocol.com (protocol version 1, JSON-RPC over stdio).
@@ -22,6 +26,16 @@ const PREAMBLE = 'Nyquest Maxwell access for this reply: you can read, search an
   'Each terminal command asks the user for approval in Nyquest Maxwell, so run only the commands the request needs. ' +
   'If the user declines a command, do not retry it or work around it; report what could not be checked. ' +
   'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
+// The access a picture reply has without per-command review (0.60).
+function preamble(policy) {
+  if (!policy) return PREAMBLE;
+  return 'Nyquest Maxwell access for this reply: ' + (policy.edits ? 'you can read, search and edit files in this project. '
+    : policy.reads ? 'you can read and search files in this project, but not edit them. ' : 'answer from the supplied chat context; do not read local files. ') +
+    'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ' +
+    'Terminal commands are not available in this reply, so do not run any; say which commands would be needed instead. ' +
+    'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
+}
+const NO_IMAGES = 'This Antigravity version cannot read pictures. Update Antigravity, switch to Claude, Codex or an API assistant, or remove the pictures.';
 
 // One JSON-RPC peer over a child's stdio. Requests from the agent go to onRequest,
 // notifications to onNotify; replies to our requests settle their promises.
@@ -105,8 +119,9 @@ function commandOf(call) {
   for (const key of ['CommandLine', 'commandLine', 'command', 'cmd']) if (typeof input[key] === 'string') return { command: input[key], reason: String(input.toolSummary || input.description || '') };
   return { command: typeof call?.title === 'string' ? call.title : '', reason: '' };
 }
-// Decide one permission request. approve(command) shows the user's review card.
-async function decide(params, cwd, approve) {
+// Decide one permission request. approve(command) shows the user's review card; without
+// it (a picture reply without per-command review, 0.60) commands are refused unseen.
+async function decide(params, cwd, approve, policy = { reads: true, edits: true, web: true }) {
   const call = params?.toolCall || {};
   const options = Array.isArray(params?.options) ? params.options : [];
   const pick = kinds => options.find(o => kinds.includes(o?.kind) && typeof o.optionId === 'string')?.optionId;
@@ -120,22 +135,26 @@ async function decide(params, cwd, approve) {
     // A command whose working folder lies outside the project is refused unseen.
     if (!contained) return { ...answer(false), note: 'outside' };
     const { command, reason } = commandOf(call);
+    if (typeof approve !== 'function') return { ...answer(false), command, refused: true };
     const approved = !!(await approve({ command, reason })) && !!allow;
     return { ...answer(approved), command, approved };
   }
-  if (['read', 'search', 'edit', 'delete', 'move'].includes(kind)) return answer(contained && (named.length > 0 || kind === 'read' || kind === 'search'));
+  if (['edit', 'delete', 'move'].includes(kind)) return answer(policy.edits && contained && named.length > 0);
+  if (['read', 'search'].includes(kind)) return answer(policy.reads && contained);
   if (kind === 'think') return answer(true);
-  if (kind === 'fetch') return answer(/read_url|search_web|web_search|fetch_url/i.test(String(call.name || call.title || '')) && !/execute_url/i.test(String(call.name || '')));
+  if (kind === 'fetch') return answer(policy.web && /read_url|search_web|web_search|fetch_url/i.test(String(call.name || call.title || '')) && !/execute_url/i.test(String(call.name || '')));
   return answer(false);
 }
 
 async function runAcp(options) {
   const cli = require('./cli.cjs');
   const { findCli, tokens, activityLog, failure, terminate, checkSession } = cli._internal;
-  const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand } = options;
+  const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand, policy } = options;
   signal?.throwIfAborted();
   if (typeof prompt !== 'string' || !prompt.trim()) throw Error('Enter a prompt.');
-  if (typeof approveCommand !== 'function') throw Error('Command review is not ready.');
+  // Per-command review passes approveCommand; a picture reply without it passes the access policy.
+  if (typeof approveCommand !== 'function' && !policy) throw Error('Command review is not ready.');
+  const images = require('./images.cjs').validRequestImages(options.images);
   checkSession(session);
   if (session?.fork) throw Error('Invalid session.');
   const choice = cli.cliModelArgs('antigravity', model, effort);
@@ -148,7 +167,7 @@ async function runAcp(options) {
   const log = activityLog(cwd);
   let text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false;
   const seen = new Map();
-  const declined = [];
+  const declined = [], refused = [];
   return new Promise((resolve, reject) => {
     const finish = (error, value) => {
       if (settled) return;
@@ -198,9 +217,10 @@ async function runAcp(options) {
         try {
           let decision;
           // ACP: a request pending when the user stops is answered "cancelled".
-          try { decision = await decide(params, cwd, approveCommand); }
+          try { decision = await decide(params, cwd, typeof approveCommand === 'function' ? approveCommand : null, policy || undefined); }
           catch (error) { if (signal?.aborted) return { outcome: { outcome: 'cancelled' } }; throw error; }
-          if (decision.command !== undefined && !decision.approved) declined.push(decision.command);
+          if (decision.refused) refused.push(decision.command);
+          else if (decision.command !== undefined && !decision.approved) declined.push(decision.command);
           return signal?.aborted ? { outcome: { outcome: 'cancelled' } } : { outcome: decision.outcome };
         } finally { pendingPermissions.delete(token); waiting--; idle(); }
       }
@@ -220,6 +240,7 @@ async function runAcp(options) {
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
         clientInfo: { name: 'nyquest-maxwell', title: 'Nyquest Maxwell', version: require('../package.json').version } });
       if (init.protocolVersion !== PROTOCOL) throw Error('This Antigravity version speaks a different ACP version. Update Antigravity.');
+      if (images.length && init.agentCapabilities?.promptCapabilities?.image !== true) throw Object.assign(Error(NO_IMAGES), { code: 'AGY_NO_IMAGES' });
       if (session?.mode === 'resume') {
         try { await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [] }); }
         catch (e) { throw Object.assign(Error('Antigravity could not find its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
@@ -233,14 +254,20 @@ async function runAcp(options) {
       await rpc.request('session/set_mode', { sessionId, modeId: 'default' });
       if (modelId) await rpc.request('session/set_model', { sessionId, modelId });
       signal?.throwIfAborted();
-      const result = await rpc.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: PREAMBLE + prompt }] });
+      const result = await rpc.request('session/prompt', { sessionId, prompt: [
+        ...images.map(({ mime, data }) => ({ type: 'image', mimeType: mime, data })),
+        { type: 'text', text: preamble(policy) + prompt }] });
       const u = result.usage || {};
       usage = tokens('antigravity', { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cached_input_tokens: u.cachedReadTokens });
       if (signal?.aborted || result.stopReason === 'cancelled') throw new DOMException('Stopped.', 'AbortError');
       if (result.stopReason === 'refusal') throw Error('Antigravity declined this request.');
       // After a declined command Antigravity may end the turn without a word. Say what happened.
-      if (!text.trim() && !declined.length) throw failure('antigravity', stderr || 'empty reply');
-      let reply = text.trim() ? text : 'Antigravity stopped after you declined `' + declined.at(-1).slice(0, 200).replace(/`/g, "'") + '`.';
+      if (!text.trim() && !declined.length && !refused.length) throw failure('antigravity', stderr || 'empty reply');
+      const quote = c => '`' + String(c).slice(0, 200).replace(/`/g, "'") + '`';
+      let reply = text.trim() ? text : declined.length ? 'Antigravity stopped after you declined ' + quote(declined.at(-1)) + '.'
+        : 'Antigravity stopped after asking to run ' + quote(refused.at(-1)) + '.';
+      if (refused.length) reply += '\n\n*Nyquest Maxwell note: commands are off in a reply with pictures unless per-command review is on, so ' +
+        (refused.length === 1 ? quote(refused[0]) + ' did' : refused.length + ' commands did') + ' not run.*';
       if (declined.length && text.trim()) reply += '\n\n*Nyquest Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
       if (reply !== text) onDelta?.(reply.slice(text.length));
       finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }) });
@@ -248,4 +275,4 @@ async function runAcp(options) {
   });
 }
 
-module.exports = { PROTOCOL, PREAMBLE, peer, localFile, inside, paths, commandOf, decide, runAcp };
+module.exports = { PROTOCOL, PREAMBLE, NO_IMAGES, preamble, peer, localFile, inside, paths, commandOf, decide, runAcp };

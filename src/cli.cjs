@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { validRequestImages, writeTemp } = require('./images.cjs');
-const NO_AGY_IMAGES = 'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.';
+const NO_AGY_IMAGES = 'Antigravity reads pictures only through its ACP mode. Update Antigravity, switch to Claude, Codex or an API assistant, or remove the pictures.';
 // Grok Build imports Claude Code's and Cursor's skills, rules, instruction files,
 // MCP servers and hooks by default. Nyquest Maxwell's runs turn those imports off for
 // that process only; the user's own Grok, Claude and Cursor settings stay unchanged.
@@ -800,7 +800,8 @@ async function runCli(options) {
   if (options.id === 'antigravity' && typeof options.approveCommand === 'function') return require('./acp.cjs').runAcp(options);
   const images = validRequestImages(options.images);
   if (!images.length) return runCliTurn(options, []);
-  if (options.id === 'antigravity') throw new Error(NO_AGY_IMAGES);
+  // Antigravity pictures (0.60) go over ACP with the chat's access, since print mode takes none.
+  if (options.id === 'antigravity') return require('./acp.cjs').runAcp({ ...options, ...acpAccess(options) });
   if (options.id === 'grok') {
     const dir = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'gambit-grok-'));
     try { return await runCliTurn(options, images, [path.join(dir, 'prompt.json')]); }
@@ -810,6 +811,16 @@ async function runCli(options) {
   const temp = writeTemp(images);
   try { return await runCliTurn(options, images, temp.files); }
   finally { try { temp.cleanup(); } catch {} }
+}
+
+// Print mode's access for an Antigravity ACP reply without per-command review (0.60).
+function acpAccess({ allowEdits, chatAccess, accessLevel, agentOptions, prompt }) {
+  const project = chatAccess === undefined || chatAccess === 'project';
+  const options = require('./agent-options.cjs');
+  const native = options.effective('antigravity', agentOptions, { edits: allowEdits === true && project &&
+    (accessLevel === undefined || accessLevel === 'edit' || accessLevel === 'full'), full: false });
+  return { prompt: native.plan ? options.PLAN_NOTE + '\n\n' + prompt : prompt,
+    policy: { reads: project, edits: native.edits, web: chatAccess !== 'context' } };
 }
 
 async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, onDelta, onStatus, formatSearch=false, chatAccess, accessLevel, question, session, bridge, agentOptions, review }, images, imageFiles = []) {

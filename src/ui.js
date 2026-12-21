@@ -415,7 +415,7 @@ function composer() {
     (c.images||[]).map(i=>btn('imageRemove','image','<span class="ell">'+esc(i.name)+'</span><small>'+pictureSize(i.size)+'</small>'+icon('close',13),'chip','Remove picture '+i.name,i.id)).join('');
   $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
     btn('voice','mic','','mini'+(voice.on?' listening':''),voice.on?'Stop voice input · Ctrl + Shift + Space':'Voice input · Ctrl + Shift + Space. Speech is recognized on this PC and never saved. Windows voice typing (Win + H) also works.')+
-    mini('imagePick','image',id==='antigravity'?'Attach pictures · Antigravity cannot read pictures':'Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
+    mini('imagePick','image','Attach pictures. You can also paste or drop them into the message.')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
     btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
     (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+

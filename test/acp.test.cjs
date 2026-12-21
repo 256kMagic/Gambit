@@ -46,7 +46,7 @@ test('permission policy: commands go to the user, files stay in the project, the
 });
 
 // A scripted ACP agent. scenario(prompt, api) drives one prompt turn.
-function installAgent(t, scenario, { resumeFails = false } = {}) {
+function installAgent(t, scenario, { resumeFails = false, capabilities = {} } = {}) {
   const old = process.env.RELAY_AGY_PATH;
   process.env.RELAY_AGY_PATH = process.execPath;
   t.after(() => { if (old == null) delete process.env.RELAY_AGY_PATH; else process.env.RELAY_AGY_PATH = old; });
@@ -75,11 +75,11 @@ function installAgent(t, scenario, { resumeFails = false } = {}) {
         if (m.method === undefined) { waiting.get(m.id)?.(m.result); continue; }
         if (m.method === 'session/cancel') { cancelled?.(); continue; }
         const reply = result => send({ id: m.id, result });
-        if (m.method === 'initialize') reply({ protocolVersion: 1, agentCapabilities: { loadSession: true } });
+        if (m.method === 'initialize') reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, ...capabilities } });
         else if (m.method === 'session/new') reply({ sessionId: 'sess-1' });
         else if (m.method === 'session/resume') resumeFails ? send({ id: m.id, error: { code: -32002, message: 'session not found' } }) : (sid = m.params.sessionId, reply({}));
         else if (m.method === 'session/set_mode' || m.method === 'session/set_model') reply({});
-        else if (m.method === 'session/prompt') scenario(m.params.prompt[0].text, api).then(reply);
+        else if (m.method === 'session/prompt') scenario(m.params.prompt.find(p => p.type === 'text').text, api, m.params.prompt).then(reply);
       }
     });
     return child;
@@ -159,4 +159,97 @@ test('Stop during an approval cancels the turn and answers the request as cancel
   await assert.rejects(run, { name: 'AbortError' });
   assert.ok(log.some(l => l.method === 'session/cancel'));
   assert.deepEqual(answered, { outcome: { outcome: 'cancelled' } });
+});
+
+// Platform parity phase 11 (0.60): Antigravity pictures over ACP.
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 3)]).toString('base64');
+const picture = { name: 'screen.png', mime: 'image/png', data: PNG };
+const WITH_IMAGES = { capabilities: { promptCapabilities: { image: true } } };
+
+test('access policy without review: reads, and edits where allowed, inside the project; no commands', async () => {
+  const inProject = path.join(cwd, 'src', 'a.js');
+  const ask = (toolCall, policy) => acp.decide({ sessionId: 's', toolCall, options: OPTIONS }, cwd, null, policy);
+  const edits = { reads: true, edits: true, web: true }, readOnly = { reads: true, edits: false, web: true }, context = { reads: false, edits: false, web: false };
+  const command = await ask({ kind: 'execute', rawInput: { CommandLine: 'npm test' } }, edits);
+  assert.deepEqual(command, { outcome: { outcome: 'selected', optionId: 'deny' }, command: 'npm test', refused: true });
+  assert.equal((await ask({ kind: 'edit', locations: [{ path: inProject }] }, edits)).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'edit', locations: [{ path: inProject }] }, readOnly)).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'delete', locations: [{ path: inProject }] }, readOnly)).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'read', locations: [{ path: inProject }] }, readOnly)).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'read', locations: [{ path: inProject }] }, context)).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'search' }, context)).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'fetch', name: 'read_url' }, readOnly)).outcome.optionId, 'allow');
+  assert.equal((await ask({ kind: 'fetch', name: 'read_url' }, context)).outcome.optionId, 'deny');
+  assert.equal((await ask({ kind: 'edit', locations: [{ path: outside }] }, edits)).outcome.optionId, 'deny');
+});
+
+test('pictures go to Antigravity as ACP image blocks, with commands off when review is off', async t => {
+  const log = installAgent(t, async (prompt, api, blocks) => {
+    assert.deepEqual(blocks[0], { type: 'image', mimeType: 'image/png', data: PNG });
+    assert.equal(blocks.length, 2);
+    assert.match(prompt, /^Nyquest Maxwell access for this reply: you can read, search and edit files in this project\. /);
+    assert.match(prompt, /Terminal commands are not available in this reply/);
+    assert.match(prompt, /What does this screen show\?$/);
+    const edit = await api.permission({ toolCallId: 'e1', kind: 'edit', title: 'Edit', locations: [{ path: path.join(cwd, 'src', 'a.js') }] });
+    assert.equal(edit.outcome.optionId, 'allow');
+    const run = await api.permission({ toolCallId: 'c1', kind: 'execute', title: 'npm start', rawInput: { CommandLine: 'npm start' } });
+    assert.equal(run.outcome.optionId, 'deny');
+    api.say('A settings screen.');
+    return { stopReason: 'end_turn' };
+  }, WITH_IMAGES);
+  const reply = await runCli({ id: 'antigravity', prompt: 'What does this screen show?', cwd, accessLevel: 'edit', allowEdits: true, chatAccess: 'project',
+    images: [picture], session: { mode: 'new' } });
+  assert.equal(reply.text, 'A settings screen.\n\n*Nyquest Maxwell note: commands are off in a reply with pictures unless per-command review is on, so `npm start` did not run.*');
+  assert.equal(reply.session, 'sess-1');
+  assert.deepEqual(log[0], { spawn: ['acp'], cwd, shell: false });
+});
+
+test('read only, Plan mode and context-only picture replies narrow the access', async t => {
+  const prompts = [];
+  installAgent(t, async (prompt, api) => {
+    prompts.push(prompt);
+    const edit = await api.permission({ toolCallId: 'e1', kind: 'edit', locations: [{ path: path.join(cwd, 'src', 'a.js') }] });
+    const read = await api.permission({ toolCallId: 'r1', kind: 'read', locations: [{ path: path.join(cwd, 'README.md') }] });
+    api.say(edit.outcome.optionId + '/' + read.outcome.optionId);
+    return { stopReason: 'end_turn' };
+  }, WITH_IMAGES);
+  const ask = extra => runCli({ id: 'antigravity', prompt: 'Look', cwd, images: [picture], ...extra });
+  assert.equal((await ask({ accessLevel: 'read', allowEdits: false, chatAccess: 'project' })).text, 'deny/allow');
+  assert.match(prompts[0], /you can read and search files in this project, but not edit them/);
+  assert.equal((await ask({ accessLevel: 'edit', allowEdits: true, chatAccess: 'project', agentOptions: { plan: true } })).text, 'deny/allow');
+  assert.match(prompts[1], /Plan mode is on in Nyquest Maxwell/);
+  assert.equal((await ask({ accessLevel: 'edit', allowEdits: true, chatAccess: 'context' })).text, 'deny/deny');
+  assert.match(prompts[2], /answer from the supplied chat context; do not read local files/);
+});
+
+test('an Antigravity without image prompts is told clearly, before any prompt is sent', async t => {
+  const log = installAgent(t, async () => { throw Error('must not prompt'); });
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'Look', cwd, accessLevel: 'edit', allowEdits: true, images: [picture] }),
+    error => error.code === 'AGY_NO_IMAGES' && error.message === acp.NO_IMAGES);
+  assert.ok(!log.some(l => l.method === 'session/prompt'));
+});
+
+test('with per-command review on, pictures ride along and commands still go to the user', async t => {
+  installAgent(t, async (prompt, api, blocks) => {
+    assert.equal(blocks[0].type, 'image');
+    assert.match(prompt, /^Nyquest Maxwell access for this reply: you can read, search and edit files in this project\. .*Each terminal command asks the user/s);
+    const run = await api.permission({ toolCallId: 'c1', kind: 'execute', title: 'npm test', rawInput: { CommandLine: 'npm test' } });
+    assert.equal(run.outcome.optionId, 'allow');
+    api.say('Tests pass; the screenshot matches.');
+    return { stopReason: 'end_turn' };
+  }, WITH_IMAGES);
+  const asked = [];
+  const reply = await runCli({ id: 'antigravity', prompt: 'Check it', cwd, accessLevel: 'edit', allowEdits: true, images: [picture],
+    approveCommand: async c => { asked.push(c.command); return true; } });
+  assert.equal(reply.text, 'Tests pass; the screenshot matches.');
+  assert.deepEqual(asked, ['npm test']);
+});
+
+test('a picture reply that stops after a refused command still explains itself', async t => {
+  installAgent(t, async (prompt, api) => {
+    await api.permission({ toolCallId: 'c1', kind: 'execute', title: 'npm run build', rawInput: { CommandLine: 'npm run build' } });
+    return { stopReason: 'end_turn' };
+  }, WITH_IMAGES);
+  const reply = await runCli({ id: 'antigravity', prompt: 'Build it', cwd, accessLevel: 'full', allowEdits: true, chatAccess: 'project', images: [picture] });
+  assert.equal(reply.text, 'Antigravity stopped after asking to run `npm run build`.\n\n*Nyquest Maxwell note: commands are off in a reply with pictures unless per-command review is on, so `npm run build` did not run.*');
 });

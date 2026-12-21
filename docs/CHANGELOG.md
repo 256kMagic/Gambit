@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.60.0** — **Antigravity pictures.** Pictures attached in an Antigravity chat go to Antigravity as ACP image blocks when `agy` says it accepts them, so all four coding assistants can now see pictures. Without per-command review the chat's access decides Antigravity's requests as in print mode (reads, and edits at Project edits, inside the project), commands are refused, and a note names any that did not run.
+
 **New in 0.59.0** — **Web fetch, URL context, X Search and Grok code execution.** The Tool library gets Claude **Web fetch** (up to five pages linked in the conversation, never links found in tool results, listed under the reply), Gemini **URL context** (up to 20 public links, cited), Grok **X Search** (posts on X, linked) and Grok **Code execution**.
 
 **New in 0.58.0** — **Gemini Search, code execution and thought summaries.** The Gemini API gets **Google Search** (sources after each supported sentence, and the searches it ran as Google links) and **Code execution** (a chart it draws is saved with the reply) in the Tool library, and thought summaries when *Show a summary of the reasoning* is on. These use Gemini's Interactions API with `store: false`, so those replies arrive in one piece. Effort levels now follow Google's thinking guide for the Gemini 3 models as well.

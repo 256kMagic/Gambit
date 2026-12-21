@@ -30,7 +30,7 @@ test('pictures are identified from their bytes and limited in size and count', (
   assert.deepEqual(Object.keys(images.summary([png])[0]).sort(), ['id', 'mime', 'name', 'size']);
 });
 
-test('Codex gets picture files, Claude a structured message, Antigravity a clear refusal', () => {
+test('Codex gets picture files, Claude a structured message, Antigravity print mode none', () => {
   const file = path.join('C:\\', 'Temp', 'gambit-images-x', 'picture-1.png');
   const codex = invocation('codex', 'hi', '', false, '', undefined, false, '', undefined, [picture], [file]).args;
   assert.deepEqual(codex.slice(-3), ['--image', file, '-']);
@@ -49,7 +49,8 @@ test('Codex gets picture files, Claude a structured message, Antigravity a clear
   assert.equal(plain.input, 'hi');
   assert.ok(!plain.args.includes('--input-format'));
 
-  assert.throws(() => invocation('antigravity', 'hi', '', false, '', 'empty', false, '', undefined, [picture]), /cannot read pictures/);
+  // Print mode takes no pictures; runCli sends Antigravity pictures over ACP instead (0.60, acp.test.cjs).
+  assert.throws(() => invocation('antigravity', 'hi', '', false, '', 'empty', false, '', undefined, [picture]), /only through its ACP mode/);
 });
 
 test('API requests carry pictures in each provider\'s format on the current message', async t => {
@@ -137,7 +138,7 @@ test('host sends pending pictures once, keeps only their names and retries keep 
   assert.equal(calls.at(-1).images, undefined);
 });
 
-test('a picture changes the preview signature and Antigravity refuses before sending', async t => {
+test('a picture changes the preview signature and goes to Antigravity too (0.60)', async t => {
   const { cmd, host } = fixture(t);
   await cmd('scan');
   const uuid = host.db.active;
@@ -148,5 +149,6 @@ test('a picture changes the preview signature and Antigravity refuses before sen
   assert.equal(p.images.length, 1);
   await assert.rejects(cmd('send', { uuid, text: 'Hi', signature: before }), /Preview again/);
   await cmd('switch', { id: 'antigravity' });
-  await assert.rejects(cmd('preview', { text: 'Hi' }), /cannot read pictures/);
+  const agy = await cmd('preview', { text: 'Hi' });
+  assert.equal(agy.images.length, 1);
 });

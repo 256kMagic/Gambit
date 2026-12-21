@@ -355,8 +355,6 @@ class Host {
     report.images=images.summary(this.images.get(chat.uuid)||[]);
     if(documents.length)report.documents=documents.map(({name,size})=>({name,size}));
     check(!report.images.length||!report.agentOptions?.cloud,'Codex Cloud takes text only from Nyquest Maxwell. Remove the pictures, or turn off Codex Cloud in Assistant options.');
-    check(!report.images.length || chat.id!=='antigravity',
-      'The Antigravity CLI cannot read pictures. Switch to Claude, Codex or an API assistant, or remove the pictures.');
     const skill=!contextOnly && this.extensions.activeSkill();
     if(skill)report.skill={title:skill.title,text:skill.text};
     check(!tool || !report.mcp.names.length,'Use either the selected API tool or MCP tools for this message. Deselect one first.');
