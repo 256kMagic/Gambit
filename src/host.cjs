@@ -938,6 +938,42 @@ class Host {
       return this.run({ text: question, signature: this.preview(question).signature, uuid: chat.uuid }, false, false, false,
         { prompt: nativeReview.prompt(target, changes) });
     }
+    // Codex Cloud changes (0.61): fetch a task's diff, check it, and show its files. Applying
+    // needs the same digest, so only the changes the user saw can reach the folder.
+    if (op === 'cloudChanges' || op === 'applyCloudChanges') {
+      const changes = require('./cloud-changes.cjs');
+      const chat = current(db);
+      check(chat.id === 'codex' && data?.uuid === chat.uuid, 'Open a Codex chat to bring Codex Cloud changes here.');
+      check(chat.folder, 'Choose the project folder first.');
+      check(!this.active && !this.jobs.has(chat.uuid), 'Finish or stop the current request first.');
+      check(this.view().connections.codex.available, 'Open Connections to set up Codex.');
+      const id = changes.task(data.task);
+      const folder = this.workFolder(chat) || chat.folder;
+      if (op === 'cloudChanges') {
+        const found = await changes.fetchDiff({ cli: this.cli, cwd: folder, id });
+        this.cloudChanges = { uuid: chat.uuid, task: id, folder, ...found };
+        return { task: id, files: found.files, added: found.added, removed: found.removed, digest: found.digest };
+      }
+      const pending = this.cloudChanges;
+      check(pending && pending.uuid === chat.uuid && pending.task === id && pending.folder === folder && pending.digest === data.digest,
+        'Look at the changes again before applying them.');
+      delete this.cloudChanges;
+      const request = randomUUID();
+      const snapshot = this.db.prefs.checkpoints === false ? null : await checkpoints.before(folder, this.dir, chat.uuid, request).catch(() => null);
+      await changes.apply({ folder, patch: pending.patch, files: pending.files, git: checkpoints.git });
+      const saved = snapshot ? await checkpoints.after(snapshot).catch(() => null) : null;
+      const thread = this.db.threads.find(x => x.uuid === chat.uuid);
+      const count = pending.files.length;
+      thread.turns.push({ id: 'codex', at: Date.now(), question: 'Bring the changes from Codex Cloud task ' + id + ' here.',
+        answer: 'Applied the changes from Codex Cloud task `' + id + '` to this project: ' + count + (count === 1 ? ' file' : ' files') +
+          ', +' + pending.added + ' −' + pending.removed + '.\n\n' + pending.files.slice(0, 50).map(f => '- `' + f.path + '` ' + f.status).join('\n') +
+          (count > 50 ? '\n- …and ' + (count - 50) + ' more' : ''),
+        model: '', effort: '', cloudTask: id, ...(saved && { checkpoint: saved }) });
+      thread.updated = Date.now();
+      this.save();
+      this.previewReload?.(chat.uuid);
+      return this.view();
+    }
     // Claude cloud sessions (0.53): message one, or start one on a self-hosted environment.
     // The reply and the work stay at claude.ai/code; the chat keeps the link.
     if (op === 'claudeCloud') {

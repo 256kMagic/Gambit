@@ -47,7 +47,7 @@ const shortTime = t => new Date(t).toLocaleTimeString([], {hour:'numeric',minute
 const stamp = t => new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const leaf = p => p.split(/[\\/]/).filter(Boolean).at(-1);
 let state, timer, toastTimer, streamRenderTimer, pendingPreview, browseId, query='', sending=false, importList=[], writing=Promise.resolve();
-let dispatching, navigating=false, preparing=false;
+let dispatching, navigating=false, preparing=false, pendingCloud=null;
 const say = message => {
   const target = dlg.open ? $('#error') : $('#toast');
   target.textContent = message;
@@ -345,7 +345,7 @@ function agentOptionsDialog(c){
   modal(metalabel(c.id)+' options','<p>Features of '+esc(metalabel(c.id))+' itself, for this chat. None of them goes beyond the chat’s access level.</p>'+
     keys.map(k=>'<label class="toggle"><input type="checkbox" data-option="'+k+'" '+(c.agentOptions?.[k]?'checked':'')+'><span>'+esc(OPTION_TEXT[k][0])+'<small>'+esc(OPTION_TEXT[k][1])+'</small></span></label>').join('')+
     (keys.includes('cloud')?'<label>Codex Cloud environment · optional<input id="cloudEnv" maxlength="100" spellcheck="false" value="'+esc(c.agentOptions?.cloudEnv||'')+'" placeholder="Leave empty for your default" aria-label="Codex Cloud environment ID"></label>':''),
-    (c.id==='codex'&&c.folder?btn('codexReview','eye','Codex review…','outline'):'')+(c.id==='claude'?btn('claudeCloud','up','Cloud session…','outline'):'')+btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
+    (c.id==='codex'&&c.folder?btn('codexReview','eye','Codex review…','outline')+btn('cloudChanges','import','Cloud changes…','outline'):'')+(c.id==='claude'?btn('claudeCloud','up','Cloud session…','outline'):'')+btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
 }
 // Claude cloud sessions (0.53): Claude Code sends a message to a cloud session, or starts one on a
 // self-hosted environment. The work and the reply stay at claude.ai/code; recent links stay on the chat.
@@ -357,6 +357,15 @@ function claudeCloudDialog(c){
     (recent.length?'<p>Recent: '+recent.map(s=>'<a href="'+esc(s.url)+'">'+esc(s.id.slice(0,20))+'…</a>').join(' · ')+'</p>':'')+
     '<label>Message<textarea id="cloudMessage" rows="4" maxlength="8000" placeholder="Such as: run the tests and fix any failures"></textarea></label>',
     btn('dismiss','','Cancel','outline')+btn('sendClaudeCloud','up','Send','primary','',c.uuid));
+}
+// Codex Cloud changes (0.61): look at a cloud task's changes, then apply them with Undo.
+function cloudChangesDialog(c){
+  if(c.id!=='codex'||!c.folder)throw Error('Open a Codex chat with a project folder to bring Codex Cloud changes here.');
+  const cloud=c.native?.provider==='codex'&&/cloud/.test(String(c.native.key))?c.native.session:'';
+  const last=[...c.turns].reverse().find(t=>t.cloudTask)?.cloudTask||'';
+  modal('Bring Codex Cloud changes here','<p>Codex Cloud keeps a task’s code changes in the cloud. Nyquest Maxwell gets them with <code>codex cloud diff</code>, shows you the files, and applies them to '+esc(leaf(c.folder))+' with a snapshot, so <b>Undo</b> works as for any reply.</p>'+
+    '<label>Task ID or chatgpt.com/codex/tasks link<input id="cloudTask" maxlength="300" spellcheck="false" value="'+esc(cloud||last)+'"></label>',
+    btn('dismiss','','Cancel','outline')+btn('showCloudChanges','eye','Show changes','primary','',c.uuid));
 }
 // Codex review (0.51): Codex's own review mode over changes collected from the folder.
 function codexReviewDialog(c){
@@ -1431,6 +1440,27 @@ async function act(op,arg='') {
     case 'agentOptions':return agentOptionsDialog(c);
     case 'codexReview':return codexReviewDialog(c);
     case 'claudeCloud':return claudeCloudDialog(c);
+    case 'cloudChanges':return cloudChangesDialog(c);
+    case 'showCloudChanges':{
+      const task=$('#cloudTask').value.trim();
+      if(!task)return say('Enter a Codex Cloud task ID or link.');
+      say('Getting the changes from Codex Cloud…');
+      const r=await call('cloudChanges',{uuid:arg,task});
+      closeDialog(false);
+      pendingCloud={uuid:arg,task:r.task,digest:r.digest};
+      return modal('Changes from Codex Cloud','<p>Task <code>'+esc(r.task)+'</code> changes '+r.files.length+(r.files.length===1?' file':' files')+', +'+r.added+' −'+r.removed+'. Nothing is applied until you choose <b>Apply</b>.</p>'+
+        '<ul class="cloudFiles">'+r.files.slice(0,200).map(f=>'<li><code>'+esc(f.path)+'</code> <small>'+esc(f.status)+(f.binary?' · binary':' · +'+f.added+' −'+f.removed)+'</small></li>').join('')+'</ul>'+(r.files.length>200?'<p>…and '+(r.files.length-200)+' more.</p>':''),
+        btn('dismiss','','Cancel','outline')+btn('applyCloudChanges','check','Apply','primary','',arg));
+    }
+    case 'applyCloudChanges':{
+      const p=pendingCloud;
+      if(!p||p.uuid!==arg)return say('Look at the changes again before applying them.');
+      pendingCloud=null;
+      closeDialog(false);
+      say('Applying the changes…');
+      draw(await call('applyCloudChanges',p));
+      return say('Applied the Codex Cloud changes. Undo is on the new turn.');
+    }
     case 'sendClaudeCloud':{
       const target=$('#cloudTarget').value,message=$('#cloudMessage').value;
       if(!message.trim())return say('Write a message for the cloud session.');

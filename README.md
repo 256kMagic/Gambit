@@ -17,7 +17,7 @@
 
 ![Nyquest Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Nyquest Maxwell 0.60.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Nyquest Maxwell 0.61.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Gambit is now Nyquest Maxwell.** Same app, new name and logo. Updating from Gambit keeps your chats, settings, projects and shortcuts. See [Coming from Gambit](#coming-from-gambit).
 
@@ -79,6 +79,8 @@ Six themes, each with its own logo colour, which also shows on the window, the t
 - **[Usage and spending](docs/GUIDE.md#watching-usage)** meters for each assistant, with warnings before you run out.
 - **[Telegram](docs/GUIDE.md#approve-from-telegram)** approvals and tasks from your phone.
 - **[Scheduled tasks](docs/GUIDE.md#scheduled-tasks)** that run a prompt at set times.
+- **[API connections](docs/GUIDE.md#connect-the-services)** for OpenAI, Claude, Grok, Gemini, Nyquest and local models, with each provider's own [tools](API-TOOLS.md): web search, Google Search, X Search, web fetch, code execution and pictures.
+- **Every assistant's own features** inside Nyquest Maxwell: plan mode, subagents, native review and forks, cloud tasks with their changes brought home, and pictures for all four coding assistants. See [platform parity](docs/PLATFORM-PARITY.md).
 - **Import** chats from ChatGPT, Claude and Grok exports, Gemini activity from Google Takeout, and Codex, Claude Code and Grok Build sessions.
 - **One-click updates**: choose **Update now**, and Nyquest Maxwell installs the update and reopens where you left off.
 

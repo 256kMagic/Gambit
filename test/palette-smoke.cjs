@@ -186,6 +186,35 @@ async function smoke() {
   await until('!document.querySelector("[data-do=agentOptions]")?.textContent.includes("Cloud")');
   console.log('PASS · Codex Cloud shows on the composer and each cloud send is confirmed first');
 
+  // 0.61: Codex Cloud changes are listed first, then applied as a turn with a snapshot.
+  if(!await run('!!state.chat.folder')){
+    await key('K',{modifiers:['control']});
+    await until('document.querySelector("#palette")');
+    await type('choose project folder');
+    await until('document.querySelector(".palRow.selected")?.textContent.includes("Choose project folder")');
+    await key('Return');
+    // The Projects dialog opens; link the folder without making a project.
+    await until('document.querySelector("[data-do=projectLoose]")');
+    await click('projectLoose');
+    await until('!!state.chat.folder');
+  }
+  const runsBefore=[];
+  host.cli.execute=async o=>{runsBefore.push(o.args);o.onChunk('diff --git a/notes.txt b/notes.txt\nnew file mode 100644\n--- /dev/null\n+++ b/notes.txt\n@@ -0,0 +1 @@\n+From the cloud\n');return o.finish(0,'');};
+  await click('agentOptions');
+  await until('document.querySelector("[data-do=cloudChanges]")');
+  await click('cloudChanges');
+  await until('document.querySelector("#cloudTask")');
+  await run('document.querySelector("#cloudTask").value="https://chatgpt.com/codex/tasks/task_e_smoke12345"');
+  await click('showCloudChanges');
+  await until('document.querySelector(".cloudFiles")?.textContent.includes("notes.txt")');
+  assert.deepEqual(runsBefore,[['cloud','diff','task_e_smoke12345']]);
+  assert.equal(fs.existsSync(path.join(work,'notes.txt')),false,'showing the changes applies nothing');
+  await click('applyCloudChanges');
+  await until('state.chat.turns.at(-1)?.cloudTask==="task_e_smoke12345"');
+  assert.equal(fs.readFileSync(path.join(work,'notes.txt'),'utf8').replace(/\r\n/g,'\n'),'From the cloud\n');
+  assert.match(await run('state.chat.turns.at(-1).answer'),/^Applied the changes from Codex Cloud task `task_e_smoke12345`/);
+  console.log('PASS · Codex Cloud changes are listed first, then applied as a turn');
+
   // Code files in the file viewer are highlighted by extension.
   await click('files');
   await until('document.querySelector("#readerText code.hljs")');

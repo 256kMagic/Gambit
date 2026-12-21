@@ -25,6 +25,7 @@ const paletteUI=(()=>{
     ...(c.folder?[['memory','book','Project memory','remember notes facts conventions folder']]:[]),
     ...(agents.includes(c.id)?[['agentOptions','spark','Assistant options','plan mode web search subagents memory']]:[]),
     ...(c.id==='codex'&&c.folder?[['codexReview','eye','Codex review','review changes diff commit branch findings']]:[]),
+    ...(c.id==='codex'&&c.folder?[['cloudChanges','import','Bring Codex Cloud changes here','cloud task diff apply pull changes']]:[]),
     ...(c.id==='claude'?[['claudeCloud','up','Claude cloud session','cloud remote send environment teleport']]:[]),
     ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],
     ...(c.turns.length>=4?[['compactChat','sync','Summarize earlier turns','compact summary','{uuid}']]:[]),

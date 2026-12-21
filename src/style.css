@@ -459,3 +459,8 @@ pre.codeFile code{font:inherit;white-space:inherit}
 .voiceChip .chip-refresh{border-left:1px solid var(--line);border-right:0;border-radius:0 9px 9px 0}
 .voiceChip .chip-refresh{padding:3px 6px;background:transparent}
 @media (prefers-reduced-motion:reduce){#tools button.listening{animation:none}}
+
+/* Codex Cloud changes (0.61): the files a task changes, before Apply. */
+.cloudFiles{max-height:16rem;overflow:auto;margin:.4rem 0;padding-left:1.2rem}
+.cloudFiles li{margin:.15rem 0;overflow-wrap:anywhere}
+.cloudFiles small{opacity:.75}
