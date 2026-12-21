@@ -205,10 +205,10 @@ test('parallel dispatch isolates writes, waits for everyone, then makes exactly 
   assert(!fs.existsSync(path.join(dir,'Deliverables',record.uuid,'claude')));
 });
 
-test('source inspection is opt-in, read-only stays read-only and all eight providers can work together', async t => {
+test('source inspection is opt-in, read-only stays read-only and all nine providers can work together', async t => {
   const { cmd, start, calls, source, host } = await fixture(t);
   await cmd('edits',{allow:true});
-  for (const id of ['openai','anthropic','xai']) await cmd('config',{id,key:'test-key',model:'',budget:30});
+  for (const id of ['openai','anthropic','xai','googleai']) await cmd('config',{id,key:'test-key',model:'',budget:30});
   const assignments = providers.map(id => ({id,task:'Review'}));
   const result = await start({inspect:true,assignments});
   assert.equal(calls.length,providers.length);

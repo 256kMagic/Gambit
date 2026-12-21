@@ -8,6 +8,8 @@ const defaults = {
   anthropic: { model: 'claude-sonnet-5-5', baseUrl: 'https://api.anthropic.com/v1', keyEnv: 'ANTHROPIC_API_KEY' },
   // xAI's OpenAI-compatible Chat Completions API. https://docs.x.ai/developers/api-reference
   xai: { model: 'grok-4', baseUrl: 'https://api.x.ai/v1', keyEnv: 'XAI_API_KEY' },
+  // Gemini's OpenAI-compatible endpoint (0.57). https://aistudio.google.com/docs/openai
+  googleai: { model: 'gemini-helium', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'GEMINI_API_KEY' },
   local: { model: 'llama3.2', baseUrl: 'http://127.0.0.1:11434/v1', keyEnv: 'LOCAL_API_KEY' }
 };
 Object.values(defaults).forEach(Object.freeze);
@@ -22,7 +24,8 @@ const PROVIDER_TOOLS = {
   openai: ['webSearch', 'codeInterpreter', 'imageGeneration'],
   anthropic: ['webSearch', 'codeInterpreter'],
   nyquest: ['webSearch'],
-  xai: ['webSearch', 'imageGeneration']
+  xai: ['webSearch', 'imageGeneration'],
+  googleai: []
 };
 function validateTool(id, key, model) {
   if (key === '') return;
@@ -57,7 +60,9 @@ const suggested = {
   nyquest: ['nyquest/auto', 'openai/gpt-5.6-terra', 'anthropic/claude-sonnet-5', 'google/gemini-2.5-pro'],
   local: ['llama3.2', 'gpt-oss:20b', 'gpt-oss:120b'],
   // Save & check replaces this with the models the key can use.
-  xai: ['grok-4', 'grok-4.6', 'grok-4.5']
+  xai: ['grok-4', 'grok-4.6', 'grok-4.5'],
+  // https://aistudio.google.com/docs/models (2026-12-20). Save & check lists the key's own models.
+  googleai: ['gemini-helium', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
 };
 
 // https://developers.openai.com/api/docs/guides/reasoning
@@ -87,7 +92,14 @@ const rules = {
   ],
   local: [[/^gpt-oss(?::20b|:120b|:latest)?$/, basic]],
   // Grok reasons on its own; Nyquest Maxwell sends no effort setting it isn't sure of.
-  xai: []
+  xai: [],
+  // https://aistudio.google.com/docs/openai: reasoning_effort minimal to xhigh; xhigh only on
+  // Neon, Helium and Hydrogen, minimal only on Helium. Other Gemini models get their default.
+  googleai: [
+    [/^gemini-helium$/, ['minimal', ...extended]],
+    [/^gemini-4-(?:neon|hydrogen)$/, extended],
+    [/^gemini-4-carbon$/, basic]
+  ]
 };
 
 function capabilities(id, model) {
@@ -103,6 +115,7 @@ function capabilities(id, model) {
   }
   if (id === 'openai') name = name.replace(/-\d{4}-\d{2}-\d{2}$/, '');
   if (id === 'anthropic') name = name.replace(/-\d{8}$/, '');
+  if (id === 'googleai') name = name.replace(/^models\//, '');
   return rules[id].find(([pattern]) => pattern.test(name)) ?? [];
 }
 
@@ -136,7 +149,9 @@ function apiModels(id, ids = []) {
     const label = model === 'nyquest/auto' ? 'Nyquest Auto' : model
       .replace(/^gpt-([\d.]+)-(astra|terra|luna|sol)$/, (_, n, name) => 'GPT-' + n + ' ' + name[0].toUpperCase() + name.slice(1))
       .replace(/^claude-([a-z]+)-(\d)(?:-(\d))?(?:-\d{8})?$/, (_, name, major, minor) =>
-        'Claude ' + name[0].toUpperCase() + name.slice(1) + ' ' + major + (minor ? '.' + minor : ''));
+        'Claude ' + name[0].toUpperCase() + name.slice(1) + ' ' + major + (minor ? '.' + minor : ''))
+      .replace(/^gemini-([\d.]+-)?([a-z]+(?:-[a-z]+)*)$/, (_, n, rest) =>
+        'Gemini ' + (n ? n.slice(0, -1) + ' ' : '') + rest.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' '));
     const item = { id: model, label, efforts: [...efforts], isDefault: model === defaults[id].model };
     if (defaultEffort) item.defaultEffort = defaultEffort;
     if (id === 'nyquest' && model === 'nyquest/auto') item.description = 'Nyquest chooses a model for each request.';
@@ -297,7 +312,11 @@ async function checkApi(options) {
   return request(options, '/models', null, async (res, signal) => {
     const list = await json(res, signal);
     if (!Array.isArray(list?.data)) throw new ApiError('This endpoint did not return a model list.');
-    return { models: list.data.map(m => m?.id).filter(validModel).slice(0, 1000) };
+    let models = list.data.map(m => m?.id).filter(validModel);
+    // Gemini lists "models/…" names and non-chat models (embeddings, Imagen, Veo, speech).
+    if (options.id === 'googleai') models = models.map(m => m.replace(/^models\//, ''))
+      .filter(m => /^gem(?:ini|ma)-/.test(m) && !/embed|image|imagen|veo|tts|audio|live|aqa|lyria|robotics/.test(m));
+    return { models: models.slice(0, 1000) };
   });
 }
 
@@ -448,7 +467,7 @@ async function readAnswer(res, signal, options, turn) {
   const report = tool && tool !== 'imageGeneration' ? toolReport(responses ? { ...options, id: 'openai' } : options, res.headers) : null;
   const streaming = !/application\/(?:[\w.+-]+\+)?json/i.test(res.headers.get('content-type'));
   const source = streaming ? events(res, signal) : [await json(res, signal)];
-  const chat = !responses && (id === 'nyquest' || id === 'local' || id === 'xai');
+  const chat = !responses && (id === 'nyquest' || id === 'local' || id === 'xai' || id === 'googleai');
   const result = { text: '' };
   if (id === 'nyquest' && res.headers.get('x-nyquest-settlement') === 'pending') result.settlement = true;
   let reasoning = '';

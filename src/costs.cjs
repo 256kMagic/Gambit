@@ -31,7 +31,7 @@ const PRICES = {
 };
 // Direct API connections are billed per token. CLI sign-ins usually draw on a
 // subscription, so their figure is what the same tokens would cost on the API.
-const BILLED = new Set(['openai', 'anthropic', 'nyquest', 'xai']);
+const BILLED = new Set(['openai', 'anthropic', 'nyquest', 'xai', 'googleai']);
 const FREE = new Set(['local']);
 
 function normal(model) {

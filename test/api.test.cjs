@@ -172,7 +172,8 @@ test('Model checks make a single GET per provider and never send conversation da
     assert.equal(last.url, defaults[id].baseUrl + '/models');
     assert.equal(last.method, 'GET');
     assert.equal(last.body, undefined);
-    assert.deepEqual(answer, { models: ['tiny:1'] });
+    // The Gemini API keeps only Gemini and Gemma chat models (gemini-api.test.cjs).
+    assert.deepEqual(answer, { models: id === 'googleai' ? [] : ['tiny:1'] });
   }
   assert.equal(calls.length, Object.keys(defaults).length);
 });

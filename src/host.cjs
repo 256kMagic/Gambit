@@ -287,9 +287,11 @@ class Host {
       const d = defaults[id];
       if (d) {
         const saved = !!secrets[id], env = !!process.env[d.keyEnv];
-        const available = saved || env || id === 'local';
+        // The Gemini API (0.57) uses Create's Gemini key unless it has its own.
+        const shared = !saved && id === 'googleai' && !!secrets.google;
+        const available = saved || shared || env || id === 'local';
         connections[id] = { ...d, saved, env, available, models: this.models[id] || [],
-          detail: saved ? 'Key saved' : env ? 'Key from environment' : id === 'local' ? 'Loopback server' : 'Add API key' };
+          detail: saved ? 'Key saved' : shared ? 'Key from Create' : env ? 'Key from environment' : id === 'local' ? 'Loopback server' : 'Add API key' };
       } else {
         connections[id] = { ...this.clis[id], signedIn: this.sessions[id] };
       }
@@ -319,7 +321,7 @@ class Host {
   }
   options(id) {
     const c = this.config(id);
-    return { id, model: c.model, effort: c.effort || '', apiKey: this.db.secrets[id], baseUrl: c.baseUrl };
+    return { id, model: c.model, effort: c.effort || '', apiKey: this.db.secrets[id] || (id === 'googleai' ? this.db.secrets.google : undefined), baseUrl: c.baseUrl };
   }
   preview(input, tool='', contextOnly=false, buildCopy=false) {
     const chat = current(this.db);

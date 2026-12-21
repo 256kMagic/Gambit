@@ -9,11 +9,11 @@ const { labels, providers, thread } = require('./core.cjs');
 const inbox = require('./inbox.cjs');
 
 const NAMES = { codex: 'codex', claude: 'claude', 'claude code': 'claude', antigravity: 'antigravity', agy: 'antigravity', gemini: 'antigravity',
-  openai: 'openai', gpt: 'openai', chatgpt: 'openai', anthropic: 'anthropic', grok: 'xai', xai: 'xai', nyquest: 'nyquest', local: 'local' };
+  openai: 'openai', gpt: 'openai', chatgpt: 'openai', anthropic: 'anthropic', grok: 'xai', xai: 'xai', 'gemini api': 'googleai', googleai: 'googleai', nyquest: 'nyquest', local: 'local' };
 const HELP = ['Nyquest Maxwell tasks from Telegram',
   'Send any message to give it to the assistant in your Telegram chat in Nyquest Maxwell.',
   '/new [task] start a fresh Telegram chat (same assistant and project)',
-  '/use codex|claude|antigravity|openai|anthropic|grok|nyquest|local',
+  '/use codex|claude|antigravity|openai|anthropic|grok|googleai|nyquest|local',
   '/status what is running and waiting',
   '/inbox what needs you in Nyquest Maxwell',
   '/last send the last reply again',
