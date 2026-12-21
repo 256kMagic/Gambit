@@ -23,12 +23,14 @@ app.whenReady().then(async () => {
   web.session.webRequest.onBeforeRequest((req, done) => done({ cancel: !req.url.startsWith('file:') }));
   const node = path.join(process.env.ProgramFiles, 'nodejs', 'node.exe');
   const host = { blank: dir, view: () => ({ chat: { folder: '' } }),
-    cli: { discover: async () => ({ codex: { available: true, path: node } }) } };
-  const writes = [];
+    cli: { discover: async () => ({ codex: { available: true, path: node }, grok: { available: true, path: node } }) } };
+  const writes = [], launches = [];
   attachNative(win, host, require('electron'), () => ({
     spawn(file, args, options) {
-      assert.equal(file, node);
-      assert.deepEqual(args, []);
+      launches.push({ file, args });
+      // PowerShell is replaced by the same offline echo. Nothing else runs.
+      if (/powershell\.exe$/i.test(file)) assert.deepEqual(args, ['-NoLogo']);
+      else { assert.equal(file, node); assert.deepEqual(args, []); }
       const child = pty.spawn(node, ['-e', "process.stdout.write('READY');process.stdin.once('data',s=>{console.log('ECHO:'+s);process.exit()})"],
         { ...options, env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP } });
       const write = child.write.bind(child);
@@ -82,6 +84,36 @@ app.whenReady().then(async () => {
   assert.ok(await run("document.querySelector('.nt-prefill').hidden"));
   await run("document.querySelector('.nt-close').click()");
   await until("!document.querySelector('dialog.native-terminal')");
+  // The PowerShell console: no CLI actions or handoff, and selections go to the message.
+  await run("window.openTerminal('powershell')");
+  await until("document.querySelector('.xterm-rows').textContent.includes('READY')");
+  assert.match(launches.at(-1).file, /\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/i);
+  assert.equal(await run("document.querySelector('#native-title').textContent"), 'PowerShell');
+  assert.ok(await run("document.querySelector('.nt-actions').hidden && document.querySelector('.nt-handoff').hidden"));
+  assert.equal(await run("document.querySelector('.nt-tochat').textContent"), 'Add selection to message');
+  assert.match(await run("document.querySelector('.nt-note').textContent"), /Commands run as you/);
+  // A real double-click selects READY, which goes to the message as a code block.
+  const at = await run(`(() => {const r=document.querySelector('.xterm-rows > div').getBoundingClientRect();
+    return {x:Math.round(r.left+12),y:Math.round(r.top+r.height/2)};})()`);
+  await run("document.getElementById('message').value='See this:'");
+  for (const type of ['mouseDown', 'mouseUp']) web.sendInputEvent({ type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+  for (const type of ['mouseDown', 'mouseUp']) web.sendInputEvent({ type, x: at.x, y: at.y, button: 'left', clickCount: 2 });
+  await until("!document.querySelector('.nt-tochat').disabled");
+  await run("document.querySelector('.nt-tochat').click()");
+  assert.equal(await run("document.getElementById('message').value"), 'See this:\n\n```text\nREADY\n```\n');
+  assert.equal(await run("document.querySelector('.nt-tochat').textContent"), 'Added to message');
+  await run("document.querySelector('.nt-close').click()");
+  await until("!document.querySelector('dialog.native-terminal')");
+  // Grok Build opens its own CLI. Before 0.62.0 the button did nothing.
+  await run("window.openTerminal('grok')");
+  await until("document.querySelector('.xterm-rows').textContent.includes('READY')");
+  assert.equal(launches.at(-1).file, node);
+  assert.equal(await run("document.querySelector('#native-title').textContent"), 'Grok Build terminal');
+  assert.ok(await run("document.querySelector('.nt-actions').hidden && !document.querySelector('.nt-handoff').hidden"));
+  await run("document.querySelector('.nt-close').click()");
+  await until("!document.querySelector('dialog.native-terminal')");
+  assert.ok(writes.every(t=>!t.includes('Synthetic')));
+  console.log('PowerShell console and Grok Build terminal passed.');
   console.log('CLI tool draft, manual-only hints, no automatic Enter, manual paste, echo, stop and close passed.');
   app.exit(0);
 }).catch(e => { console.error(e); app.exit(1); });

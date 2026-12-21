@@ -1552,6 +1552,7 @@ async function act(op,arg='') {
     case 'terminal':
       if(!state.connections[id].available)return setup(id);
       return window.openTerminal(id);
+    case 'powershell':return window.openTerminal('powershell');
   }
 }
 async function invoke(op,arg) {
@@ -1643,6 +1644,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='o'){e.preventDefault();invoke('files');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='g'){e.preventDefault();invoke('swarm');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();invoke('library');return;}
+  if(e.ctrlKey&&!e.shiftKey&&e.code==='Backquote'){e.preventDefault();invoke('powershell');return;}
   if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'palette':'new');}
   if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke(state?.running&&!state.exclusive&&!swarmActive()?'queueSend':'send');}
 });

@@ -17,7 +17,7 @@
 
 ![Nyquest Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Nyquest Maxwell 0.61.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Nyquest Maxwell 0.62.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Gambit is now Nyquest Maxwell.** Same app, new name and logo. Updating from Gambit keeps your chats, settings, projects and shortcuts. See [Coming from Gambit](#coming-from-gambit).
 
@@ -60,6 +60,8 @@ No project is needed, and Nyquest Maxwell remembers your team. See [Projects and
 - **[Browser](WEB-TOOLS.md)**: Google, ChatGPT, Claude and other sites in tabs, each in its own private session.
 - **[Create](Google-Media.md)**: make images, video and music with Google's models from a chat.
 - **[Open files](FILES.md)** (**Ctrl + O**): read PDFs, Word files and audiobooks, and attach the parts you need.
+- **Terminal**: the icon beside Send opens Codex, Claude Code, Antigravity or Grok Build in its own interactive terminal.
+- **PowerShell** (**Ctrl + `**): a console in the chat's project folder. Select output and add it to your message.
 - **Preview**: open your local dev server from a reply and attach a screenshot of it.
 - **Voice input**: speak instead of typing, recognized by Windows on this PC.
 - **Maths and diagrams**: formulas and Mermaid diagrams are drawn in replies.

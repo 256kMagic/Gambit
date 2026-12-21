@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.62.0** — **Built-in console.** Setup now installs the terminal (the x64 runtime, about 2.6 MB, inside the app folder), so the terminal icon beside Send works in the installed app, not only the ZIP. **Grok Build** opens in the terminal too. **PowerShell** (**Ctrl + `**, or **Ctrl + K** → *Open PowerShell*) opens Windows PowerShell from the system folder in the chat's project folder, without Nyquest Maxwell's own variables; select output and choose **Add selection to message** to put it in the message box as a code block. The uninstaller now also removes empty folders inside the app folder.
+
 **New in 0.61.0** — **Codex Cloud changes, brought home.** **Bring Codex Cloud changes here** gets a Codex Cloud task's diff with `codex cloud diff`, lists the files, and applies it only when you choose **Apply**, as a new turn with a snapshot, so **Undo** works as for local replies. Unsafe paths, symbolic links and submodules are refused. This completes the [second parity pass](PLATFORM-PARITY.md#second-pass-checked-2026-12-20-after-0560).
 
 **New in 0.60.0** — **Antigravity pictures.** Pictures attached in an Antigravity chat go to Antigravity as ACP image blocks when `agy` says it accepts them, so all four coding assistants can now see pictures. Without per-command review the chat's access decides Antigravity's requests as in print mode (reads, and edits at Project edits, inside the project), commands are refused, and a note names any that did not run.

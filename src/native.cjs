@@ -10,9 +10,36 @@ function size({ cols, rows }) {
     Number.isInteger(rows) && rows >= 1 && rows <= 250;
 }
 
-function loadPty(packaged) {
-  const base = packaged ? path.resolve(path.dirname(process.execPath), '../tools') : path.resolve(__dirname, '../dist/tools');
-  return require(path.join(base, 'node_modules', 'node-pty'));
+// Setup (0.62.0 and later) installs the runtime in app\terminal next to the
+// executable. The portable ZIP keeps it in tools beside the app folder.
+function ptyDirs(packaged, exe = process.execPath) {
+  const dirs = packaged ? [path.resolve(path.dirname(exe), 'terminal'), path.resolve(path.dirname(exe), '../tools')]
+    : [path.resolve(__dirname, '../dist/tools')];
+  return dirs.map(base => path.join(base, 'node_modules', 'node-pty'));
+}
+
+function loadPty(packaged, exe = process.execPath, exists = require('node:fs').existsSync) {
+  const dir = ptyDirs(packaged, exe).find(d => exists(path.join(d, 'package.json')));
+  if (!dir) throw Object.assign(Error('Terminal runtime missing.'), { code: 'NO_PTY' });
+  return require(dir);
+}
+
+// PowerShell is the one shell. Only the host picks it: Windows PowerShell from
+// the system folder, never a name looked up on PATH.
+function powershell(env = process.env) {
+  const root = env.SystemRoot || env.SYSTEMROOT || '';
+  if (!/^[a-z]:\\[^"<>|?*]*$/i.test(root)) return '';
+  return path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+}
+
+// A plain shell sees what a normal PowerShell window would, without
+// Nyquest Maxwell's own settings, tokens or Electron variables.
+function shellEnv(env = process.env) {
+  const out = { ...env };
+  for (const key of Object.keys(out)) {
+    if (/^(ELECTRON_|NODE_OPTIONS$|NYQUEST_|LOCAL_API_KEY$|RELAY_|CODEX_APP_|CODEX_THREAD_ID$|CODEX_SESSION_ID$|CODEX_TOOL_CALL_ID$|NO_COLOR$)/i.test(key)) delete out[key];
+  }
+  return out;
 }
 
 // One foreground session per window. Only the host supplies a working folder
@@ -31,32 +58,39 @@ function attachNative(win, host, electron = require('electron'), load = loadPty)
     if (owner === session && !web.isDestroyed()) web.send('relay:terminal-output', { token: owner.token, ...event });
   }
   async function start(data) {
+    const shell = data.id === 'powershell';
     if (session || host.active || host.lock) return { error: 'Finish the current task first.' };
     const { id } = data;
-    if (!['codex', 'claude', 'antigravity', 'grok'].includes(id) || !size(data)) return { error: 'Choose an installed CLI.' };
+    if (!['codex', 'claude', 'antigravity', 'grok', 'powershell'].includes(id) || !size(data)) return { error: 'Choose an installed CLI.' };
     const owner = { token: randomUUID() };
     session = owner;
     try {
       const view = host.view();
       const cwd = view.chat.folder || host.blank;
       if (!path.isAbsolute(cwd) || /^[\\/]{2}/.test(cwd) || !(await fs.stat(cwd)).isDirectory()) throw Error();
-      const cli = (await host.cli.discover())[id];
+      const cli = shell ? { available: !!powershell(), path: powershell() } : (await host.cli.discover())[id];
       if (session !== owner || web.isDestroyed() || host.active) throw Error();
       if (!cli?.available || !path.isAbsolute(cli.path) || !/\.exe$/i.test(cli.path)) {
         session = null;
-        return { error: 'CLI unavailable. Check Connections.' };
+        return { error: shell ? 'Windows PowerShell was not found on this PC.' : 'CLI unavailable. Check Connections.' };
       }
-      const env = { ...childEnv(id, view.configs?.[id]?.effort), TERM: 'xterm-256color', COLORTERM: 'truecolor' };
+      const env = { ...(shell ? shellEnv() : childEnv(id, view.configs?.[id]?.effort)), TERM: 'xterm-256color', COLORTERM: 'truecolor' };
       delete env.NO_COLOR;
       // Only persisted, validated options can influence the interactive client.
-      const saved = view.configs?.[id];
+      const saved = shell ? undefined : view.configs?.[id];
       let args;
-      try { args = saved ? cliModelArgs(id, saved.model, saved.effort) : []; }
+      try { args = shell ? ['-NoLogo'] : saved ? cliModelArgs(id, saved.model, saved.effort) : []; }
       catch {
         session = null;
         return { error: 'Check the selected model and reasoning level, then reopen the terminal.' };
       }
-      const pty = owner.pty = load(app.isPackaged).spawn(cli.path, args, {
+      let runtime;
+      try { runtime = load(app.isPackaged); }
+      catch {
+        session = null;
+        return { error: 'The terminal runtime is not installed. Update with Setup 0.62.0 or later, or keep the tools folder next to a portable copy.' };
+      }
+      const pty = owner.pty = runtime.spawn(cli.path, args, {
         // The pinned Windows runtime includes conpty.dll. Using it avoids
         // the system backend's console reattachment race on manual stop.
         name: 'xterm-256color', cwd, cols: data.cols, rows: data.rows, env, useConpty: true, useConptyDll: true
@@ -108,4 +142,4 @@ function attachNative(win, host, electron = require('electron'), load = loadPty)
   });
 }
 
-module.exports = { attachNative, loadPty };
+module.exports = { attachNative, loadPty, ptyDirs, powershell, shellEnv };

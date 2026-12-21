@@ -268,7 +268,9 @@ Choose **Scheduled** in the sidebar, then **New task**. Give it a name and a pro
 
 ## Native tools and websites
 
-The terminal icon beside Send opens an interactive native CLI inside Nyquest Maxwell. That session uses the CLI's normal permissions, independent of Nyquest Maxwell's shared-chat access level. Use **Review handoff** to inspect the text before pasting. Shift-drag over an answer and choose **Add selection to chat**. Confirm the question and edited response before saving. Close the terminal when done.
+The terminal icon beside Send opens an interactive native CLI inside Nyquest Maxwell. That session uses the CLI's normal permissions, independent of Nyquest Maxwell's shared-chat access level. Use **Review handoff** to inspect the text before pasting. Shift-drag over an answer and choose **Add selection to chat**. Confirm the question and edited response before saving. Close the terminal when done. Codex, Claude Code, Antigravity and Grok Build each have a terminal. Setup installs the terminal from 0.62.0; earlier installers left it out.
+
+**PowerShell** (**Ctrl + `**, or **Ctrl + K** → *Open PowerShell*) opens Windows PowerShell in the chat's project folder, or in Nyquest Maxwell's work folder without one. It is your own console: commands run as you, with your usual environment, and no assistant can type into it. Select some output and choose **Add selection to message** to put it in the message box as a code block, then send it when ready. PowerShell opens between replies, not while one is running.
 
 **Browser** opens supported provider pages in up to 12 tabs. Click **+** to find another tool. In **Project**, edit the local prompt or preview a handoff, copy it and paste it into the page. Choose **Add reply** to review and save a reply or result. **Chat** hides the pages while work continues. Each provider has its own sign-in session. The trash button clears all tabs for that provider after a second click. Some sign-ins need a regular browser. See [browser controls and limits](../WEB-TOOLS.md).
 

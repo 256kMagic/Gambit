@@ -1,10 +1,10 @@
 NYQUEST MAXWELL FOR WINDOWS   /   SECOND PC TEST
 =================================================
 
-For the v0.61.0 installer, close Nyquest Maxwell, run Nyquest-Maxwell-Setup-0.61.0-x64.exe,
+For the v0.62.0 installer, close Nyquest Maxwell, run Nyquest-Maxwell-Setup-0.62.0-x64.exe,
 and open Nyquest Maxwell from Start. Right-click a reply to copy it, then select
-part of it and right-click Copy. Continue at step 3. The terminal and
-bundled media tools are optional and omitted from this installer.
+part of it and right-click Copy. Continue at step 3. The installer includes
+the terminal; bundled media tools are optional and omitted from it.
 
 1. Extract the entire ZIP into a new local folder on a Windows x64 PC.
    Keep Nyquest Maxwell and tools together. This test build is unsigned. If Windows

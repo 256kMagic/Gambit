@@ -6,7 +6,7 @@ const { EventEmitter, once } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { attachNative, loadPty } = require('../src/native.cjs');
+const { attachNative, loadPty, ptyDirs, powershell, shellEnv } = require('../src/native.cjs');
 
 const request = { id: 'codex', cols: 100, rows: 30 };
 
@@ -98,7 +98,7 @@ test('only validated, saved model settings reach native launch, without automati
 test('native IPC only runs an approved provider with host-selected trusted parameters', async () => {
   const { host, send, calls, win, handlers } = dummy();
   await assert.rejects(send('start', request, {}), /origin/);
-  assert.ok((await send('start', { ...request, id: 'powershell' })).error);
+  assert.ok((await send('start', { ...request, id: 'cmd' })).error);
   assert.ok((await send('start', { ...request, rows: -1 })).error);
   host.active = true;
   assert.ok((await send('start', request)).error);
@@ -166,4 +166,78 @@ test('Windows ConPTY round trip with a synthetic offline echo process', { skip: 
   await send('write', { token, text: 'RELAY123\r' });
   assert.equal((await exit)[0].exitCode, 0);
   assert.match(output, /ECHO:RELAY123/);
+});
+
+test('Setup installs the runtime next to the app; a portable copy keeps it in tools', () => {
+  const exe = 'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\app\\Gambit.exe';
+  assert.deepEqual(ptyDirs(true, exe), [
+    'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\app\\terminal\\node_modules\\node-pty',
+    'C:\\Users\\a\\AppData\\Local\\Programs\\Gambit\\tools\\node_modules\\node-pty']);
+  assert.equal(ptyDirs(false).length, 1);
+  assert.throws(() => loadPty(true, exe, () => false), e => e.code === 'NO_PTY');
+  const seen = [];
+  assert.throws(() => loadPty(true, exe, file => { seen.push(file); return false; }));
+  assert.ok(seen[0].includes('\\app\\terminal\\'), 'the installed runtime is tried first');
+});
+
+test('PowerShell comes from the system folder, never PATH, and drops Nyquest Maxwell variables', () => {
+  assert.equal(powershell({ SystemRoot: 'C:\\Windows' }), 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+  assert.equal(powershell({ SystemRoot: '\\\\server\\share' }), '');
+  assert.equal(powershell({ SystemRoot: 'Windows' }), '');
+  assert.equal(powershell({}), '');
+  const env = shellEnv({ PATH: 'p', OPENAI_API_KEY: 'mine', NYQUEST_PAT: 'x', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', RELAY_X: '1', NO_COLOR: '1' });
+  assert.deepEqual(env, { PATH: 'p', OPENAI_API_KEY: 'mine' });
+});
+
+test('the PowerShell console starts in the chat folder without CLI settings or input', async () => {
+  const { host, send, calls, win } = dummy();
+  host.view = () => ({ chat: { folder: '' }, configs: { codex: { model: 'gpt-6.3-astra', effort: 'high' } } });
+  host.cli.discover = async () => { throw Error('A shell must not look up CLIs.'); };
+  const result = await send('start', { ...request, id: 'powershell', model: 'x', args: ['-Command', 'bad'] });
+  assert.ok(result.token, result.error);
+  assert.equal(result.model, '');
+  assert.equal(result.effort, '');
+  const [p] = calls;
+  assert.equal(p.file, powershell());
+  assert.deepEqual(p.args, ['-NoLogo']);
+  assert.equal(p.options.cwd, host.blank);
+  assert.equal(p.options.env.NYQUEST_PAT, undefined);
+  assert.equal(p.options.env.TERM, 'xterm-256color');
+  assert.equal(p.input, undefined);
+  host.active = true;
+  await send('stop', { token: result.token });
+  assert.match((await send('start', { ...request, id: 'powershell' })).error, /current task/);
+  win.emit('closed');
+});
+
+test('a missing runtime explains how to get the terminal', async () => {
+  const h = harness(() => { throw Object.assign(Error('gone'), { code: 'NO_PTY' }); });
+  const result = await h.send('start', { ...request, id: 'powershell' });
+  assert.match(result.error, /terminal runtime is not installed/);
+  assert.ok((await h.send('start', { ...request, id: 'powershell' })).error, 'a new attempt is allowed and reports the same');
+  h.win.emit('closed');
+});
+
+test('the trimmed runtime Setup installs runs a ConPTY session from app\\terminal', { skip: !live, timeout: 20000 }, async t => {
+  const { runtimeFiles } = require('../tools/terminal-runtime.cjs');
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'maxwell-installed-'));
+  const app = path.join(root, 'app');
+  for (const f of runtimeFiles(path.join(__dirname, '../dist/tools/node_modules/node-pty'))) {
+    fs.mkdirSync(path.dirname(path.join(app, f.rel)), { recursive: true });
+    fs.copyFileSync(f.src, path.join(app, f.rel));
+  }
+  const pty = loadPty(true, path.join(app, 'Gambit.exe'));
+  const child = pty.spawn(node, ['-e', "process.stdout.write('READY');process.stdin.once('data',s=>{console.log('ECHO:'+s);process.exit()})"],
+    { cols: 80, rows: 24, cwd: root, env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP }, useConpty: true, useConptyDll: true });
+  let output = '';
+  const done = new Promise(resolve => child.onExit(resolve));
+  child.onData(text => {
+    output += text;
+    if (output.includes('READY') && !output.includes('SENT')) { output += 'SENT'; child.write('TRIM42\r'); }
+  });
+  assert.equal((await done).exitCode, 0);
+  assert.match(output, /ECHO:TRIM42/);
+  child._agent?._conoutSocketWorker?.dispose?.();
+  child._agent?.inSocket?.destroy?.();
+  t.after(() => { try { fs.rmSync(root, { recursive: true, force: true }); } catch { /* conpty.dll may stay loaded */ } });
 });

@@ -10,6 +10,10 @@ Use **Tool library** and select **Terminal**. Search for a task such as “revie
 4. To work with an existing native conversation, select **Resume** first. Open the tool dropdown again once that conversation is active. Saved histories, queues and context belong to the selected provider.
 5. Use the provider’s exit action to finish normally. **Stop** ends the foreground terminal and keeps its output visible for copying. **Stop & close** closes it too. Check detached jobs, remote tasks and schedules separately in the provider.
 
+Grok Build opens in the same terminal. Its commands are not in the catalog yet, so type `/` to see them.
+
+For a plain console, press **Ctrl + `** or choose **Ctrl + K** → *Open PowerShell*. It starts Windows PowerShell in the chat's project folder, without CLI tools or handoffs. **Add selection to message** puts selected output in the message box as a code block.
+
 ## Carry work across providers
 
 Use **Review handoff** inside the terminal to see the context and draft from the current shared conversation. **Paste text** opens an empty review box for custom text. Check any private information and line breaks before pasting. A multiline paste can execute immediately. Avoid pasting into sign-in dialogs.

@@ -30,7 +30,7 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
 !define MUI_ICON "${payload}\Gambit.ico"
 !define MUI_UNICON "${payload}\Gambit.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install or update Nyquest Maxwell ${version}"
-!define MUI_WELCOMEPAGE_TEXT "Close Nyquest Maxwell first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. This build omits the integrated terminal and bundled media tools.$\r$\n$\r$\n${extra}Choose Install to continue."
+!define MUI_WELCOMEPAGE_TEXT "Close Nyquest Maxwell first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. The integrated terminal is included. Bundled media tools are optional and not included.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 ; Nyquest Maxwell's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
 ; only the progress page, which closes by itself. Nyquest Maxwell reopens afterwards.

@@ -21,6 +21,9 @@ function filesAt(dir, prefix = '') {
   });
 }
 const files = filesAt(payload).sort();
+// From 0.62.0 Setup also installs the pinned terminal runtime inside the app
+// folder, so updates back it up and the uninstaller removes it with the app.
+const terminal = require('./terminal-runtime.cjs').runtimeFiles(path.join(dist, 'tools', 'node_modules', 'node-pty'));
 const expected = filesAt(runtime).filter(f => f !== 'electron.exe' && !f.startsWith('resources\\'));
 expected.push('Gambit.exe', 'Gambit.ico', 'resources\\app.asar');
 for (const theme of Object.keys(require('../src/appearance.cjs').colors)) expected.push('marks\\'+theme+'.ico');
@@ -49,6 +52,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.62.0': 'The terminal is included, with a PowerShell console and Grok Build. ',
   '0.61.0': 'Codex Cloud changes brought into the project with Undo. ',
   '0.60.0': 'Antigravity reads pictures over ACP. ',
   '0.59.0': 'Claude web fetch, Gemini URL context, Grok X Search and code. ',
@@ -97,21 +101,22 @@ const extra = {
   '0.21.0': 'Spending estimates and dollar limits. ',
   '0.20.2': 'Close and update waits for Nyquest Maxwell to close fully. ',
 }[version] || '';
-const sizeKiB = Math.ceil(files.reduce((n,f)=>n+fs.statSync(path.join(payload,f)).size,0)/1024);
+const entries = [...files.map(rel => ({ rel, src: path.join(payload, rel) })), ...terminal];
+const sizeKiB = Math.ceil(entries.reduce((n,f)=>n+fs.statSync(f.src).size,0)/1024);
 const defines = {version, output, plugins, payload, targetExe, targetAsar, sizeKiB, extra};
-const add = [], remove = [], dirs = new Set();
+const add = [], remove = [];
 let currentDir;
-for (const file of files) {
-  const dir = path.dirname(file);
+for (const { rel, src } of entries) {
+  const dir = path.dirname(rel);
   if (currentDir !== dir) {
     currentDir = dir;
-    dirs.add(dir);
     add.push('SetOutPath "' + path.join('$PLUGINSDIR','app',dir) + '"');
   }
-  add.push('File "'+path.join(payload,file)+'"');
-  remove.push('Delete "'+path.join('$INSTDIR','app',file)+'"');
+  assert(!/[$"\r\n]/.test(src), src);
+  add.push('File "'+src+'"');
+  remove.push('Delete "'+path.join('$INSTDIR','app',rel)+'"');
 }
-for (const dir of [...dirs].reverse()) remove.push('RMDir "'+path.join('$INSTDIR','app',dir)+'"');
+for (const dir of require('./terminal-runtime.cjs').folders(entries.map(e => e.rel))) remove.push('RMDir "'+path.join('$INSTDIR','app',dir)+'"');
 fs.mkdirSync(stage,{recursive:true});
 fs.mkdirSync(path.dirname(output),{recursive:true});
 function write(name,lines) {
@@ -124,4 +129,4 @@ write('release.nsh',Object.entries(defines).map(([key,value])=>{
 write('payload.nsh',add);
 write('installed-files.nsh',remove);
 fs.copyFileSync(path.join(__dirname,'installer.nsi'),path.join(stage,'installer.nsi'));
-console.log({stage, version, targetExe, targetAsar, files:files.length, sizeKiB});
+console.log({stage, version, targetExe, targetAsar, files:entries.length, terminal:terminal.length, sizeKiB});

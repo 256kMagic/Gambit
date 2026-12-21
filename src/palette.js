@@ -15,7 +15,7 @@ const paletteUI=(()=>{
     ['spending','usage','Spending','cost money budget dollars'],['prefs','settings','Settings','preferences options'],
     ['themes','theme','Themes','appearance colours dark light'],['telegram','chat','Telegram','phone approvals tasks bot'],
     ['updates','sync','Updates','new version install'],['connect','plug','Connections','api keys sign in install'],
-    ['extensions','box','Plugins & MCP','tools skills servers'],['sites','globe','Browser','websites chatgpt claude gemini'],
+    ['extensions','box','Plugins & MCP','tools skills servers'],['sites','globe','Browser','websites chatgpt claude gemini'],['powershell','terminal','Open PowerShell','console shell command prompt cmd terminal'],
     ['library','grid','Tool library','native tools'],['studio','spark','Create','media image video music'],
     ['import','import','Import chat','export transcript'],['diagnostics','info','Diagnostics','logs errors'],
     ['whatsNew','book',"What’s new",'release notes changes'],['guide','book','How handoffs work','help guide'],

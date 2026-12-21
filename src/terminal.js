@@ -2,12 +2,15 @@
 
 // The native UI has its own session. Nothing here writes the chat database.
 (() => {
-  const names = { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity' };
+  const names = { codex: 'Codex', claude: 'Claude Code', antigravity: 'Antigravity', grok: 'Grok Build', powershell: 'PowerShell' };
   let active;
   window.relay.onTerminal(event => active?.receive(event));
 
   window.openTerminal = async (id, tool, extension='') => {
     if (active || !Object.hasOwn(names, id)) return;
+    // PowerShell is a plain console: no CLI actions, handoffs or extensions.
+    const shell = id === 'powershell';
+    if (shell && (tool || extension)) throw Error('PowerShell has no CLI tools.');
     if(extension&&!/^(?:plugin|skill|MCP server) [a-z0-9_.@-]+(?: from [a-z0-9_.@-]+)?$/i.test(extension))
       throw Error('Select an extension from the provider list.');
     const options = cliTools.filter(item => item.id === id);
@@ -50,7 +53,13 @@
     const get = name => dialog.querySelector('.nt-' + name);
     const state = get('state'), review = get('review'), input = dialog.querySelector('textarea');
     get('handoff').disabled=true;
-    dialog.querySelector('strong').textContent = names[id] + ' terminal';
+    dialog.querySelector('strong').textContent = shell ? 'PowerShell' : names[id] + ' terminal';
+    if (shell || !options.length) get('actions').hidden = true;
+    if (shell) {
+      get('handoff').hidden = true;
+      get('tochat').textContent = 'Add selection to message';
+      get('note').querySelector('span').innerHTML = '<b>Your PowerShell.</b> Commands run as you in this folder. Nothing reaches an assistant unless you add it to the message.';
+    }
     const terminal = new window.Terminal({
       cursorBlink: true, fontSize: 15, scrollback: 10000, fontFamily: 'Cascadia Mono, Consolas, monospace',
       theme: { background: '#111522', foreground: '#e6eaf6', cursor: '#f9dead', selectionBackground: '#6676aa99' },
@@ -152,6 +161,15 @@
       const selection = terminal.getSelection().trim();
       if (!selection) return;
       if (selection.length>100000) { state.textContent='Select a shorter reply.';return; }
+      if (shell) {
+        const box=document.getElementById('message');
+        if (!box) return;
+        box.value=(box.value.trim()?box.value.replace(/\s+$/,'')+'\n\n':'')+'```text\n'+selection.replace(/```/g,'\u02cb\u02cb\u02cb')+'\n```\n';
+        box.dispatchEvent(new Event('input',{bubbles:true}));
+        get('tochat').textContent='Added to message';
+        setTimeout(()=>{get('tochat').textContent='Add selection to message';},1400);
+        return;
+      }
       try {
         await act('manual');
         document.getElementById('manualA').value=selection;

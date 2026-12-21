@@ -1,6 +1,6 @@
 # Build Nyquest Maxwell on Windows
 
-The local v0.61.0 installer brings Codex Cloud changes into the project with Undo, completing the second platform parity pass, and includes 0.50.0 to 0.60.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.61.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.61.0-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
+The local v0.62.0 installer installs the terminal with a PowerShell console and Grok Build, and includes 0.50.0 to 0.61.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.62.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.62.0-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/Nyquest-ai/nyquest-maxwell/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
@@ -26,7 +26,7 @@ npm.cmd run build
 if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 ~~~
 
-Open `dist\Gambit\Gambit.exe`. The build validates the application archive byte by byte. Keep `dist\Gambit` next to `dist\tools`. The second lockfile installs the Windows node-pty runtime for optional interactive terminal sessions. Allow GitHub downloads during the first build so Electron can fetch its runtime.
+Open `dist\Gambit\Gambit.exe`. The build validates the application archive byte by byte. Keep `dist\Gambit` next to `dist\tools`. The second lockfile installs the Windows node-pty runtime for interactive terminal sessions. From 0.62.0, `tools\prepare-installer.cjs` also copies the x64 runtime files (about 2.6 MB, no sources or debug symbols) into Setup, which installs them under `app\terminal`. Allow GitHub downloads during the first build so Electron can fetch its runtime.
 
 To create the portable ZIP after a fresh source build, run `& .\tools\package-windows.ps1`. This writes a versioned archive and SHA-256 file under `dist\release`. It verifies the extracted file hashes and refuses to overwrite a previous archive. Use a fresh build directory without user files or logs.
 
