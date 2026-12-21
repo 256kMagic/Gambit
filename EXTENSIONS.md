@@ -96,6 +96,22 @@ Maxwell applies the chat's [agent access level](docs/GUIDE.md#agent-access) to l
 
 Select up to 64 tools with a combined definition size of 256 KiB. Additional model requests can consume quota. Maxwell allows four rounds per message with one call per text round or up to eight calls total for native API requests. Shared tools are excluded from automated swarms, planning and media jobs.
 
+## Starter servers
+
+Under **Shared MCP**, **Starter servers** lists common servers. **Set up** fills in the Add server form with a pinned version of the server. Check the form and choose **Save connection**. **Connect** then shows the program and arguments and asks before anything runs, and you approve each tool call as usual. Nothing is downloaded until you connect.
+
+| Server | What it does | Needs |
+|---|---|---|
+| Files | Read, search and edit files inside the chat's project folder only | Node.js 24 or later in Program Files, a project folder |
+| Git | Status, diffs, log and commits in the chat's project repository | uv, a project folder |
+| Fetch | Fetch a web page and return it as Markdown | uv |
+| GitHub | Repositories, issues and pull requests, read only | A GitHub personal access token |
+| Memory | A small knowledge graph saved as plain text in Maxwell's profile folder (`mcp-memory\memory.jsonl`) | Node.js 24 or later |
+| Sequential thinking | A step-by-step thinking tool for long problems | Node.js 24 or later |
+| Time | The current time and time zone conversions | uv |
+
+Node.js servers run the official `@modelcontextprotocol` package through the npx that comes with Node.js. Maxwell uses Node.js from `C:\Program Files\nodejs` only. Python servers run through `uvx`, found in uv's own install folders (`%USERPROFILE%\.local\bin`, WinGet or Cargo), never through PATH. Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/), or choose `uvx.exe` with **Browse**. For GitHub, the `/readonly` address offers read tools only. Remove `/readonly` from the URL to allow changes. A starter disappears from the list once you save a server with its name.
+
 ## Bring your own server
 
 - **Streamable HTTP** accepts HTTPS or loopback HTTP. Use the dedicated bearer token, X-API-Key or X-Goog-Api-Key field. URLs with credentials, query strings or fragments are rejected. Use the provider's native manager for browser OAuth or other authentication.

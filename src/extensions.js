@@ -30,6 +30,8 @@ const extensionUI = (() => {
   const pill=(text,good=false)=>'<small class="exPill'+(good?' good':'')+'">'+esc(text)+'</small>';
   const head=(name,body='')=>'<div class="exHead"><h3>'+esc(name)+'</h3>'+body+'</div>';
   const line=(name,info,buttons,ico='box')=>'<div class="exRow"><span class="exMark">'+icon(ico,18)+'</span><div class="exName"><b>'+esc(name)+'</b><small>'+esc(info)+'</small></div><div class="exActions">'+buttons+'</div></div>';
+  // Starter servers (0.66) come from src/mcp-presets.cjs once per window.
+  let starters=null;
   let id,tab,uuid,data,rows=[],query='',page=0,server,group,item,editing,request,run=0,selected=[],cachedCatalog=false,shareSelection=false;
   const shareWith='Codex, Claude and Antigravity';
   const sharedBadge=s=>s.shared?'<small class="exShared">'+icon('branch',13)+esc(s.borrowed?'Shared by '+title(s.owner):'Shared with 3')+'</small>':'';
@@ -220,9 +222,16 @@ const extensionUI = (() => {
           (r.native?'':actionBtn('remove','Remove',i,'danger')),'plug');
     };
     const presets=examples.map((x,i)=>rows.some(r=>r.target===x.url)?'':actionBtn('preset',esc(x.name),i,'outline','book')).join('');
+    if(!starters){
+      starters=[];
+      rpc('presets').then(list=>{starters=list;if(modalOpen()&&tab==='shared'&&!server&&!editing&&!$('#exTransport'))shared();}).catch(()=>{starters=null;});
+    }
+    const starting=starters.filter(s=>!rows.some(r=>r.name.toLowerCase()===s.name.toLowerCase()));
     frame(head('Shared MCP · '+rows.length,actionBtn('add','Add server','','primary','plus'))+'<p>'+esc(intro)+'</p>'+
       (rows.length?rows.map(card).join(''):empty('Connect your first server','Use a local program through stdio or a remote Streamable HTTP endpoint. Explore tools, resources and prompts before sharing them.'))+
       (presets?'<div class="row"><small>Documentation servers</small>'+presets+'</div>':'')+
+      (starting.length?'<div class="exStarters"><h4>Starter servers</h4><p>Set up fills in the server form for you to check and save. Connecting asks before the program runs, and you approve each tool call.</p>'+
+        starting.map(s=>line(s.name,s.about+' · '+s.runtime,actionBtn('starter','Set up',s.id,'outline','plus'),'plug')).join('')+'</div>':'')+
       hint('Maxwell remembers your tools on this PC. Reconnect after restarting to restore matching tools. You review every model-requested call. Shared tools stay out of swarms and media jobs.'));
   }
   async function onlineCatalog(){
@@ -464,6 +473,20 @@ const extensionUI = (() => {
         $('#exAuth').value=examples[Number(arg)].auth||'bearer';authUI();
         return;
       case 'ext:add':return form('save');
+      case 'ext:starter':{
+        const preset=await rpc('preset',{preset:arg});
+        form('save');
+        $('#exName').value=preset.name;
+        $('#exTransport').value=preset.config.transport;transportUI();
+        if(preset.config.transport==='stdio'){
+          $('#exCommand').value=preset.config.command;
+          $('#exArguments').value=JSON.stringify(preset.config.args,null,1);
+          $('#exEnvironment').value=JSON.stringify(preset.config.env||{});
+          $('#exCwd').value=preset.config.cwd||'';
+        }else{$('#exURL').value=preset.config.url;$('#exAuth').value=preset.config.auth||'bearer';authUI();}
+        $('.exPane .exHead')?.insertAdjacentHTML('afterend',hint(preset.note));
+        return;
+      }
       case 'ext:submit':{
         const name=val('Name');
         if(!name)throw Error('Enter a name or source first.');

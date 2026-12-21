@@ -7,6 +7,7 @@ const { McpClient, validateConfig } = require('./mcp-client.cjs');
 const colabUsage = require('./colab-usage.cjs');
 const { assess: assessRisk, label: riskLabel } = require('./command-risk.cjs');
 const vendor = require('./vendor-extensions.cjs');
+const presets = require('./mcp-presets.cjs');
 const builtins = [
   {name:'verification',title:'Verify with tools',text:'Check the requested fact with an appropriate available tool. First give the requested answer, including any exact value the user requested from the tool. Then, only if a tool result supports the answer, add the exact closing line "Maxwell verified". Never give the closing line alone. If verification fails, explain what could not be checked.'},
   {name:'brief',title:'Project brief',text:'Summarize the current project in four short sections covering purpose, decisions, open questions and the next action. Use only evidence supplied by the user and project. Identify any missing information.'},
@@ -526,6 +527,9 @@ class Extensions {
     }
     if(action==='list')return this.list(id);
     if(action==='browse')return this.host.dialog.executable();
+    // Starter servers only fill in the Add server form; saving and connecting are reviewed as usual.
+    if(action==='presets')return presets.catalog();
+    if(action==='preset')return presets.resolvePreset(data.preset,{folder:this.chat.folder||'',work:this.host.blank,profile:this.host.dir});
     if(action==='save'){
       check(key!==COLAB,'The built-in Colab connection cannot be replaced.');
       check(belongs(this.host,this.sessions.get(key),this.chat),otherNotebook);

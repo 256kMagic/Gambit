@@ -72,3 +72,8 @@ details.extHint summary {padding:9px 11px;border-radius:8px;cursor:pointer;backg
 .exWindow #error{max-width:77%}
 @media(max-width:1000px){.exShell{grid-template-columns:163px minmax(0,1fr)}.exNav{padding-inline:8px}.exPane{padding-inline:16px}.exRow .exActions{max-width:57%}}
 @media(max-width:1050px){#tools .permission,#tools .folder{font-size:0;gap:0}#tools .folder{max-width:33px}}
+
+/* 0.66: starter servers under Shared MCP. */
+.exStarters{margin-top:18px}
+.exStarters h4{margin:0 0 2px;font-size:14px}
+.exStarters>p{margin:0 0 4px;color:var(--sub);font-size:13px}

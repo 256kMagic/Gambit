@@ -102,6 +102,22 @@ async function smoke(){
     await until(get('[data-do="ext:web"]'));
   }
   await click('ext:provider','nyquest');
+  // 0.66.0: starter servers fill in the form; nothing is saved or run until the user does it.
+  await until('document.querySelectorAll(".exStarters [data-do=\'ext:starter\']").length===7');
+  assert.deepEqual(await js('[...document.querySelectorAll(".exStarters .exName b")].map(b=>b.textContent)'),['Files','Git','Fetch','GitHub','Memory','Sequential thinking','Time']);
+  await shot('extensions-starters');
+  await click('ext:starter','github');await until(get('#exURL'));
+  assert.equal(await js(get('#exName')+'.value'),'GitHub');
+  assert.equal(await js(get('#exURL')+'.value'),'https://api.githubcopilot.com/mcp/readonly');
+  assert.equal(await js(get('#exTransport')+'.value'),'http');
+  assert.match(await js('document.querySelector(".exPane .extHint").textContent'),/personal access token/);
+  assert.equal((host.db.mcpServers||[]).length,0,'nothing saved yet');
+  await click('ext:back');await until(get('.exStarters'));
+  // Files needs the chat's project folder; this chat has none.
+  await click('ext:starter','filesystem');
+  await until('document.querySelector("#error")?.textContent.includes("Choose a folder for this chat first")||document.querySelector("#toast")?.textContent.includes("Choose a folder for this chat first")');
+  assert.equal((host.db.mcpServers||[]).length,0);
+  console.log('PASS · starter servers fill in the reviewed server form and explain what they need');
   await click('ext:add');await input('#exName','Project library');
   await input('#exURL','http://127.0.0.1:'+server.address().port+'/mcp');
   await click('ext:submit');await click('ext:connect');
