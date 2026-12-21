@@ -102,6 +102,17 @@ async function build() {
         return true;
       } });
     }
+    // Remove runtime files an earlier Electron left in the folder (0.76: Electron
+    // 45 no longer ships dxil.dll). Maxwell's own files, marks and resources stay.
+    (function prune(rel) {
+      for (const entry of fs.readdirSync(path.join(out, rel), { withFileTypes: true })) {
+        const name = path.join(rel, entry.name);
+        if (!rel && ['resources', 'marks', 'Maxwell.exe', 'Maxwell.ico'].includes(entry.name)) continue;
+        const source = path.join(electronDir, name);
+        if (entry.isDirectory()) { if (fs.existsSync(source)) prune(name); else fs.rmSync(path.join(out, name), { recursive: true }); }
+        else if (!fs.existsSync(source)) fs.rmSync(path.join(out, name));
+      }
+    })('');
     fs.renameSync(path.join(stage, 'Maxwell.exe'), path.join(out, 'Maxwell.exe'));
     fs.renameSync(path.join(stage, 'Maxwell.ico'), path.join(out, 'Maxwell.ico'));
     fs.renameSync(path.join(stage, 'app.asar'), path.join(out, 'resources', 'app.asar'));

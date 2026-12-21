@@ -16,7 +16,9 @@ const SMOKES = ['smoke', 'parallel-chat-smoke', 'parallel-tools-smoke', 'extensi
   // 0.49: offline smokes that ran only by hand before. file-smoke needs the Python fixtures (SETUP.md), so it stays manual.
   'browser-smoke', 'colab-smoke', 'project-import-smoke', 'web-generate-smoke', 'native-smoke',
   // 0.71
-  'live-checks-smoke'];
+  'live-checks-smoke',
+  // 0.76
+  'vault-smoke'];
 const TIMEOUT = 5 * 60_000;
 const skipList = (env = process.env) => String(env.MAXWELL_SMOKE_SKIP || '').split(',').map(s => s.trim()).filter(Boolean);
 const root = path.resolve(__dirname, '..');

@@ -297,7 +297,7 @@ function openViewer({ url, file, mode = 'web', name = '', parent, chat, shot, to
     web.on('console-message', details => {
       if (typeof details?.message !== 'string') return;
       // Electron's own notice when Maxwell runs from source is not the page's.
-      if (/^%cElectron Security Warning/.test(details.message)) return;
+      if (/^(?:%c)?Electron Security Warning/.test(details.message)) return;
       log(consoleEntry(details.level, details.message, details.lineNumber, details.sourceId));
     });
     web.on('render-process-gone', (_e, details) => log({ level: 'error', text: 'The page stopped (' + (details?.reason || 'crashed') + '). Press F5 to reload it.', source: '' }));

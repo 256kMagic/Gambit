@@ -97,13 +97,20 @@ const richExtras=(()=>{
   }
   const cleanSvg=svg=>DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['a','image','use','foreignObject','script'],
     FORBID_ATTR:['href','xlink:href','src','onload','onerror','onclick']});
+  // Labels are SVG text, so HTML tags cannot show anyway. Mermaid measures a
+  // label in the live page before its own cleanup, so remove the tags first
+  // (0.76; Electron 45 reports the blocked handler of an <img onerror>). Line
+  // breaks stay. Only HTML element names count, on one line, so arrows and
+  // comparisons such as a<b] or 1 < 2 stay as they are.
+  const HTML_TAG=/<\/?(?:a|abbr|audio|b|body|button|code|details|div|em|embed|font|form|h[1-6]|i|iframe|img|input|label|li|link|marquee|math|meta|object|ol|p|picture|pre|s|script|select|small|source|span|strong|style|sub|summary|sup|svg|table|td|textarea|th|tr|u|ul|video)(?=[\s/>])[^<>\n]*>/gi;
+  const plainLabels=source=>source.replace(HTML_TAG,' ');
   let counter=0;
   async function render(source){
     await load();
     configure();
     const id='gambit-diagram-'+(++counter);
     try{
-      const {svg}=await mermaid.render(id,source);
+      const {svg}=await mermaid.render(id,plainLabels(source));
       return cleanSvg(svg);
     }finally{document.getElementById(id)?.remove();document.getElementById('d'+id)?.remove();}
   }

@@ -28,7 +28,10 @@ else {
     const colab = path.resolve(app.isPackaged ? path.dirname(process.execPath) : __dirname,
       app.isPackaged ? '../tools' : '../dist/tools','colab/runtime/Scripts/colab-mcp.exe');
     const colabExe = require('node:fs').lstatSync(colab,{throwIfNoEntry:false})?.isFile() ? colab : undefined;
-    const host = new Host({ dir:app.getPath('userData'), vault:safeStorage, cli, api, readMeters, colabExe,
+    // The profile key (0.76): unlocked once with safeStorage's asynchronous API;
+    // the first start converts files from earlier versions after copying them.
+    const vault = await require('./vault.cjs').createVault({ storage:safeStorage, dir:app.getPath('userData') });
+    const host = new Host({ dir:app.getPath('userData'), vault, cli, api, readMeters, colabExe,
       projectRoot:folders.userFolder(app.getPath('documents'),'projects') });
     // A missing or unavailable external library shouldn't block ordinary chats.
     try {require('./projects.cjs').ensureRoot(require('./workspace.cjs').root(host));} catch { /* Projects shows the specific issue. */ }

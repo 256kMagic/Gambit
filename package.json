@@ -1,6 +1,6 @@
 {
   "name": "nyquest-maxwell",
-  "version": "0.75.0",
+  "version": "0.76.0",
   "productName": "Maxwell",
   "description": "Many AI assistants in one local workspace: hand conversations between them or have them work together",
   "private": true,
@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@electron/asar": "4.3.4",
-    "electron": "44.13.3",
+    "electron": "45.8.2",
     "resedit": "1.7.2"
   },
   "homepage": "https://github.com/Nyquest-ai/nyquest-maxwell"
