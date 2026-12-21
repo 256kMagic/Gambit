@@ -53,6 +53,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.72.0': 'Electron 44.13.3 with the latest security fixes. ',
   '0.71.0': 'Live checks for the 1.0 checklist, in Settings. ',
   '0.70.0': 'Releases are built and published by GitHub Actions. ',
   '0.69.0': 'Offline Moonshine voice input. ',
