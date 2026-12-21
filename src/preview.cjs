@@ -3,7 +3,8 @@
 // http://localhost:<port> (or 127.0.0.1, [::1]) can open it in a Maxwell viewer
 // window that only moves between loopback pages. Each chat has at most one
 // preview window. Attach screenshot captures that page as a picture for the
-// chat's next message, and an editing reply reloads it.
+// chat's next message, an editing reply reloads it, and the console panel's
+// "Add to chat message" puts the page's errors and logs in the chat's message box.
 const images = require('./images.cjs');
 
 const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\]|0\.0\.0\.0)$/i;
@@ -83,7 +84,11 @@ function createPreviews({ host, parent, openViewer }) {
     }
     const title = () => host.db.threads.find(t => t.uuid === uuid)?.title || 'this chat';
     const win = openViewer({ url, mode: 'preview', parent,
-      chat: title, shot: () => shot(uuid).catch(error => error) });
+      chat: title, shot: () => shot(uuid).catch(error => error),
+      toChat: text => {
+        const result = host.appendDraft(uuid, text);
+        changed(uuid, { draft: result.draft, added: String(text).trim(), message: 'Console added to the message in ' + (result.title || 'the chat') });
+      } });
     windows.set(uuid, { win, url });
     win.webContents.on('did-navigate', () => changed(uuid));
     win.on('closed', () => { if (windows.get(uuid)?.win === win) windows.delete(uuid); changed(uuid); });

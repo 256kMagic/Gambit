@@ -20,13 +20,16 @@ Select **Open files**, press **Ctrl + O**, drop files into the main window or us
 
 ## The Maxwell viewer
 
-The Maxwell viewer is a separate window for PDFs, local web pages and links.
+The Maxwell viewer is a separate window for PDFs, local web pages and links. From 0.64.0 it is also a small web browser: **Ctrl + K** → *Open web browser* opens an empty one.
 
 - **Links** in replies ask **Open in Maxwell** or **Open in browser**. Check **Remember my choice** to stop asking, or change it in **Settings → Open links in**.
 - The viewer uses its own temporary session. Its cookies and sign-ins are cleared when Maxwell closes and are never shared with your browser or with Maxwell.
 - Pages can't reach Maxwell or your files, and camera, microphone, location, notification and similar requests are always refused. Downloads ask where to save.
 - Only web links open in it. A local file opens only when you choose it in the file viewer, and local HTML and SVG pages never run scripts.
-- The **Page** menu has Back, Forward, Reload, Print and **Open in your browser** (or **Open with its default app** for a file). **View** zooms.
+- Links and the web browser have a bar above the page: Back, Forward, Reload (Stop while loading), the address field, **{}** for developer tools and **↗** to open the page in your browser. The label in the address field says **Secure** (https), **Not secure** (http) or **Local** (this PC).
+- Type a web address, a site name such as `example.com` (opened with https) or `localhost:3000` (http), or words to search DuckDuckGo. **Ctrl + L** goes to the address field and **Esc** puts back the current address. Other kinds of address, such as `file:` or `javascript:`, are refused.
+- **F12** opens the page's developer tools in their own window. They work on the page only; nothing in them can reach Maxwell or your files.
+- The **Page** menu has Back, Forward, Reload, Print and **Open in your browser** (or **Open with its default app** for a file). **View** zooms and opens developer tools.
 
 ## Preview local dev servers
 
@@ -36,6 +39,9 @@ When a reply or a check after edits mentions a local address such as `http://loc
 - The page only moves between local addresses. A link to another site opens in the normal Maxwell viewer.
 - **Screenshot** next to the message box, **Attach screenshot** in the preview's menu bar or **Ctrl + Shift + S** attaches the page to the chat's next message, like a pasted picture (up to 6 pictures per message). The window title confirms it.
 - After a reply changes files, the preview reloads. Press **F5** or use the reload button next to **Screenshot** at any time.
+- The preview has the same bar as the browser, with **Console** and **Screenshot**. Typing a local address moves the preview; another site opens in a separate viewer.
+- **Console** (**Ctrl + Shift + J**) opens a panel under the page with what the page logged: errors, warnings, messages, pages that failed to load and a crashed page. The badge counts errors. **Errors & warnings** hides the rest, **Clear** empties the list.
+- **Add to chat message** puts the listed entries (the latest 100, up to 12,000 characters) at the end of the chat's message box as a code block, after anything you already typed. Nothing is sent until you send the message, so you can trim it first.
 - **Ctrl + K** lists Preview, Reload preview and Attach preview screenshot.
 
 ## When a reader is missing

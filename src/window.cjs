@@ -93,6 +93,7 @@ async function createWindow(host, show = true) {
         case 'voiceStop': return { value:host.voice.stop() };
         case 'previewOpen': return { value:previews.open(data?.uuid,data?.url) };
         case 'previewReload': if(!previews.reload(data?.uuid))throw Error('Open a preview first.'); break;
+        case 'browserOpen': require('./web-viewer.cjs').openViewer({ blank:true, parent:win }); break;
         case 'previewShot': { const picture=await previews.shot(data?.uuid); return { value:picture.images }; }
         case 'openLink': {
           const local=require('./preview.cjs').loopbackUrl(data);

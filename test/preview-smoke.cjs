@@ -2,7 +2,7 @@
 // Desktop exercise for 0.38: Preview a local dev server from a reply, keep the
 // preview on loopback, attach a screenshot and reload after an editing reply.
 // Serves a page on 127.0.0.1 only. No provider requests.
-const { app, safeStorage, BrowserWindow, session } = require('electron');
+const { app, safeStorage, BaseWindow, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -21,7 +21,8 @@ let hits = 0, base = '';
 const server = http.createServer((req,res)=>{
   if(req.url==='/'){hits++;res.writeHead(200,{'content-type':'text/html'});
     return res.end('<!doctype html><meta charset=utf-8><title>loading</title><body style="background:#2b6;font:32px sans-serif"><h1>Demo app</h1>'+
-      '<a id=about href="/about">About</a> <a id=away href="http://example.invalid/">Away</a><script>document.title="Demo app"</script>');}
+      '<a id=about href="/about">About</a> <a id=away href="http://example.invalid/">Away</a><script>document.title="Demo app";'+
+      'console.log("Demo ready");console.warn("Demo warning 7");console.error("Demo failure 42")</script>');}
   if(req.url==='/about'){res.writeHead(200,{'content-type':'text/html'});return res.end('<title>About demo</title><p>About');}
   res.writeHead(404);res.end();
 });
@@ -46,7 +47,7 @@ async function smoke() {
     for(let i=0;i<200;i++){if(typeof check==='function'?await check():await run('!!('+check+')'))return;await wait(50);}
     throw Error('Timed out '+(label||check)+' '+await run('document.body.innerText.slice(-400)'));
   };
-  const others=()=>BrowserWindow.getAllWindows().filter(w=>w!==win&&!w.isDestroyed());
+  const others=()=>BaseWindow.getAllWindows().filter(w=>w.id!==win.id&&!w.isDestroyed());
   const send=async text=>{
     await run('document.querySelector("#message").value='+JSON.stringify(text)+';document.querySelector("#message").dispatchEvent(new Event("input"))');
     await click('send');
@@ -84,6 +85,38 @@ async function smoke() {
   fs.mkdirSync(path.join(root,'dist','preview'),{recursive:true});
   fs.writeFileSync(path.join(root,'dist','preview','preview-chat.png'),(await web.capturePage()).toPNG());
   console.log('PASS · Screenshot attaches the preview page to the next message');
+
+  // 0.64.0: the preview console lists the page's logs and adds them to the chat message.
+  const pbar=preview.maxwellViews.bar(), barRun=code=>pbar.executeJavaScript(code);
+  await until(async()=>await barRun('!document.getElementById("count").hidden&&document.getElementById("count").textContent==="1"'),'console count');
+  assert.equal(await barRun('document.getElementById("lock").textContent'),'Local');
+  assert.equal(await barRun('document.getElementById("console").hidden'),false);
+  await barRun('document.getElementById("console").click()');
+  await until(()=>preview.maxwellViews.panel(),'console panel');
+  const panel=preview.maxwellViews.panel(), panelRun=code=>panel.executeJavaScript(code).catch(()=>null);
+  await until(async()=>(await panelRun('document.getElementById("entries").textContent'))?.includes('Demo failure 42'),'console entries');
+  assert.deepEqual(await panelRun('[...document.querySelectorAll("#entries li")].filter(li=>li.className!=="mark").map(li=>li.className+" "+li.querySelector(".text").textContent)'),
+    ['info Demo ready','warning Demo warning 7','error Demo failure 42']);
+  assert.equal(await panelRun('document.getElementById("summary").textContent'),'1 error · 1 warning');
+  await panelRun('document.getElementById("problems").click()');
+  assert.equal(await panelRun('document.querySelectorAll("#entries li:not(.mark)").length'),2);
+  await run('document.querySelector("#message").value="Please fix:";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  await panelRun('document.getElementById("send").click()');
+  await until('document.querySelector("#message").value.includes("Demo failure 42")','console text in the message');
+  const added=await run('document.querySelector("#message").value');
+  assert.ok(added.startsWith('Please fix:\n\nErrors and warnings from '+base+' (Maxwell preview):\n```text\n'),added);
+  assert.ok(added.includes('[warning] Demo warning 7')&&!added.includes('Demo ready'));
+  await until('document.querySelector("#toast")?.textContent.includes("Console added to the message in")','toast');
+  await until(()=>host.db.threads.find(t=>t.uuid===host.db.active)?.draft===added,'draft saved');
+  await wait(300);
+  fs.writeFileSync(path.join(root,'dist','preview','preview-bar.png'),(await pbar.capturePage()).toPNG());
+  fs.writeFileSync(path.join(root,'dist','preview','preview-console.png'),(await panel.capturePage()).toPNG());
+  // The page cannot reach the bar's calls; Ctrl+Shift+J and the close button hide the panel.
+  assert.equal(await pweb.executeJavaScript('typeof window.webBar+typeof require'),'undefinedundefined');
+  await panelRun('document.getElementById("hide").click()');
+  await until(async()=>await barRun('!document.getElementById("console").classList.contains("open")'),'console hidden');
+  await run('document.querySelector("#message").value="";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  console.log('PASS · the preview console lists errors and logs and adds them to the chat message');
 
   // The preview moves between loopback pages only; another site opens elsewhere.
   await pweb.executeJavaScript('document.querySelector("#about").click()');

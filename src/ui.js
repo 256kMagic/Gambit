@@ -1553,6 +1553,7 @@ async function act(op,arg='') {
       if(!state.connections[id].available)return setup(id);
       return window.openTerminal(id);
     case 'powershell':return window.openTerminal('powershell');
+    case 'browserOpen':return call('browserOpen').catch(e=>say(e.message));
   }
 }
 async function invoke(op,arg) {
@@ -1768,6 +1769,15 @@ window.relay.onEvent((key,value)=>{
     if(state&&value?.uuid===state.chat.uuid){
       state.previews=value.previews||[];
       if(value.images)state.chat.images=value.images;
+      // The preview console added text to this chat's message on the host.
+      // Words typed but not yet saved stay: the added text then goes after them.
+      if(typeof value.draft==='string'){
+        const saved=state.chat.draft||'';
+        state.chat.draft=value.draft;
+        if(box.value===saved)box.value=value.draft;
+        else if(value.added)box.value=box.value.replace(/\s+$/,'')+(box.value.trim()?'\n\n':'')+value.added;
+        resize();saveDraft();
+      }
       composer();
     }
     if(value?.message)say(value.message);

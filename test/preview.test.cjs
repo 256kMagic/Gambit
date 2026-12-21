@@ -133,3 +133,28 @@ test('Maxwell pictures go through the same checks as pasted ones', async t => {
   assert.throws(() => host.attachPicture('missing', PNG, 'x.png'), /Chat not found/);
   assert.equal(host.attachPicture(host.db.active, PNG, 'a.png').images.length, 1);
 });
+
+test('the preview console adds its text to the end of the chat message and keeps what was written', async t => {
+  const { host, pushed, cmd } = fixture(t);
+  await cmd('scan');
+  const uuid = host.db.active, opened = [];
+  preview.createPreviews({ host, parent: {}, openViewer: fakeViewer(opened) }).open(uuid, 'http://localhost:5173');
+  const toChat = opened[0].options.toChat;
+  assert.equal(typeof toChat, 'function');
+  await cmd('draft', { uuid, text: 'Fix this please:  ' });
+  toChat('Console from http://localhost:5173/ (Maxwell preview):\n```text\n[error] Boom\n```');
+  const chat = host.db.threads.find(c => c.uuid === uuid);
+  assert.equal(chat.draft, 'Fix this please:\n\nConsole from http://localhost:5173/ (Maxwell preview):\n```text\n[error] Boom\n```');
+  const last = pushed.filter(([name]) => name === 'previews').at(-1)[1];
+  assert.equal(last.draft, chat.draft);
+  assert.match(last.added, /^Console from/);
+  assert.match(last.message, /^Console added to the message in /);
+  // An empty message box just takes the text.
+  await cmd('draft', { uuid, text: '' });
+  host.appendDraft(uuid, '  [error] again  ');
+  assert.equal(chat.draft, '[error] again');
+  assert.throws(() => host.appendDraft(uuid, '   '), /Nothing to add/);
+  assert.throws(() => host.appendDraft('missing', 'x'), /Chat not found/);
+  assert.throws(() => host.appendDraft(uuid, 'x'.repeat(32000)), /message box is full/);
+  assert.equal(chat.draft, '[error] again');
+});

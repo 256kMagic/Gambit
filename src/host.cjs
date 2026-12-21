@@ -674,6 +674,19 @@ class Host {
     this.images.set(uuid,next);
     return {title:chat.title,images:images.summary(next)};
   }
+  // Text from Maxwell itself, such as a preview's console, added to the end of a chat's message box.
+  appendDraft(uuid,text){
+    const chat=this.db.threads.find(t=>t.uuid===uuid);
+    check(chat,'Chat not found.');
+    const add=String(text||'').trim();
+    check(add,'Nothing to add.');
+    const previous=chat.draft||'';
+    const next=(previous.trim()?previous.replace(/\s+$/,'')+'\n\n':'')+add;
+    check(next.length<=32000,'The message box is full. Send or shorten the message first.');
+    chat.draft=next;
+    try{this.save({indexOnly:true});}catch(error){chat.draft=previous;throw error;}
+    return {title:chat.title,draft:next};
+  }
   // Messages written while a reply runs. Send next waits for the reply; Stop
   // and send stops it and sends the update with what the reply had done.
   followUp(op,data){

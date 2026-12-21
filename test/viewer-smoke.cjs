@@ -2,7 +2,7 @@
 // "Open anything": Office, Markdown and CSV in the file viewer without Python,
 // and the Maxwell viewer window for PDFs, local pages (scripts off) and links.
 // Electron, an isolated profile and synthetic fixtures only.
-const { app, safeStorage, BrowserWindow, session } = require('electron');
+const { app, safeStorage, BaseWindow, session } = require('electron');
 const { join, resolve } = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -127,7 +127,7 @@ async function run() {
 
   // HTML page: opens in the viewer window with scripts off.
   await choose(4);
-  const opened = () => BrowserWindow.getAllWindows().filter(w => w !== win && !w.isDestroyed());
+  const opened = () => BaseWindow.getAllWindows().filter(w => w.id !== win.id && !w.isDestroyed());
   await until('document.querySelector("[data-file=view]")', 'page viewer button');
   await press('view');
   for (let i = 0; i < 100 && !opened().length; i++) await wait(50);
@@ -186,9 +186,69 @@ async function run() {
   assert.equal(await view.executeJavaScript('typeof require + typeof process'), 'undefinedundefined');
   assert.throws(() => openViewer({ url: 'file:///C:/Windows/win.ini' }), /web links and the files you choose/);
   assert.throws(() => openViewer({ url: 'javascript:alert(1)' }), /web links/);
-  link.close();
-  server.close();
   console.log('PASS web links: other schemes refused, pop-ups contained, permissions denied, no Node');
+
+  // 0.64.0: Maxwell's browser bar above the page.
+  const bar = link.maxwellViews.bar();
+  const barJs = expr => bar.executeJavaScript(expr);
+  const barUntil = async (check, what) => { for (let i = 0; i < 150; i++) { if (typeof check === 'function' ? await check() : await barJs('Boolean(' + check + ')')) return; await wait(80); } throw Error('Timed out: ' + what + ' · ' + view.getURL()); };
+  const go = text => barJs('(()=>{const i=document.getElementById("address");i.focus();i.value=' + JSON.stringify(text) + ';document.getElementById("bar").requestSubmit();})()');
+  await barUntil('document.getElementById("address").value===' + JSON.stringify(base + '/two'), 'bar shows the address');
+  assert.equal(await barJs('document.getElementById("lock").textContent'), 'Local');
+  assert.equal(await barJs('document.getElementById("console").hidden'), true, 'the console belongs to previews');
+  await barUntil('!document.getElementById("back").disabled', 'back enabled');
+  await barJs('document.getElementById("back").click()');
+  await barUntil(() => view.getURL() === base + '/', 'back');
+  await barUntil('!document.getElementById("forward").disabled', 'forward enabled');
+  await barJs('document.getElementById("forward").click()');
+  await barUntil(() => view.getURL() === base + '/two', 'forward');
+  // A host name without a scheme; loopback stays http.
+  await go(base.slice(7) + '/');
+  await barUntil(() => view.getURL() === base + '/', 'host name in the address field');
+  // Words search the web (the request is stopped here, nothing leaves the PC).
+  let searched = '';
+  session.fromPartition(PARTITION).webRequest.onBeforeRequest({ urls: ['https://duckduckgo.com/*'] }, (details, done) => { searched = details.url; done({ cancel: true }); });
+  await go('maxwell smoke words');
+  await barUntil(() => searched === 'https://duckduckgo.com/?q=maxwell%20smoke%20words', 'search');
+  session.fromPartition(PARTITION).webRequest.onBeforeRequest(null);
+  await view.loadURL(base + '/');
+  await go('javascript:alert(1)');
+  await barUntil('document.getElementById("lock").textContent==="Type a web address or search words"', 'other schemes refused');
+  assert.equal(view.getURL(), base + '/');
+  // The bar has only its two calls; the page has no preload at all.
+  assert.equal(await barJs('typeof require + typeof process + typeof window.webBar.call'), 'undefinedundefinedfunction');
+  assert.equal(await view.executeJavaScript('typeof window.webBar'), 'undefined');
+  // Developer tools open for the page, without Node.
+  await barJs('document.getElementById("devtools").click()');
+  await barUntil(() => view.isDevToolsOpened() && view.devToolsWebContents, 'developer tools');
+  await new Promise(r => view.devToolsWebContents.isLoading() ? view.devToolsWebContents.once('did-stop-loading', r) : r());
+  assert.equal(await view.devToolsWebContents.executeJavaScript('typeof require + typeof process'), 'undefinedundefined');
+  view.closeDevTools();
+  link.close();
+  console.log('PASS browser bar: address, host names, search, back and forward, refused schemes, developer tools without Node');
+
+  // Ctrl+K Open web browser: an empty window with the address field ready.
+  await web.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
+  await until('document.querySelector("#palette")', 'palette');
+  await js('(()=>{const i=document.querySelector("#palette");i.value="web browser";i.dispatchEvent(new Event("input"));})()');
+  await until('[...document.querySelectorAll(".palRow")].some(r=>r.textContent.includes("Open web browser"))', 'Open web browser row');
+  await js('[...document.querySelectorAll(".palRow")].find(r=>r.textContent.includes("Open web browser")).click()');
+  for (let i = 0; i < 100 && !opened().length; i++) await wait(50);
+  const browser = opened()[0];
+  assert.ok(browser, 'browser window');
+  assert.equal(browser.getTitle(), 'Maxwell browser');
+  assert.equal(browser.webContents.session, session.fromPartition(PARTITION), 'the viewer\'s temporary session');
+  const empty = browser.maxwellViews.bar();
+  for (let i = 0; i < 100 && !(await empty.executeJavaScript('document.activeElement?.id==="address"').catch(() => false)); i++) await wait(50);
+  assert.equal(await empty.executeJavaScript('document.activeElement.id'), 'address');
+  await empty.executeJavaScript('(()=>{const i=document.getElementById("address");i.value=' + JSON.stringify(base + '/two') + ';document.getElementById("bar").requestSubmit();})()');
+  for (let i = 0; i < 100 && browser.webContents.getURL() !== base + '/two'; i++) await wait(50);
+  assert.equal(browser.webContents.getURL(), base + '/two');
+  await wait(300);
+  fs.writeFileSync(join(root, 'dist', 'preview', 'browser.png'), (await browser.webContents.capturePage()).toPNG());
+  browser.close();
+  server.close();
+  console.log('PASS Ctrl+K Open web browser starts empty with the address field focused');
   win.close();
 }
 app.whenReady().then(run).then(() => app.exit(0)).catch(e => { console.error(e); app.exit(1); });
