@@ -23,7 +23,9 @@ function message(error) {
 window.ocrBridge.onJob(async job => {
   let worker = null;
   try {
-    worker = await Tesseract.createWorker('eng', 1, {
+    // English, or English and the language chosen in Settings (0.73).
+    const languages = /^eng(?:\+[a-z_]{3,7})?$/.test(job.languages) ? job.languages : 'eng';
+    worker = await Tesseract.createWorker(languages, 1, {
       workerPath: base + 'tesseract/worker.min.js', corePath: base + 'tesseract/tesseract-core-simd-lstm.wasm.js',
       langPath: base + 'tesseract', gzip: true, workerBlobURL: false, cacheMethod: 'none'
     });

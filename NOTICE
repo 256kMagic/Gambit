@@ -85,6 +85,11 @@ Moonshine tiny English v2, downloaded on first use (not shipped with Maxwell)
   downloaded with the model into the profile's voice-models folder.
   https://github.com/moonshine-ai/moonshine
 
+OCR language models, downloaded on first use when chosen in Settings (not shipped)
+  Tesseract tessdata_best integer models, Google and the Tesseract contributors,
+  Apache License 2.0, as packaged by @tesseract.js-data/<language> 1.0.0 (MIT).
+  https://github.com/tesseract-ocr/tessdata_best
+
 The Windows build also contains Electron and Chromium. Their notices ship with
 the build as LICENSE and LICENSES.chromium.html.
 

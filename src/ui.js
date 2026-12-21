@@ -1071,6 +1071,8 @@ function preferences() {
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Maxwell approval card instead of granting blanket Full access.</p>
     <label>Voice input<select id="voiceEngine"><option value="windows" ${p.voiceEngine!=='moonshine'?'selected':''}>Windows dictation · your Windows language</option><option value="moonshine" ${p.voiceEngine==='moonshine'?'selected':''}>Moonshine · offline, English only</option></select></label>
+    <label>OCR also reads<select id="ocrLanguage"><option value="">English only</option></select></label>
+    <p id="ocrLanguageNote">OCR always reads English. A second language downloads its model once, the first time OCR uses it.</p>
     <p id="voiceModelNote">Both recognize speech on this PC and never save audio. Moonshine downloads its model once, the first time you use voice with it.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
@@ -1082,6 +1084,19 @@ function preferences() {
     btn('updates','sync','Updates','outline')+btn('telegram','chat','Telegram','outline')+btn('liveChecks','check','Live checks','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
   voiceModelNote();
+  ocrLanguageOptions();
+}
+// OCR languages in Settings (0.73): fill the list, show what is downloaded.
+async function ocrLanguageOptions(remove){
+  const o=await call('ocrLanguages',remove?{remove:true}:undefined), select=$('#ocrLanguage'), note=$('#ocrLanguageNote');
+  if(!select||!note)return;
+  if(!select.dataset.loaded){
+    select.insertAdjacentHTML('beforeend',o.languages.map(l=>'<option value="'+esc(l.code)+'"'+(l.code===o.chosen?' selected':'')+'>'+esc(l.name+' · '+l.mb+' MB')+'</option>').join(''));
+    select.dataset.loaded='1';
+  }
+  const have=o.languages.filter(l=>l.installed);
+  note.innerHTML=esc('OCR always reads English. A second language downloads its model once from the tesseract.js language data (Apache-2.0), the first time OCR uses it, and checks it against a fixed checksum. ')+
+    (have.length?esc('Downloaded: '+have.map(l=>l.name).join(', ')+'. ')+btn('ocrLanguagesRemove','trash','Remove them','link'):'');
 }
 // Moonshine model status in Settings (0.69).
 async function voiceModelNote(remove){
@@ -1296,7 +1311,7 @@ async function act(op,arg='') {
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','memory','rememberReply','saveMemory'];
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
   if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
@@ -1421,7 +1436,7 @@ async function act(op,arg='') {
     }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,voiceEngine:$('#voiceEngine').value,localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
@@ -1442,6 +1457,7 @@ async function act(op,arg='') {
     case 'liveChecks':case 'liveCheck':case 'liveChecksCopy': return liveChecksUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
+    case 'ocrLanguagesRemove': await ocrLanguageOptions(true); return say('The downloaded OCR languages were removed.');
     case 'copyDiagnostics': {
       const text=JSON.stringify(lastDiagnostics||await call('diagnostics'),null,2);
       await call('copy',text);

@@ -187,8 +187,8 @@ function document_(zip) {
   const pictures = [], seen = new Map();
   let pictureBytes = 0;
   // One entry per distinct picture part, numbered in order of first use.
-  function picture(id, alt) {
-    const target = rels.get(id);
+  function picture(id, alt, relMap = rels) {
+    const target = relMap.get(id);
     if (!target) return null;
     if (seen.has(target)) return seen.get(target);
     const n = pictures.length + 1, name = target.split('/').pop().slice(0, 120), ext = name.split('.').pop().toLowerCase();
@@ -207,14 +207,19 @@ function document_(zip) {
     return item;
   }
   const pictureLine = p => '[Picture ' + p.n + (p.alt ? ': ' + p.alt : '') + (p.skipped ? ' (not shown: ' + p.skipped + ')' : '') + ']';
-  function picturesIn(block) {
+  // Every picture reference in a block, in order (0.73): drawings, VML pictures
+  // and object previews, including those in tables and inside text boxes, where
+  // one drawing holds others. The alt text is the docPr of the drawing that
+  // holds the picture; a fallback copy of the same picture counts once.
+  function picturesIn(block, relMap = rels) {
     const found = [];
-    for (const m of block.matchAll(/<w:drawing\b[\s\S]*?<\/w:drawing>|<w:pict\b[\s\S]*?<\/w:pict>|<w:object\b[\s\S]*?<\/w:object>/g)) {
-      const id = /<a:blip\b[^>]*\br:embed="([^"]*)"/.exec(m[0])?.[1] || /<v:imagedata\b[^>]*\br:id="([^"]*)"/.exec(m[0])?.[1];
-      if (!id) continue;
-      const doc = /<wp:docPr\b[^>]*>/.exec(m[0])?.[0] || '';
+    for (const m of block.matchAll(/<a:blip\b[^>]*\br:embed="([^"]*)"|<v:imagedata\b[^>]*\br:id="([^"]*)"/g)) {
+      const before = block.slice(Math.max(0, m.index - 8000), m.index);
+      const docs = [...before.matchAll(/<wp:docPr\b[^>]*>/g)];
+      const last = docs[docs.length - 1];
+      const doc = last && !before.slice(last.index).includes('</w:drawing>') ? last[0] : '';
       const alt = (attr(doc, 'descr') || attr(doc, 'title')).replace(/[\[\]\s]+/g, ' ').trim().slice(0, 120);
-      const p = picture(decode(id), alt);
+      const p = picture(decode(m[1] || m[2]), alt, relMap);
       if (p && !found.includes(p)) found.push(p);
     }
     return found;
@@ -246,6 +251,8 @@ function document_(zip) {
       if (!rows.length) continue;
       const line = r => '| ' + Array.from({ length: width }, (_, i) => mdCell(r[i] ?? '')).join(' | ') + ' |';
       lines.push('', line(rows[0]), '|' + ' --- |'.repeat(width), ...rows.slice(1).map(line), '');
+      // Pictures in cells follow the table, since a Markdown cell cannot hold one.
+      for (const p of picturesIn(block)) lines.push('', pictureLine(p), '');
       continue;
     }
     const text = paragraph(block).trim();
@@ -260,6 +267,19 @@ function document_(zip) {
     for (const p of drawn) lines.push('', pictureLine(p), '');
     if (lines.length > 200_000) break;
   }
+  // Pictures in headers and footers (0.73), such as a logo, after the body.
+  // Each part has its own relationships; a picture already shown is not repeated.
+  const margins = [];
+  for (const m of xml.matchAll(/<w:(?:header|footer)Reference\b[^>]*>/g)) {
+    const part = rels.get(attr(m[0], 'r:id'));
+    if (part && /^word\/(?:header|footer)\d*\.xml$/i.test(part) && !margins.includes(part)) margins.push(part);
+  }
+  const before = new Set(pictures), marginal = [];
+  for (const part of margins) {
+    const partXml = zip.text(part);
+    if (partXml) for (const p of picturesIn(partXml, relations(zip, part))) if (!before.has(p) && !marginal.includes(p)) marginal.push(p);
+  }
+  if (marginal.length) lines.push('', '**Header and footer pictures**', '', ...marginal.flatMap(p => [pictureLine(p), '']));
   let text = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   const truncated = text.length > MAX_TEXT;
   if (truncated) text = text.slice(0, MAX_TEXT);

@@ -139,10 +139,13 @@ function attachFiles(win,host){
       }
       case 'release':return files.release();
       case 'ocr':{
+        // The extra language from Settings (0.73) is downloaded and checked once, before reading.
+        const languages=require('./ocr-languages.cjs'),code=languages.chosen(host.db?.prefs);
+        const language=code?{code,file:await languages.ensure(host.dir,code,{fetch:(...a)=>require('electron').net.fetch(...a)})}:null;
         const source=await files.ocrSource(data.token);
         let result;
         try{
-          result=await require('./ocr.cjs').recognize(source,{signal:source.signal,
+          result=await require('./ocr.cjs').recognize(source,{signal:source.signal,language,
             onProgress:p=>host.push?.('ocrProgress',{token:data.token,...p})});
         }finally{source.done(result);}
         if(result.empty)throw Error('OCR found no text. The scan may be too faint, rotated or handwritten.');

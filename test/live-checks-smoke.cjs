@@ -1,7 +1,8 @@
 'use strict';
 // Desktop exercise for 0.71: Settings → Live checks lists the checks, Pass with
 // a note records it for this PC with the version, the card stays open, Ctrl+K
-// finds the page and Copy report copies the Markdown table.
+// finds the page and Copy report copies the Markdown table. Also 0.73's OCR
+// language list in Settings.
 const { app, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -36,6 +37,17 @@ async function smoke() {
   // Settings has the button; the page lists every check as not run.
   await run('act("prefs")');
   await until('document.querySelector("dialog [data-do=liveChecks]")','Live checks button in Settings');
+
+  // 0.73: Settings lists the OCR languages and saves the choice.
+  await until('document.querySelector("#ocrLanguage")?.dataset.loaded','OCR languages listed');
+  assert.equal(await run('document.querySelector("#ocrLanguage").options.length'),18);
+  assert.equal(await run('document.querySelector("#ocrLanguage").value'),'');
+  await run('document.querySelector("#ocrLanguage").value="deu";act("savePrefs")');
+  for(let i=0;i<100&&host.db.prefs.ocrLanguage!=='deu';i++)await wait(50);
+  assert.equal(host.db.prefs.ocrLanguage,'deu');
+  await run('act("prefs")');
+  await until('document.querySelector("#ocrLanguage")?.dataset.loaded&&document.querySelector("#ocrLanguage").value==="deu"','choice shown again');
+  console.log('PASS · Settings lists 17 OCR languages besides English and keeps the choice');
   await run('document.querySelector("dialog [data-do=liveChecks]").click()');
   await until('document.querySelectorAll("details.liveCheck").length===8','eight checks');
   assert.match(await run('document.querySelector("dialog").innerText'),/Live checks · 0 of 8 passed/);

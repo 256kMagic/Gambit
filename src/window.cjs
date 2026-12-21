@@ -103,6 +103,13 @@ async function createWindow(host, show = true) {
           const s=model.status(host.dir);
           return { value:{ready:s.ready,mb:model.MB} };
         }
+        // OCR languages (0.73): the list for Settings, and removing the downloaded models.
+        case 'ocrLanguages': {
+          const languages=require('./ocr-languages.cjs');
+          if(data?.remove)languages.removeAll(host.dir);
+          const have=languages.installed(host.dir);
+          return { value:{ chosen:languages.chosen(host.db?.prefs), languages:Object.entries(languages.LANGS).map(([code,l])=>({code,name:l.name,mb:Math.round(l.size/1e5)/10,installed:have.includes(code)})) } };
+        }
         case 'previewOpen': return { value:previews.open(data?.uuid,data?.url) };
         case 'previewReload': if(!previews.reload(data?.uuid))throw Error('Open a preview first.'); break;
         case 'browserOpen': require('./web-viewer.cjs').openViewer({ blank:true, parent:win }); break;

@@ -168,3 +168,33 @@ test('Word picture limits: oversized pictures are listed but not unpacked, and d
   assert.equal(plain.pictures, undefined);
   assert.equal(plain.detail, '1 words');
 });
+
+// 0.73: pictures in tables, text boxes, headers and footers.
+test('Word pictures in tables, text boxes, headers and footers are found, each shown once', async t => {
+  const GIF = Buffer.from('R0lGODlhAQABAAAAACw=', 'base64');
+  const textBox = '<w:r><w:drawing><wp:anchor><wp:docPr id="7" name="Text Box"/><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>' +
+    '<w:p><w:r><w:t>Boxed</w:t></w:r>' + drawing('rId3', 'In the box') + drawing('rId4', 'Second in the box') + '</w:p>' +
+    '</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+  const file = save(t, 'places.docx', zip({
+    'word/document.xml': '<w:document ' + W + '><w:body>' +
+      '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc><w:tc><w:p>' + drawing('rId2', 'Table photo') + '</w:p></w:tc></w:tr></w:tbl>' +
+      '<w:p>' + textBox + '</w:p>' +
+      '<w:p><w:r><mc:AlternateContent><mc:Choice>' + drawing('rId2') + '</mc:Choice><mc:Fallback><w:pict><v:shape><v:imagedata r:id="rId2"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>' +
+      '<w:sectPr><w:headerReference w:type="default" r:id="rId10"/><w:footerReference w:type="default" r:id="rId11"/><w:footerReference w:type="first" r:id="rId11"/></w:sectPr>' +
+      '</w:body></w:document>',
+    'word/_rels/document.xml.rels': rels([['rId2', 'media/photo.png'], ['rId3', 'media/box.jpeg'], ['rId4', 'media/box2.gif'],
+      ['rId10', 'header1.xml'], ['rId11', 'footer1.xml']]),
+    // The header's rId1 is its own logo; the footer repeats the table photo through its own relationship.
+    'word/header1.xml': '<w:hdr ' + W + '><w:p>' + drawing('rId1', 'Logo') + '</w:p></w:hdr>',
+    'word/_rels/header1.xml.rels': rels([['rId1', 'media/logo.png']]),
+    'word/footer1.xml': '<w:ftr ' + W + '><w:p>' + drawing('rId1') + '</w:p></w:ftr>',
+    'word/_rels/footer1.xml.rels': rels([['rId1', 'media/photo.png']]),
+    'word/media/photo.png': PNG, 'word/media/box.jpeg': JPEG, 'word/media/box2.gif': GIF, 'word/media/logo.png': PNG
+  }));
+  const doc = await readOffice(file, 'docx');
+  assert.equal(doc.text, '| Cell |  |\n| --- | --- |\n\n[Picture 1: Table photo]\n\nBoxed\n\n[Picture 2: In the box]\n\n[Picture 3: Second in the box]\n\n' +
+    '[Picture 1: Table photo]\n\n**Header and footer pictures**\n\n[Picture 4: Logo]');
+  assert.deepEqual(doc.pictures.map(p => [p.n, p.name, p.mime]), [[1, 'photo.png', 'image/png'], [2, 'box.jpeg', 'image/jpeg'],
+    [3, 'box2.gif', 'image/gif'], [4, 'logo.png', 'image/png']]);
+  assert.match(doc.detail, /· 1 table · 4 pictures$/);
+});

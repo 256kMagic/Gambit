@@ -1,6 +1,6 @@
 'use strict';
 // Offline OCR (0.67). Text from scanned PDF pages and pictures, read on this PC
-// with the vendored tesseract.js (English). Each job runs in a hidden,
+// with the vendored tesseract.js (English, plus one downloaded language since 0.73). Each job runs in a hidden,
 // sandboxed window with its own in-memory session: it can load only the files
 // listed in FILES through the maxwell-ocr scheme, every other request is
 // cancelled, and it has no Node access. The file's bytes go in over IPC and only
@@ -27,10 +27,12 @@ const FILES = {
 const CSP = "default-src 'none'; script-src " + SCHEME + ": 'wasm-unsafe-eval'; worker-src " + SCHEME + ": blob:; connect-src " + SCHEME + ": blob: data:; img-src blob: data:; style-src 'unsafe-inline'";
 
 // A response for one maxwell-ocr request, or 404.
-function serve(url, read = file => fs.readFileSync(file)) {
+// During a job, the one extra language model it uses (0.73), from the profile folder.
+let extra = {};
+function serve(url, read = file => fs.readFileSync(file), files = { ...FILES, ...extra }) {
   let parsed;
   try { parsed = new URL(url); } catch { return { status: 404 }; }
-  const entry = parsed.protocol === SCHEME + ':' && parsed.host === 'app' && !parsed.search && !parsed.username && Object.hasOwn(FILES, parsed.pathname) ? FILES[parsed.pathname] : null;
+  const entry = parsed.protocol === SCHEME + ':' && parsed.host === 'app' && !parsed.search && !parsed.username && Object.hasOwn(files, parsed.pathname) ? files[parsed.pathname] : null;
   if (!entry) return { status: 404 };
   return { status: 200, body: read(entry[0]), headers: { 'Content-Type': entry[1], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP } };
 }
@@ -67,12 +69,15 @@ function prepare(electron) {
 }
 
 // source: { bytes, type: 'pdf' | 'image', mime }. Resolves { text, pages, read, truncated, empty }.
-async function recognize(source, { signal, onProgress = () => {}, electron = require('electron') } = {}) {
+// language: { code, file } for a checked model from ocr-languages.cjs, read with English.
+async function recognize(source, { signal, onProgress = () => {}, electron = require('electron'), language = null } = {}) {
   if (!source || !['pdf', 'image'].includes(source.type) || !Buffer.isBuffer(source.bytes)) throw Error('Choose a PDF or a picture.');
   if (source.bytes.length > MAX_BYTES) throw Error('OCR reads files up to 64 MB.');
   if (busy) throw Error('OCR is already reading a file. Try again when it finishes.');
+  if (language && !(/^[a-z_]{3,7}$/.test(language.code) && language.code !== 'eng' && typeof language.file === 'string')) throw Error('Choose an OCR language from Settings.');
   signal?.throwIfAborted();
   busy = true;
+  extra = language ? { ['/tesseract/' + language.code + '.traineddata.gz']: [language.file, 'application/gzip'] } : {};
   prepare(electron);
   const { BrowserWindow, ipcMain } = electron;
   const win = new BrowserWindow({ show: false, width: 800, height: 600, webPreferences: {
@@ -84,7 +89,7 @@ async function recognize(source, { signal, onProgress = () => {}, electron = req
   let finish;
   const done = new Promise((resolve, reject) => { finish = { resolve, reject }; });
   const fromWindow = event => event.sender === web && event.senderFrame === web.mainFrame;
-  const onReady = event => { if (fromWindow(event)) web.send('maxwell:ocr-job', { type: source.type, bytes: new Uint8Array(source.bytes), maxPages: MAX_PAGES }); };
+  const onReady = event => { if (fromWindow(event)) web.send('maxwell:ocr-job', { type: source.type, bytes: new Uint8Array(source.bytes), maxPages: MAX_PAGES, languages: language ? 'eng+' + language.code : 'eng' }); };
   const onProgress2 = (event, value) => { if (fromWindow(event) && value && typeof value === 'object') onProgress({ page: Number(value.page) || 0, pages: Number(value.pages) || 0 }); };
   const onDone = (event, value) => { if (fromWindow(event)) finish.resolve(value); };
   ipcMain.on('maxwell:ocr-ready', onReady);
@@ -110,6 +115,7 @@ async function recognize(source, { signal, onProgress = () => {}, electron = req
     ipcMain.removeListener('maxwell:ocr-progress', onProgress2);
     ipcMain.removeListener('maxwell:ocr-done', onDone);
     if (!win.isDestroyed()) win.destroy();
+    extra = {};
     busy = false;
   }
 }
