@@ -75,11 +75,25 @@ jobs:
           if ($digest -ne '3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec') { throw "FFmpeg is $digest, not the reviewed build." }
           New-Item -ItemType Directory -Path $media -Force | Out-Null
           Copy-Item -LiteralPath $programs[0].FullName -Destination "$media\ffmpeg.exe"
+      - name: Stand-in coding CLIs for the UI tests
+        # The UI tests replace every CLI run, but Maxwell lists an assistant only when
+        # its program exists. where.exe stands in: it only searches for files.
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'ci-clis') -Force
+          foreach ($pair in 'CODEX:codex', 'CLAUDE:claude', 'AGY:agy', 'GROK:grok', 'OPENCODE:opencode') {
+            $key, $name = $pair.Split(':')
+            $exe = Join-Path $dir "$name.exe"
+            Copy-Item (Join-Path $env:WINDIR 'System32\where.exe') $exe
+            "RELAY_$($key)_PATH=$exe" >> $env:GITHUB_ENV
+          }
       - name: Verify (check, tests, build, packaged UI tests)
         # The runner's TEMP is an 8.3 short path; Maxwell treats a mismatch as a link.
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+          # Reads the Codex and Claude plugin catalogs in the user profile; both PCs run it.
+          MAXWELL_SMOKE_SKIP: extensions-smoke
         run: npm run verify
       - name: Keep the verify logs
         if: always()

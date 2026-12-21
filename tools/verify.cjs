@@ -111,9 +111,10 @@ const STEPS = [
     return 'dist/Maxwell ' + require('../package.json').version;
   } },
   { name: 'smokes', label: 'Packaged UI smoke tests', async run(log) {
-    const { SMOKES } = require('./run-smokes.cjs');
+    const { SMOKES, skipList } = require('./run-smokes.cjs');
     await must(await node(['tools/run-smokes.cjs'], log, { timeout: 120 * 60_000 }), 'smoke tests');
-    return 'all ' + SMOKES.length + ' pass';
+    const skipped = skipList().filter(name => SMOKES.includes(name));
+    return skipped.length ? (SMOKES.length - skipped.length) + ' pass, ' + skipped.length + ' skipped (' + skipped.join(', ') + ')' : 'all ' + SMOKES.length + ' pass';
   } },
 ];
 

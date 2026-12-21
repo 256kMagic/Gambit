@@ -5,6 +5,9 @@
 //   npm run smoke:all -- --source      against src/ instead of the built archive
 // Prints a pass or fail table and exits 1 if any test fails. Full output for
 // each test is kept in dist/smoke-logs/<name>.log.
+// MAXWELL_SMOKE_SKIP=name,name skips tests that need this PC's own setup; the
+// release workflow uses it for extensions-smoke, which reads the Codex and
+// Claude plugin catalogs in the user profile. Skipped tests show as SKIP.
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,6 +19,7 @@ const SMOKES = ['smoke', 'parallel-chat-smoke', 'parallel-tools-smoke', 'extensi
   // 0.71
   'live-checks-smoke'];
 const TIMEOUT = 5 * 60_000;
+const skipList = (env = process.env) => String(env.MAXWELL_SMOKE_SKIP || '').split(',').map(s => s.trim()).filter(Boolean);
 const root = path.resolve(__dirname, '..');
 
 function options(argv) {
@@ -75,7 +79,10 @@ async function main() {
   fs.mkdirSync(logs, { recursive: true });
   console.log('Running ' + names.length + ' smoke test' + (names.length === 1 ? '' : 's') + ' against ' + (source ? 'src/' : 'dist/Maxwell') + '.');
   const results = [];
+  const skip = skipList();
+  for (const name of skip) if (!SMOKES.includes(name)) throw new Error('MAXWELL_SMOKE_SKIP names an unknown smoke test: ' + name);
   for (const name of names) {
+    if (skip.includes(name)) { console.log('SKIP ' + name.padEnd(22) + '  (MAXWELL_SMOKE_SKIP)'); continue; }
     const result = await runOne(electron, name, source, path.join(logs, name + '.log'));
     results.push(result);
     console.log((result.ok ? 'PASS ' : 'FAIL ') + name.padEnd(22) + result.seconds.toFixed(1).padStart(7) + ' s' +
@@ -84,9 +91,10 @@ async function main() {
   const failed = results.filter(r => !r.ok);
   for (const r of failed) console.log('\n--- ' + r.name + ' (last output; full log in dist/smoke-logs/' + r.name + '.log) ---\n' + r.tail.trim().split('\n').slice(-25).join('\n'));
   const total = results.reduce((sum, r) => sum + r.seconds, 0);
-  console.log('\n' + (failed.length ? 'FAILED · ' + failed.length + ' of ' : 'PASS · all ') + results.length + ' smoke tests (' + Math.round(total) + ' s).');
+  const skipped = names.length - results.length;
+  console.log('\n' + (failed.length ? 'FAILED · ' + failed.length + ' of ' : 'PASS · all ') + results.length + ' smoke tests (' + Math.round(total) + ' s)' + (skipped ? ', ' + skipped + ' skipped' : '') + '.');
   if (failed.length) process.exitCode = 1;
 }
 
 if (require.main === module) main().catch(error => { console.error('FAIL: ' + error.message); process.exitCode = 1; });
-module.exports = { SMOKES, options };
+module.exports = { SMOKES, options, skipList };

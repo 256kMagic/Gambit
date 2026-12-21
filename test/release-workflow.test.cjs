@@ -66,3 +66,16 @@ test('the checksum file is "<sha256>  <name>" for the installer', () => {
   assert.equal(fs.readFileSync(path.join(dir, name + '.sha256'), 'utf8'), hash + '  ' + name + '\r\n');
   assert.throws(() => writeChecksum(dir, 'missing.exe'), /Compile Setup first/);
 });
+
+test('the workflow skips only the UI test that needs this PC’s plugin catalogs, and names each stand-in CLI', () => {
+  const { SMOKES, skipList } = require('../tools/run-smokes.cjs');
+  const skipped = [...yml.matchAll(/MAXWELL_SMOKE_SKIP: (.+)/g)].map(m => m[1].trim());
+  assert.deepEqual(skipped, ['extensions-smoke']);
+  assert.deepEqual(skipList({ MAXWELL_SMOKE_SKIP: ' extensions-smoke , ' }), ['extensions-smoke']);
+  assert.deepEqual(skipList({}), []);
+  assert.ok(SMOKES.includes('extensions-smoke'));
+  for (const key of ['CODEX', 'CLAUDE', 'AGY', 'GROK', 'OPENCODE']) assert.match(yml, new RegExp("'" + key + ':'), key);
+  assert.match(yml, /System32\\where\.exe/, 'the stand-in only searches for files');
+  const cli = fs.readFileSync(path.join(root, 'src', 'cli.cjs'), 'utf8');
+  for (const key of ['CODEX', 'CLAUDE', 'AGY', 'GROK', 'OPENCODE']) assert.ok(cli.includes("'RELAY_" + key + "_PATH'"), key + ' is an override Maxwell reads');
+});
