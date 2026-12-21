@@ -26,7 +26,7 @@ const names = require('./release-names.cjs');
 const setup = path.join(dir, names.setupName(version));
 const legacies = names.copies(version);
 const sum = setup + '.sha256';
-const notes = path.join(dir, 'notes-' + version + '.md');
+const notes = names.notesFile(root, version);
 for (const file of [setup, sum, notes]) if (!fs.existsSync(file)) throw Error('Missing ' + path.relative(root, file));
 
 // The checksum file must describe the installer being uploaded.
@@ -57,6 +57,11 @@ function token() {
     release = await res.json();
     console.log('Created release', tag);
   } else console.log('Release', tag, 'already exists');
+  // Never mix installers: a Setup already published, for example by the other PC
+  // or the release workflow, must be this exact file.
+  const published = release.assets?.find(a => a.name === path.basename(setup));
+  if (published && (published.size !== fs.statSync(setup).size || (published.digest && published.digest !== 'sha256:' + actual)))
+    throw Error(path.basename(setup) + ' is already published as a different build. Delete that release first or publish a new version.');
   const uploads = [[path.basename(setup), () => fs.readFileSync(setup)], [path.basename(sum), () => fs.readFileSync(sum)],
     ...legacies.flatMap(legacy => [[legacy, () => fs.readFileSync(setup)], [legacy + '.sha256', () => Buffer.from(actual + '  ' + legacy + '\n')]])];
   for (const [name, body] of uploads) {

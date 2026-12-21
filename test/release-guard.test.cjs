@@ -70,3 +70,16 @@ test('publishing needs the GitHub tag to be this commit', () => {
   assert.throws(() => check('0.25.2', { stage: 'publish', run: git({ tags: tag('0.25.2', OTHER) }).run }), /points at bbbbbbb, not this commit/);
   assert.throws(() => check('0.25.2', { stage: 'publish', run: git().run }), /Push tag v0\.25\.2 first/);
 });
+
+test('the release workflow may prepare and publish from its own tag, detached, when the tag is on main', () => {
+  const ref = 'refs/tags/v0.70.0', tags = tag('0.70.0', HEAD);
+  assert.doesNotThrow(() => check('0.70.0', { run: git({ branch: 'HEAD', remote: OTHER, tags }).run, verified: ok('0.70.0'), ref }));
+  assert.doesNotThrow(() => check('0.70.0', { stage: 'publish', run: git({ branch: 'HEAD', remote: OTHER, tags }).run, ref }));
+  const g = git({ branch: 'HEAD', remote: OTHER, tags });
+  check('0.70.0', { run: g.run, verified: ok('0.70.0'), ref });
+  assert.ok(g.calls.includes('merge-base --is-ancestor ' + HEAD + ' ' + OTHER), 'the tag is checked against main, not the other way round');
+  assert.throws(() => check('0.70.0', { run: git({ branch: 'HEAD', behind: true, tags }).run, verified: ok('0.70.0'), ref }), /Tag v0\.70\.0 is not on main/);
+  // A detached copy without a matching tag build is still refused.
+  assert.throws(() => check('0.70.0', { run: git({ branch: 'HEAD', tags }).run, verified: ok('0.70.0'), ref: 'refs/tags/v0.69.0' }), /this copy is on HEAD/);
+  assert.throws(() => check('0.70.0', { run: git({ branch: 'HEAD', tags }).run, verified: ok('0.70.0'), ref: '' }), /this copy is on HEAD/);
+});

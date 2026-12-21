@@ -1,10 +1,12 @@
 {
   "name": "nyquest-maxwell",
-  "version": "0.69.0",
+  "version": "0.70.0",
   "productName": "Maxwell",
   "description": "Many AI assistants in one local workspace: hand conversations between them or have them work together",
   "private": true,
   "license": "Apache-2.0",
+  "author": "Michael Simpson",
+  "copyright": "Copyright 2026 Michael Simpson",
   "repository": "https://github.com/Nyquest-ai/nyquest-maxwell",
   "main": "src/main.cjs",
   "scripts": {

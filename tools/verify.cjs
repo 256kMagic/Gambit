@@ -33,7 +33,7 @@ function releaseFiles(version = require('../package.json').version) {
   if (!read('docs/CHANGELOG.md').includes('**New in ' + version + '**')) problems.push('docs/CHANGELOG.md has no "**New in ' + version + '**" entry.');
   if (!read('PLAN.md').includes('current release ' + version)) problems.push('PLAN.md does not say "current release ' + version + '".');
   if (!read('tools/prepare-installer.cjs').includes("'" + version + "':")) problems.push('tools/prepare-installer.cjs has no installer line for ' + version + '.');
-  if (!fs.existsSync(path.join(root, 'dist', 'release', 'notes-' + version + '.md'))) problems.push('dist/release/notes-' + version + '.md is missing.');
+  if (!fs.existsSync(require('./release-names.cjs').notesFile(root, version))) problems.push('docs/release-notes/' + version + '.md is missing.');
   return problems;
 }
 

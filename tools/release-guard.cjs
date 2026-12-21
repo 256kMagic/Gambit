@@ -4,6 +4,9 @@
 // uncommitted changes, and that the version is not already taken by a release
 // made elsewhere. Since 0.49 an installer is prepared only after a full
 // npm run verify passed on this commit and version, with a clean tree.
+// Since 0.70 the release workflow runs the same check on a pushed v<version>
+// tag in GitHub Actions: the checkout is then detached at the tag, which must
+// be on main.
 //
 //   require('./release-guard.cjs').check(version, { stage: 'prepare' | 'publish' })
 const { execFileSync } = require('node:child_process');
@@ -14,17 +17,23 @@ const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8'
 const parse = v => v.split('.').map(Number);
 const newer = (a, b) => { const x = parse(a), y = parse(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 
-function check(version, { stage = 'prepare', run = git, verified = () => require('./verify.cjs').recorded() } = {}) {
+function check(version, { stage = 'prepare', run = git, verified = () => require('./verify.cjs').recorded(), ref = process.env.GITHUB_ACTIONS === 'true' ? process.env.GITHUB_REF : '' } = {}) {
   if (process.env.GAMBIT_SKIP_RELEASE_GUARD === '1') return { skipped: true };
   run('fetch', '--quiet', '--tags', 'origin');
   const head = run('rev-parse', 'HEAD');
   const branch = run('rev-parse', '--abbrev-ref', 'HEAD');
   const problems = [];
-  if (branch !== 'main') problems.push('Releases are made from main; this copy is on ' + branch + '.');
+  const tagBuild = ref === 'refs/tags/v' + version;
+  if (!tagBuild && branch !== 'main') problems.push('Releases are made from main; this copy is on ' + branch + '.');
   if (run('status', '--porcelain', '--untracked-files=no')) problems.push('Commit or stash the uncommitted changes first.');
   const remote = run('rev-parse', 'origin/main');
-  try { run('merge-base', '--is-ancestor', remote, head); } catch {
-    problems.push('GitHub has commits this PC does not (origin/main is ' + remote.slice(0, 7) + '). Run git pull, rebuild and try again.');
+  if (tagBuild) {
+    // main may have moved on since the tag was pushed; the tag must still be on it.
+    try { run('merge-base', '--is-ancestor', head, remote); } catch { problems.push('Tag v' + version + ' is not on main.'); }
+  } else {
+    try { run('merge-base', '--is-ancestor', remote, head); } catch {
+      problems.push('GitHub has commits this PC does not (origin/main is ' + remote.slice(0, 7) + '). Run git pull, rebuild and try again.');
+    }
   }
   // Annotated tags list twice; the ^{} line holds the commit.
   const tags = run('ls-remote', '--tags', 'origin').split('\n').flatMap(line => {

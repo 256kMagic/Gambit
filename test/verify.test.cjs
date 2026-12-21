@@ -18,7 +18,7 @@ test('verify runs every step in release order and parses its options', () => {
 });
 
 test('the release files of this version agree', () => {
-  const problems = releaseFiles().filter(p => !p.startsWith('dist/release/notes-'));  // release notes are not committed
+  const problems = releaseFiles();
   assert.deepEqual(problems, []);
   assert.match(releaseFiles('9.9.9').join('\n'), /package-lock\.json is not 9\.9\.9[\s\S]*whats-new\.cjs is for[\s\S]*New in 9\.9\.9[\s\S]*current release 9\.9\.9[\s\S]*installer line for 9\.9\.9/);
 });

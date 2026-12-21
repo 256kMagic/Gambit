@@ -1,0 +1,211 @@
+name: Release
+
+# Builds, tests and publishes a Maxwell release from a pushed v* tag (0.70.0).
+# Run it by hand (Actions → Release → Run workflow) for a dry run that builds
+# and uploads the installer as a workflow artifact without publishing.
+#
+# Signing through the SignPath Foundation is written in but stays off until the
+# repository variable SIGNPATH_ORGANIZATION_ID is set, together with
+# SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG and the secret SIGNPATH_API_TOKEN.
+# Maxwell.exe is signed before prepare-installer records its hash, so Setup
+# recognises the signed app; Setup itself is signed before its .sha256 is written.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      # The runner's TEMP is an 8.3 short path; Maxwell treats a mismatch as a link.
+      TEMP: ${{ runner.temp }}
+      TMP: ${{ runner.temp }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME does not match package.json $v." }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.name "Maxwell CI"
+          git config --global user.email "ci@example.invalid"
+      - name: Install
+        # Electron's install script downloads its runtime, which the build needs.
+        run: npm ci --no-audit --no-fund
+      - name: Terminal runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist\tools -Force | Out-Null
+          Copy-Item -LiteralPath tools\package.json, tools\package-lock.json -Destination dist\tools
+          npm ci --prefix dist\tools --ignore-scripts --no-audit --no-fund
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: FFmpeg for the media smoke test
+        # The reviewed build from SETUP.md, checked against the same SHA-256 the app uses.
+        shell: pwsh
+        run: |
+          $wheel = Join-Path $env:RUNNER_TEMP 'ffmpeg-wheel'; $media = 'dist\tools\gambit-media'
+          python -m pip install --target $wheel --only-binary=:all: --no-compile --no-deps --disable-pip-version-check -q imageio-ffmpeg==0.8.2
+          if ($LASTEXITCODE) { throw 'FFmpeg wheel installation failed.' }
+          $programs = @(Get-ChildItem -LiteralPath "$wheel\imageio_ffmpeg\binaries" -File -Filter 'ffmpeg*.exe')
+          if ($programs.Count -ne 1) { throw 'Expected one Windows FFmpeg binary.' }
+          $digest = (Get-FileHash -LiteralPath $programs[0].FullName -Algorithm SHA256).Hash
+          if ($digest -ne '3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec') { throw "FFmpeg is $digest, not the reviewed build." }
+          New-Item -ItemType Directory -Path $media -Force | Out-Null
+          Copy-Item -LiteralPath $programs[0].FullName -Destination "$media\ffmpeg.exe"
+      - name: Verify (check, tests, build, packaged UI tests)
+        run: npm run verify
+      - name: Keep the verify logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-logs
+          path: |
+            dist/verify-logs/*.log
+            dist/verify-logs/summary.json
+            dist/smoke-logs/*.log
+          if-no-files-found: ignore
+
+      - name: Upload Maxwell.exe for signing
+        id: unsigned-exe
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-exe
+          path: dist/Maxwell/Maxwell.exe
+          if-no-files-found: error
+      - name: Sign Maxwell.exe
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ github.event_name == 'push' && vars.SIGNPATH_POLICY_SLUG || 'test-signing' }}
+          github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/signed-exe
+      - name: Use the signed Maxwell.exe
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: Copy-Item dist\signed-exe\Maxwell.exe dist\Maxwell\Maxwell.exe -Force
+
+      - name: NSIS
+        id: nsis
+        shell: pwsh
+        run: |
+          # The electron-builder NSIS build and plugins Maxwell has always used, pinned by hash.
+          $base = 'https://github.com/electron-userland/electron-builder-binaries/releases/download'
+          $pins = @(
+            @{ name = 'nsis-3.0.4.1'; sha = '9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa' },
+            @{ name = 'nsis-resources-3.4.1'; sha = '593a9a92ef958321293ac6a2ee61e64bf1bd543142a5bd6b3d310709cc924103' })
+          $root = Join-Path $env:RUNNER_TEMP 'nsis'
+          foreach ($pin in $pins) {
+            $archive = Join-Path $root ($pin.name + '.7z')
+            New-Item -ItemType Directory -Path (Join-Path $root $pin.name) -Force | Out-Null
+            Invoke-WebRequest "$base/$($pin.name)/$($pin.name).7z" -OutFile $archive
+            $sha = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+            if ($sha -ne $pin.sha) { throw "$($pin.name).7z has SHA-256 $sha, expected $($pin.sha)." }
+            7z x $archive "-o$(Join-Path $root $pin.name)" -y | Out-Null
+            if ($LASTEXITCODE) { throw "Could not extract $($pin.name).7z." }
+          }
+          $makensis = Get-ChildItem (Join-Path $root 'nsis-3.0.4.1') -Recurse -Filter makensis.exe | Where-Object { $_.Directory.Name -eq 'Bin' } | Select-Object -First 1
+          $plugins = Get-ChildItem (Join-Path $root 'nsis-resources-3.4.1') -Recurse -Directory -Filter x86-unicode | Select-Object -First 1
+          if (-not $makensis -or -not $plugins) { throw 'makensis.exe or the x86-unicode plugins were not found.' }
+          "makensis=$($makensis.FullName)" >> $env:GITHUB_OUTPUT
+          "plugins=$($plugins.FullName)" >> $env:GITHUB_OUTPUT
+      - name: Prepare the installer
+        env:
+          # A dry run on a branch may reuse the released version.
+          GAMBIT_SKIP_RELEASE_GUARD: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: node tools/prepare-installer.cjs "${{ steps.nsis.outputs.plugins }}"
+      - name: Compile Setup
+        shell: pwsh
+        run: |
+          & '${{ steps.nsis.outputs.makensis }}' /V2 "dist\setup-${{ steps.version.outputs.version }}\installer.nsi"
+          if ($LASTEXITCODE) { throw "makensis failed ($LASTEXITCODE)." }
+
+      - name: Upload Setup for signing
+        id: unsigned-setup
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup
+          path: dist/release/Maxwell-Setup-${{ steps.version.outputs.version }}-x64.exe
+          if-no-files-found: error
+      - name: Sign Setup
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ github.event_name == 'push' && vars.SIGNPATH_POLICY_SLUG || 'test-signing' }}
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/signed-setup
+      - name: Use the signed Setup
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: Copy-Item "dist\signed-setup\Maxwell-Setup-${{ steps.version.outputs.version }}-x64.exe" dist\release\ -Force
+
+      - name: Checksum
+        run: node tools/release-checksum.cjs ${{ steps.version.outputs.version }}
+      - name: Keep the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: maxwell-setup-${{ steps.version.outputs.version }}
+          path: |
+            dist/release/Maxwell-Setup-${{ steps.version.outputs.version }}-x64.exe
+            dist/release/Maxwell-Setup-${{ steps.version.outputs.version }}-x64.exe.sha256
+          if-no-files-found: error
+
+  publish:
+    # Only a pushed tag publishes; a dry run stops after the build.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: maxwell-setup-${{ needs.build.outputs.version }}
+          path: dist/release
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/publish-release.cjs ${{ needs.build.outputs.version }}

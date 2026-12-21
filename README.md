@@ -17,7 +17,7 @@
 
 ![Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Maxwell 0.69.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Maxwell 0.70.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Now simply Maxwell.** Gambit became Nyquest Maxwell in 0.48.0 and is Maxwell from 0.63.0. Same app: updating keeps your chats, settings, projects and shortcuts. See [Coming from Gambit or Nyquest Maxwell](#coming-from-gambit-or-nyquest-maxwell).
 
@@ -145,7 +145,7 @@ The README pictures come from a demo profile, never from your own chats. When a 
 
 Maxwell releases are not code-signed yet, so Windows SmartScreen may warn when you run Setup. Check each download against the `.sha256` file published with it. Signing is planned through the SignPath Foundation's free program for open-source projects; this section will name the certificate once it is approved.
 
-Every release is built from this repository's source with `npm run build` and `tools/prepare-installer.cjs`.
+Every release is built from this repository's source with `npm run build` and `tools/prepare-installer.cjs`. Since 0.70.0 the [release workflow](.github/workflows/release.yml) does this on GitHub Actions from the tagged commit, after every check and UI test, so anyone can see how each installer was made.
 
 **Team roles**
 
