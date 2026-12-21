@@ -88,7 +88,7 @@ function drawFiles(index=fileIndex){
   const body=within('#readerBody');
   if(f.error){
     body.innerHTML='<div class="readerEmpty"><span class="formatTile">'+esc(f.topic)+'</span><h3>'+(f.blocked?'Preview blocked':'Research a reader for this format?')+'</h3><p>'+esc(f.error)+'</p>'+
-      (!f.blocked?'<p>Codex can look up the format and plan a Nyquest Maxwell reader using only the type label. Review the request before starting.</p><div>'+fileAction('close','Not now','outline')+fileAction('research','Review research request','primary')+'</div>':'')+'</div>';
+      (!f.blocked?'<p>Codex can look up the format and plan a Maxwell reader using only the type label. Review the request before starting.</p><div>'+fileAction('close','Not now','outline')+fileAction('research','Review research request','primary')+'</div>':'')+'</div>';
     return;
   }
   if(mediaItem(f))return showPlayer(f,body);
@@ -224,7 +224,7 @@ function chooseExcerpt(f){
 }
 function proposeReaderBuild(){
   viewer.showModal();
-  filePrompt('Build a reader in a separate copy?','<p>Codex will receive the research reply and work on a new copy of the Nyquest Maxwell source. It can edit that copy and run tests. The original file stays private and the running app stays unchanged. Review the changes before installing them.</p>',
+  filePrompt('Build a reader in a separate copy?','<p>Codex will receive the research reply and work on a new copy of the Maxwell source. It can edit that copy and run tests. The original file stays private and the running app stays unchanged. Review the changes before installing them.</p>',
     fileAction('close','Cancel','outline')+fileAction('build','Build in copy','primary'));
 }
 async function runFileAction(button){
@@ -241,7 +241,7 @@ async function runFileAction(button){
     case 'sheet':f.sheet=Number(button.dataset.index);return drawFiles();
     case 'view':{
       button.disabled=true;
-      try{await filesCall('view',{token:f.token});fileError('Opened in the Nyquest Maxwell viewer.');}
+      try{await filesCall('view',{token:f.token});fileError('Opened in the Maxwell viewer.');}
       finally{button.disabled=false;}
       return;
     }
@@ -271,7 +271,7 @@ async function runFileAction(button){
     }
     case 'attach':return chooseExcerpt(f);
     case 'attachPicture':case 'attachPictures':{
-      // Pictures join the chat's next message, checked again by Nyquest Maxwell like pasted ones.
+      // Pictures join the chat's next message, checked again by Maxwell like pasted ones.
       const list=action==='attachPicture'?shownPictures(f).filter(p=>p.n===Number(button.dataset.index)):shownPictures(f);
       if(!list.length)return;
       button.disabled=true;

@@ -107,7 +107,7 @@ test('Claude Project edits can request reviewed commands and replies keep their 
     api: { checkApi: async () => ({ models: [] }), runApi: async () => ({ text: '' }) },
     readMeters: async () => ({}), push: () => {}
   });
-  // The fixture folder is inside Nyquest Maxwell's own repository. Undo snapshots have their own tests.
+  // The fixture folder is inside Maxwell's own repository. Undo snapshots have their own tests.
   host.db.prefs.checkpoints = false;
   await host.command('scan');
   await host.command('switch', { id: 'claude' });

@@ -1,7 +1,7 @@
 'use strict';
 // Updates come from the newest GitHub Release, or from a folder such as a
 // network share or OneDrive. Each Setup file needs a matching .sha256 file.
-// The download must match it before Nyquest Maxwell starts the installer, and the
+// The download must match it before Maxwell starts the installer, and the
 // installer still checks the installed build before changing anything.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -9,10 +9,12 @@ const path = require('node:path');
 const os = require('node:os');
 const childProcess = require('node:child_process');
 
-// From 0.48.0 Setup is Nyquest-Maxwell-Setup-x.y.z-x64.exe. Releases also carry a
-// Gambit-Setup copy of the same file, which is all that 0.47.0 and earlier look for.
-const SETUP = /^(?:Nyquest-Maxwell|Gambit)-Setup-(\d+)\.(\d+)\.(\d+)-x64\.exe$/;
-const preferNew = (a, b) => Number(b.startsWith('Nyquest-Maxwell-')) - Number(a.startsWith('Nyquest-Maxwell-'));
+// From 0.63.0 Setup is Maxwell-Setup-x.y.z-x64.exe; 0.48.0 to 0.62.0 used
+// Nyquest-Maxwell-Setup. Releases also carry copies under the earlier names
+// (Gambit-Setup is all that 0.47.0 and earlier look for). Prefer the newest name.
+const SETUP = /^(?:Maxwell|Nyquest-Maxwell|Gambit)-Setup-(\d+)\.(\d+)\.(\d+)-x64\.exe$/;
+const rank = name => name.startsWith('Maxwell-') ? 2 : name.startsWith('Nyquest-Maxwell-') ? 1 : 0;
+const preferNew = (a, b) => rank(b) - rank(a);
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const TOKEN = /^(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})$/;
 const MAX_SETUP = 512 * 1024 * 1024;
@@ -46,7 +48,7 @@ function settings(prefs = {}) {
 function checkSettings(data) {
   if (!['github', 'folder'].includes(data.source)) throw Error('Choose GitHub or a folder.');
   if (data.source === 'github' && !REPO.test(data.repo || '')) throw Error('Enter the repository as owner/name.');
-  if (data.source === 'folder' && (typeof data.folder !== 'string' || !path.isAbsolute(data.folder))) throw Error('Choose the folder that holds Nyquest Maxwell Setup files.');
+  if (data.source === 'folder' && (typeof data.folder !== 'string' || !path.isAbsolute(data.folder))) throw Error('Choose the folder that holds Maxwell Setup files.');
   if (data.token !== undefined && data.token !== '' && !TOKEN.test(data.token)) throw Error('Enter a GitHub token that starts with github_pat_ or ghp_.');
   return { source: data.source, repo: data.repo || DEFAULT_REPO, folder: data.folder || '', auto: data.auto !== false };
 }
@@ -57,7 +59,7 @@ function api(repo, token, accept = 'application/vnd.github+json') {
 
 // The github.com sign-in git already uses on this PC. Never shows a prompt:
 // without a stored credential the check simply has no token.
-// Git for Windows may be missing from PATH when Nyquest Maxwell starts from the Start
+// Git for Windows may be missing from PATH when Maxwell starts from the Start
 // menu or an installer. Try PATH first, then the standard install locations.
 function gitPrograms() {
   const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')];
@@ -106,14 +108,14 @@ async function fromGithub({ repo, token, fetchImpl, credential }) {
     const signed = await credential();
     if (signed) { auth = 'git'; res = await ask(signed); }
   }
-  if (res.status === 404) throw Error(auth === 'none' ? 'No release found. Nyquest Maxwell could not use the GitHub sign-in on this PC to read ' + repo +
+  if (res.status === 404) throw Error(auth === 'none' ? 'No release found. Maxwell could not use the GitHub sign-in on this PC to read ' + repo +
     (credential === gitCredential && credentialProblem ? ' (' + credentialProblem + ')' : '') + '. Sign in with git, or save a token in Settings → Updates.'
     : 'No release found. Check the repository name and that the ' + (auth === 'git' ? 'git sign-in' : 'token') + ' can read it.');
   if (res.status === 401 || res.status === 403) throw Error('GitHub refused the ' + (auth === 'git' ? 'git sign-in' : 'token') + '. Check that it can read ' + repo + '.');
   if (!res.ok) throw Error('GitHub did not answer the update check (' + res.status + ').');
   const release = await res.json();
   const setup = (release.assets || []).filter(a => SETUP.test(a.name)).sort((a, b) => preferNew(a.name, b.name))[0];
-  if (!setup) throw Error('The latest release has no Nyquest Maxwell Setup file.');
+  if (!setup) throw Error('The latest release has no Maxwell Setup file.');
   const sum = release.assets.find(a => a.name === setup.name + '.sha256');
   if (!sum) throw Error('The latest release has no checksum file for ' + setup.name + '.');
   return { version: versionOf(setup.name), name: setup.name, size: setup.size, notes: String(release.body || '').slice(0, 4000),
@@ -123,9 +125,9 @@ async function fromGithub({ repo, token, fetchImpl, credential }) {
 function fromFolder(folder) {
   if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw Error('The update folder is not available.');
   const names = fs.readdirSync(folder).filter(name => SETUP.test(name) && fs.existsSync(path.join(folder, name + '.sha256')));
-  if (!names.length) throw Error('The update folder has no Nyquest Maxwell Setup file with a .sha256 file.');
+  if (!names.length) throw Error('The update folder has no Maxwell Setup file with a .sha256 file.');
   const name = names.sort((a, b) => compare(versionOf(b), versionOf(a)) || preferNew(a, b))[0];
-  return { version: versionOf(name), name, size: fs.statSync(path.join(folder, name)).size, notes: '', title: 'Nyquest Maxwell ' + versionOf(name),
+  return { version: versionOf(name), name, size: fs.statSync(path.join(folder, name)).size, notes: '', title: 'Maxwell ' + versionOf(name),
     folder: { setup: path.join(folder, name), sum: path.join(folder, name + '.sha256') } };
 }
 
@@ -181,12 +183,12 @@ async function download(found, { token, fetchImpl = fetch, tempDir = os.tmpdir()
 // The installer refuses to run while any Gambit.exe is open, and Electron's
 // helper processes can outlive the main one. A hidden PowerShell waiter waits
 // for all of them, then starts Setup, noting each step in launch.log next to
-// the download. Windows ends a plain child when Nyquest Maxwell quits, and PowerShell
+// the download. Windows ends a plain child when Maxwell quits, and PowerShell
 // started detached exits without running, so WMI starts the waiter outside
-// Nyquest Maxwell's process tree. Resolves once the waiter is running.
+// Maxwell's process tree. Resolves once the waiter is running.
 // With reopen (the installed copy's "Update now"), Setup runs with /UPDATE,
-// which shows only its progress page, and the waiter opens Nyquest Maxwell again when
-// Setup ends. A failed Setup restores the previous version, so Nyquest Maxwell opens
+// which shows only its progress page, and the waiter opens Maxwell again when
+// Setup ends. A failed Setup restores the previous version, so Maxwell opens
 // either way, with --gambit-update=<exit code> so it can say what happened.
 function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, exe = process.execPath, { reopen = false } = {}) {
   const unsafe = p => !path.isAbsolute(p) || /['"`$]/.test(p);
@@ -198,15 +200,15 @@ function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, ex
   const waiter = [
     "$log='" + log + "'; $exe='" + exe + "'",
     "function Note($m) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString('s') + ' ' + $m) -ErrorAction SilentlyContinue }",
-    "Note 'waiting for Nyquest Maxwell " + Number(pid) + "'",
+    "Note 'waiting for Maxwell " + Number(pid) + "'",
     "Wait-Process -Id " + Number(pid) + " -Timeout 120 -ErrorAction SilentlyContinue",
     "$end = (Get-Date).AddSeconds(60)",
     "while (" + open + " -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 250 }",
-    "if (" + open + ") { Note 'Nyquest Maxwell still open after 60 seconds' } else { Note 'Nyquest Maxwell closed' }",
+    "if (" + open + ") { Note 'Maxwell still open after 60 seconds' } else { Note 'Maxwell closed' }",
     reopen ? [
       "$code = -1",
       "try { $p = Start-Process -FilePath '" + file + "' -ArgumentList '/UPDATE' -PassThru -ErrorAction Stop; $null = $p.Handle; Note 'Setup started'; $p.WaitForExit(); $code = $p.ExitCode; Note ('Setup finished with code ' + $code) } catch { Note ('Setup did not start: ' + $_.Exception.Message) }",
-      "try { Start-Process -FilePath $exe -ArgumentList ('--gambit-update=' + $code) -WorkingDirectory (Split-Path -Parent $exe) -ErrorAction Stop; Note 'Nyquest Maxwell reopened' } catch { Note ('Nyquest Maxwell did not reopen: ' + $_.Exception.Message) }"
+      "try { Start-Process -FilePath $exe -ArgumentList ('--gambit-update=' + $code) -WorkingDirectory (Split-Path -Parent $exe) -ErrorAction Stop; Note 'Maxwell reopened' } catch { Note ('Maxwell did not reopen: ' + $_.Exception.Message) }"
     ].join('; ') :
     "try { Start-Process -FilePath '" + file + "' -ErrorAction Stop; Note 'Setup started' } catch { Note ('Setup did not start: ' + $_.Exception.Message) }"
   ].join('; ');
@@ -215,13 +217,13 @@ function launchInstaller(file, pid = process.pid, spawn = childProcess.spawn, ex
   const starter = "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '" + command + "' }; exit [int]$r.ReturnValue";
   return new Promise((resolve, reject) => {
     const child = spawn(shell, ['-NoProfile', '-NonInteractive', '-Command', starter], { stdio: 'ignore', windowsHide: true });
-    const timer = setTimeout(() => { child.kill?.(); reject(Error('Setup could not be started. Run ' + file + ' after closing Nyquest Maxwell.')); }, 30000);
-    child.on('error', e => { clearTimeout(timer); reject(Error('Setup could not be started (' + e.message + '). Run ' + file + ' after closing Nyquest Maxwell.')); });
-    child.on('exit', code => { clearTimeout(timer); code === 0 ? resolve() : reject(Error('Setup could not be started (code ' + code + '). Run ' + file + ' after closing Nyquest Maxwell.')); });
+    const timer = setTimeout(() => { child.kill?.(); reject(Error('Setup could not be started. Run ' + file + ' after closing Maxwell.')); }, 30000);
+    child.on('error', e => { clearTimeout(timer); reject(Error('Setup could not be started (' + e.message + '). Run ' + file + ' after closing Maxwell.')); });
+    child.on('exit', code => { clearTimeout(timer); code === 0 ? resolve() : reject(Error('Setup could not be started (code ' + code + '). Run ' + file + ' after closing Maxwell.')); });
   });
 }
 
-// Nyquest Maxwell reopened by the waiter gets --gambit-update=<Setup exit code>.
+// Maxwell reopened by the waiter gets --gambit-update=<Setup exit code>.
 // 0 means installed; anything else means the previous version is still in place.
 function updateResult(argv = process.argv) {
   for (const arg of argv) {
@@ -231,7 +233,7 @@ function updateResult(argv = process.argv) {
   return null;
 }
 
-// Setup installs Nyquest Maxwell in %LOCALAPPDATA%\Programs\Gambit and updates only
+// Setup installs Maxwell in %LOCALAPPDATA%\Programs\Gambit and updates only
 // that copy. A portable folder or a source checkout can still download Setup,
 // but Setup installs a separate copy, so say so before it runs.
 function copyKind(exe = process.execPath, env = process.env) {

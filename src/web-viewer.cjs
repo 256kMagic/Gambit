@@ -1,9 +1,9 @@
 'use strict';
-// The Nyquest Maxwell viewer: a separate window for web links, PDFs (Chromium's own
+// The Maxwell viewer: a separate window for web links, PDFs (Chromium's own
 // viewer) and local HTML or SVG pages with scripts off. It has no preload and
-// no Node access, uses its own in-memory session that is cleared when Nyquest Maxwell
+// no Node access, uses its own in-memory session that is cleared when Maxwell
 // closes, denies every permission request, and only moves between web pages.
-// A local file opens only when the user chose it in Nyquest Maxwell's file viewer.
+// A local file opens only when the user chose it in Maxwell's file viewer.
 // A preview window (mode 'preview') shows a local dev server: it runs scripts,
 // uses its own session, and its page only moves between loopback addresses.
 const { BrowserWindow, Menu, clipboard, session, shell } = require('electron');
@@ -31,7 +31,7 @@ function prepare(partition) {
   ses.setDevicePermissionHandler?.(() => false);
   ses.setDisplayMediaRequestHandler?.((_request, done) => done({}));
   // Downloads ask where to save, every time, like a browser.
-  ses.on('will-download', (_event, item) => item.setSaveDialogOptions({ title: 'Save download from the Nyquest Maxwell viewer' }));
+  ses.on('will-download', (_event, item) => item.setSaveDialogOptions({ title: 'Save download from the Maxwell viewer' }));
 }
 
 function title(win, mode, name) {
@@ -39,13 +39,13 @@ function title(win, mode, name) {
   if (mode === 'preview') {
     let host = '';
     try { host = new URL(web.getURL()).host; } catch {}
-    return (web.getTitle() && web.getTitle() !== web.getURL() ? web.getTitle() + ' · ' : '') + (host || 'Local page') + ' · Nyquest Maxwell preview';
+    return (web.getTitle() && web.getTitle() !== web.getURL() ? web.getTitle() + ' · ' : '') + (host || 'Local page') + ' · Maxwell preview';
   }
-  if (mode !== 'web') return name + ' · Nyquest Maxwell viewer';
+  if (mode !== 'web') return name + ' · Maxwell viewer';
   let host = '';
   try { host = new URL(web.getURL()).host; } catch {}
   const page = web.getTitle();
-  return (page && page !== web.getURL() ? page + ' · ' : '') + (host || 'Web page') + ' · Nyquest Maxwell viewer';
+  return (page && page !== web.getURL() ? page + ' · ' : '') + (host || 'Web page') + ' · Maxwell viewer';
 }
 
 // mode: 'web' for a link, 'pdf' for a chosen PDF, 'page' for a chosen HTML or SVG file,
@@ -57,10 +57,10 @@ function openViewer({ url, file, mode = 'web', name = '', parent, chat, shot }) 
   if (mode === 'web') start = webUrl(url);
   else if (preview) start = loopbackUrl(url);
   else if (file && path.isAbsolute(file) && ['pdf', 'page'].includes(mode)) start = pathToFileURL(file).href;
-  if (!start) throw Error('Nyquest Maxwell can open web links and the files you choose.');
+  if (!start) throw Error('Maxwell can open web links and the files you choose.');
   const win = new BrowserWindow({
     width: 1100, height: 820, minWidth: 480, minHeight: 360, show: false, autoHideMenuBar: false,
-    backgroundColor: '#ffffff', title: 'Nyquest Maxwell viewer', icon: parent?.getIcon?.(),
+    backgroundColor: '#ffffff', title: 'Maxwell viewer', icon: parent?.getIcon?.(),
     webPreferences: {
       partition: preview ? PREVIEW_PARTITION : PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false,
       webviewTag: false, spellcheck: false, safeDialogs: true, navigateOnDragDrop: false,
@@ -104,8 +104,8 @@ function openViewer({ url, file, mode = 'web', name = '', parent, chat, shot }) 
   web.on('did-navigate-in-page', refresh);
   web.on('did-fail-load', (_e, code, description, failed, main) => {
     if (!main || code === -3 || win.isDestroyed()) return;
-    if (preview) win.setTitle((webUrl(failed) ? new URL(failed).host : 'The local server') + ' is not responding. Start it, then press F5 · Nyquest Maxwell preview');
-    else win.setTitle('Could not load ' + (webUrl(failed) ? new URL(failed).host : name) + ' · Nyquest Maxwell viewer');
+    if (preview) win.setTitle((webUrl(failed) ? new URL(failed).host : 'The local server') + ' is not responding. Start it, then press F5 · Maxwell preview');
+    else win.setTitle('Could not load ' + (webUrl(failed) ? new URL(failed).host : name) + ' · Maxwell viewer');
   });
 
   const current = () => web.getURL();
@@ -118,7 +118,7 @@ function openViewer({ url, file, mode = 'web', name = '', parent, chat, shot }) 
   const capture = async () => {
     const result = await shot();
     if (win.isDestroyed()) return;
-    win.setTitle(result instanceof Error ? result.message + ' · Nyquest Maxwell preview' : 'Screenshot attached to ' + (chat?.() || 'the chat') + ' · Nyquest Maxwell preview');
+    win.setTitle(result instanceof Error ? result.message + ' · Maxwell preview' : 'Screenshot attached to ' + (chat?.() || 'the chat') + ' · Maxwell preview');
     setTimeout(refresh, 2500);
   };
   const attach = { label: 'Attach screenshot to chat', accelerator: 'Ctrl+Shift+S', click: () => { capture(); } };

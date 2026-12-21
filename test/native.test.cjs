@@ -83,7 +83,7 @@ test('only validated, saved model settings reach native launch, without automati
   const { host, send, win, calls } = dummy();
   host.view = () => ({ chat: { folder: '' }, configs: { codex: { model: 'gpt-6.3-astra', effort: 'high' } } });
   const result = await send('start', { ...request, command: '/status\r', effort: 'max', model: 'unsafe' });
-  assert.equal(result.cwd, 'Nyquest Maxwell work folder');
+  assert.equal(result.cwd, 'Maxwell work folder');
   assert.equal(result.effort, 'high');
   assert.equal(result.model, 'gpt-6.3-astra');
   assert.deepEqual(calls[0].args, ['--model','gpt-6.3-astra','-c','model_reasoning_effort="high"']);
@@ -180,7 +180,7 @@ test('Setup installs the runtime next to the app; a portable copy keeps it in to
   assert.ok(seen[0].includes('\\app\\terminal\\'), 'the installed runtime is tried first');
 });
 
-test('PowerShell comes from the system folder, never PATH, and drops Nyquest Maxwell variables', () => {
+test('PowerShell comes from the system folder, never PATH, and drops Maxwell variables', () => {
   assert.equal(powershell({ SystemRoot: 'C:\\Windows' }), 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
   assert.equal(powershell({ SystemRoot: '\\\\server\\share' }), '');
   assert.equal(powershell({ SystemRoot: 'Windows' }), '');

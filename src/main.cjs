@@ -8,7 +8,7 @@ const api = require('./api.cjs');
 const { readMeters } = require('./meters.cjs');
 require('./file-window.cjs').registerScheme();
 
-app.setName('Nyquest Maxwell');
+app.setName('Maxwell');
 app.setAppUserModelId('local.gambit.workspace');
 app.setPath('userData', path.join(app.getPath('appData'), 'RelayWorkspace'));
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -36,9 +36,9 @@ else {
     const win = await createWindow(host);
     if (host.recovered) {
       const { backup, damaged } = host.recovered;
-      dialog.showMessageBox(win, { type:'warning', title:'Nyquest Maxwell', buttons:['OK'], noLink:true,
-        message:'Nyquest Maxwell restored an earlier copy of your profile.',
-        detail:'The saved profile was '+(damaged?'unreadable':'missing')+', so Nyquest Maxwell opened its most recent backup ('+backup+
+      dialog.showMessageBox(win, { type:'warning', title:'Maxwell', buttons:['OK'], noLink:true,
+        message:'Maxwell restored an earlier copy of your profile.',
+        detail:'The saved profile was '+(damaged?'unreadable':'missing')+', so Maxwell opened its most recent backup ('+backup+
           '). Chats and settings changed after that backup may be missing.'+
           (damaged?' The unreadable file was kept in the profile folder as '+damaged+'.':'')+
           '\n\nReview chat permissions, connected tools and saved keys before continuing. The backup may restore access you previously removed.' });
@@ -64,7 +64,7 @@ else {
       win.once('closed',()=>{clearInterval(timer);clearInterval(scheduled);});
     }
   }).catch(e => {
-    dialog.showErrorBox('Unable to open Nyquest Maxwell',e.message + '\nYour existing profile has been left in place.');
+    dialog.showErrorBox('Unable to open Maxwell',e.message + '\nYour existing profile has been left in place.');
     app.quit();
   });
   app.on('window-all-closed', () => app.quit());

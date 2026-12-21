@@ -1,7 +1,7 @@
 'use strict';
 const { validRequestImages } = require('./images.cjs');
 
-// All transport stays in the main process. Conversations belong to Nyquest Maxwell.
+// All transport stays in the main process. Conversations belong to Maxwell.
 const defaults = {
   nyquest: { model: 'nyquest/auto', baseUrl: 'https://api.nyquest.ai/v1', keyEnv: 'NYQUEST_PAT' },
   openai: { model: 'gpt-6.3-astra', baseUrl: 'https://api.openai.com/v1', keyEnv: 'OPENAI_API_KEY' },
@@ -101,7 +101,7 @@ const rules = {
     [/^claude-opus-4-5$/, basic, 'high']
   ],
   local: [[/^gpt-oss(?::20b|:120b|:latest)?$/, basic]],
-  // Grok reasons on its own; Nyquest Maxwell sends no effort setting it isn't sure of.
+  // Grok reasons on its own; Maxwell sends no effort setting it isn't sure of.
   xai: [],
   // https://aistudio.google.com/docs/openai: reasoning_effort minimal to xhigh; xhigh only on
   // Neon, Helium and Hydrogen, minimal only on Helium. Other Gemini models get their default.
@@ -1014,7 +1014,7 @@ async function grokImage(options) {
     else if (typeof item?.url === 'string') {
       let url;
       try { url = new URL(item.url); } catch {}
-      if (!url || url.protocol !== 'https:' || url.username || url.password || !IMAGE_HOSTS.test(url.hostname)) throw new ApiError('Grok returned a picture link Nyquest Maxwell does not trust.');
+      if (!url || url.protocol !== 'https:' || url.username || url.password || !IMAGE_HOSTS.test(url.hostname)) throw new ApiError('Grok returned a picture link Maxwell does not trust.');
       const picture = await fetch(url, { redirect: 'error', credentials: 'omit', signal: abort });
       if (!picture.ok) { await picture.body?.cancel().catch(() => {}); throw new ApiError('The picture could not be downloaded from Grok.'); }
       const parts = [];

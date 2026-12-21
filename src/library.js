@@ -13,7 +13,7 @@ const gambitActions=[
  ['Generate a video','Create a video in Gemini and bring the clip back to chat, or open Flow.','video','spark'],
  ['Generate music','Save a Gemini track to your project or open Flow Music for more controls.','music','spark'],
  ['Open project','Browse shared projects or use a working folder for coding assistants.','projects','folder'],
- ['Import conversation','Review a local export before bringing it into Nyquest Maxwell.','import','import'],
+ ['Import conversation','Review a local export before bringing it into Maxwell.','import','import'],
  ['Pinned notes','Carry decisions, requirements and references to every assistant.','notes','pin'],
  ['Attach text files','Include local snapshots in subsequent messages.','attach','attach'],
  ['Preview handoff','Review exactly what will travel with the next message.','preview','hand'],
@@ -37,7 +37,7 @@ const deskActions=[
  ['antigravity','Antigravity Desktop','Open the installed IDE and its agent, editor and browser tools.','https://antigravity.google/docs/getting-started/'],
  ['nyquest','Nyquest on Windows','Open the installed Nyquest web app in its own browser profile.','https://docs.nyquest.ai/']
 ].map(([id,title,detail,source])=>({id,title,detail,source,group:'Windows'}));
-const channels={local:'Nyquest Maxwell',api:'Shared chat',cli:'Terminal',web:'Web app',desk:'Desktop app'};
+const channels={local:'Maxwell',api:'Shared chat',cli:'Terminal',web:'Web app',desk:'Desktop app'};
 const symbols={local:'grid',api:'chat',cli:'terminal',web:'globe',desk:'external'};
 const catalogRecords=[];
 for(const [channel,rows] of Object.entries({local:gambitActions,api:apiTools,web:websiteTools,cli:cliTools,desk:deskActions})){
@@ -55,7 +55,7 @@ function routeTitle(record){
   if(record.mode==='web')return record.item.route?'Web shortcut':'Web menu';
   return channels[record.mode];
 }
-const titleFor=id=>id==='gambit'?'Nyquest Maxwell':metalabel(id);
+const titleFor=id=>id==='gambit'?'Maxwell':metalabel(id);
 function libraryIcon(id,size=19){return id==='gambit'?'<img width="'+size+'" height="'+size+'" src="'+gambitMark()+'" data-gambit-mark alt="">':logo(id,size);}
 function favs(){return state.prefs.favorites||[];}
 function isFav(record){return favs().includes(record.key);}
@@ -123,13 +123,13 @@ function toolInfo(i) {
   const full=titleFor(t.id);
   const app=t.id==='codex'?'ChatGPT':full;
   const details={
-    local:t.id==='google'?'Review the prompt and cost warning in Nyquest Maxwell. Generation takes place on Google’s servers.':'Uses the current conversation in Nyquest Maxwell.',
+    local:t.id==='google'?'Review the prompt and cost warning in Maxwell. Generation takes place on Google’s servers.':'Uses the current conversation in Maxwell.',
     cli:'Opens a separate '+full+' terminal for the current project. Its own permissions apply. Review the handoff there or select a reply to bring it back into this chat.',
     api:'Switches to '+full+' for your next message. Check the handoff before sending. This setting turns off after one request.',
     web:'Uses a separate website session. Sign-in and plan requirements apply. Use Copy handoff and Add reply to move text.',
     desk:'Opens '+app+' on this PC. Choose the feature in that app. Your chat and project are not transferred automatically.'
   };
-  const label=({local:'Open',cli:'Open terminal',web:'Open in Nyquest Maxwell',api:'Use for next message',desk:'Open '+app})[m];
+  const label=({local:'Open',cli:'Open terminal',web:'Open in Maxwell',api:'Use for next message',desk:'Open '+app})[m];
   const info=t.hint?'<p class="tool-tip">'+esc(t.hint)+'</p>':'';
   modal(esc(t.title),`<div class="tool-meta">${libraryIcon(t.id,24)}<b>${full}</b> · ${esc(t.group)} · ${channels[m]}</div>
     <p>${esc(t.detail)}</p>${t.command?'<pre class="paper short">'+esc(t.command)+'</pre>':''}${info}<p>${esc(details[m])}</p>

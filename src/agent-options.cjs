@@ -21,7 +21,7 @@ const SUPPORT = {
 };
 // A saved Codex Cloud environment ID, as shown in Codex Cloud's environment settings.
 const CLOUD_ENV = /^[A-Za-z0-9][\w.:-]{0,99}$/;
-const PLAN_NOTE = 'Plan mode is on in Nyquest Maxwell: investigate as needed, then reply with a clear, numbered plan for the request, ' +
+const PLAN_NOTE = 'Plan mode is on in Maxwell: investigate as needed, then reply with a clear, numbered plan for the request, ' +
   'with the files you would change and how you would check the result. Do not edit files or run commands. ' +
   'The user will turn Plan mode off to carry the plan out.';
 

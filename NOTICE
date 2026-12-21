@@ -1,16 +1,16 @@
-Nyquest Maxwell
+Maxwell
 Copyright 2026 Michael Simpson
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 Releases before 0.48.0 were called Gambit.
 
-The Nyquest Maxwell logo, app tiles and icons in branding/maxwell/ and src/marks/
+The Maxwell logo, app tiles and icons in branding/maxwell/ and src/marks/
 are original artwork for this project, under the same license. The wordmark
-(branding/maxwell/nyquest-maxwell-wordmark.svg) uses the Space Grotesk typeface
+(branding/maxwell/maxwell-wordmark.svg) uses the Space Grotesk typeface
 by Florian Karsten, under the SIL Open Font License 1.1, converted to outlines;
 no font files are included.
 
-Nyquest Maxwell includes the following third-party software, unmodified, in
+Maxwell includes the following third-party software, unmodified, in
 vendor/. Each keeps its own license, which is included next to it.
 
 DOMPurify 3.4.15 (vendor/purify.min.js)
@@ -61,9 +61,9 @@ the build as LICENSE and LICENSES.chromium.html.
 
 Codex, ChatGPT, OpenAI, Claude, Anthropic, Google, Gemini, Antigravity, Grok,
 xAI, Telegram, Colab and other product names are trademarks of their owners.
-Nyquest Maxwell draws simple marks for them only to identify each service; the
+Maxwell draws simple marks for them only to identify each service; the
 Apache License grants no rights to those names or marks.
 
-Optional tools that Nyquest Maxwell can install separately (document, media,
+Optional tools that Maxwell can install separately (document, media,
 terminal and Colab helpers) are not part of this repository; each keeps its own
 license and notices where it is installed.

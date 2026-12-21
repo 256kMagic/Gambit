@@ -1,6 +1,6 @@
-# Build Nyquest Maxwell on Windows
+# Build Maxwell on Windows
 
-The local v0.62.0 installer installs the terminal with a PowerShell console and Grok Build, and includes 0.50.0 to 0.61.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Nyquest-Maxwell-Setup-0.62.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Gambit-Setup-0.62.0-x64.exe`, the name that Gambit 0.47.0 and earlier look for.
+The local v0.63.0 installer renames Nyquest Maxwell to Maxwell, and includes 0.50.0 to 0.62.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Maxwell-Setup-0.63.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Nyquest-Maxwell-Setup-0.63.0-x64.exe` and `Gambit-Setup-0.63.0-x64.exe`, the names that Nyquest Maxwell 0.48.0 to 0.62.0 and Gambit 0.47.0 and earlier look for.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/Nyquest-ai/nyquest-maxwell/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 
@@ -30,11 +30,11 @@ Open `dist\Gambit\Gambit.exe`. The build validates the application archive byte 
 
 To create the portable ZIP after a fresh source build, run `& .\tools\package-windows.ps1`. This writes a versioned archive and SHA-256 file under `dist\release`. It verifies the extracted file hashes and refuses to overwrite a previous archive. Use a fresh build directory without user files or logs.
 
-For source development, `npm.cmd start` runs the app without packaging. Both modes use the same Windows-encrypted Nyquest Maxwell profile under `%APPDATA%\RelayWorkspace`. Close the other instance first. When packaging updates, `node .\build.cjs --stage` writes to `dist\Gambit-next` and keeps `dist\Gambit` intact. Add `--stage` after `--archive` for packaged tests that support staging.
+For source development, `npm.cmd start` runs the app without packaging. Both modes use the same Windows-encrypted Maxwell profile under `%APPDATA%\RelayWorkspace`. Close the other instance first. When packaging updates, `node .\build.cjs --stage` writes to `dist\Gambit-next` and keeps `dist\Gambit` intact. Add `--stage` after `--archive` for packaged tests that support staging.
 
 ## Provider setup
 
-Open **Connections** in Nyquest Maxwell. A build needs no API keys. To use a provider, sign in to its locally installed CLI, enter the corresponding API credentials in Connections, or configure a compatible local server. Browser tabs have independent sign-ins. See [Connect the services](docs/GUIDE.md#connect-the-services) and [Plugins & MCP](EXTENSIONS.md).
+Open **Connections** in Maxwell. A build needs no API keys. To use a provider, sign in to its locally installed CLI, enter the corresponding API credentials in Connections, or configure a compatible local server. Browser tabs have independent sign-ins. See [Connect the services](docs/GUIDE.md#connect-the-services) and [Plugins & MCP](EXTENSIONS.md).
 
 | Assistant | Executable | Optional absolute path override |
 | --- | --- | --- |
@@ -42,18 +42,18 @@ Open **Connections** in Nyquest Maxwell. A build needs no API keys. To use a pro
 | Claude Code | `claude.exe` | `RELAY_CLAUDE_PATH` |
 | [Antigravity](https://antigravity.google/docs/cli/getting-started/) | `agy.exe` | `RELAY_AGY_PATH` |
 
-Nyquest Maxwell checks known local installation folders and the Windows executable search path. It also checks `dist\tools\agy.exe`. Install these clients from trusted provider sources. Overrides must point to a native executable. Set them before starting Nyquest Maxwell. Enter secrets in the app or the provider's own sign-in flow. Keep private configurations, exported chats, project assets and account screenshots outside the repository.
+Maxwell checks known local installation folders and the Windows executable search path. It also checks `dist\tools\agy.exe`. Install these clients from trusted provider sources. Overrides must point to a native executable. Set them before starting Maxwell. Enter secrets in the app or the provider's own sign-in flow. Keep private configurations, exported chats, project assets and account screenshots outside the repository.
 
 ## File previews
 
-Text, image, archive and media previews and file attachments need no Python. Nyquest Maxwell checks the drive type with Windows PowerShell before reading the file and verifies the resolved path. PDF text, Word, Excel, PowerPoint and CSV previews are built in. PDF page pictures and older Office formats need Python 3.12 and the document helpers. You can set `GAMBIT_READER_PYTHON` to the absolute path of a local x64 Python 3.12 executable before launching Nyquest Maxwell. Without an override, Nyquest Maxwell looks for the following Codex runtime.
+Text, image, archive and media previews and file attachments need no Python. Maxwell checks the drive type with Windows PowerShell before reading the file and verifies the resolved path. PDF text, Word, Excel, PowerPoint and CSV previews are built in. PDF page pictures and older Office formats need Python 3.12 and the document helpers. You can set `GAMBIT_READER_PYTHON` to the absolute path of a local x64 Python 3.12 executable before launching Maxwell. Without an override, Maxwell looks for the following Codex runtime.
 
 ~~~powershell
 $readerPython = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
 Test-Path -LiteralPath $readerPython -PathType Leaf
 ~~~
 
-To use a standalone Python 3.12 install, set `$env:GAMBIT_READER_PYTHON = (py -3.12 -c "import sys; print(sys.executable)")` in the PowerShell window that will launch Nyquest Maxwell. Use the Windows Python launcher with x64 Python 3.12 and pip to prepare the isolated helper directory. For a portable build, replace `.\dist\tools` with `.\tools` and obtain `src\legacy_office.py` from the matching source release. Use a fresh destination. Preserve the packages' license files.
+To use a standalone Python 3.12 install, set `$env:GAMBIT_READER_PYTHON = (py -3.12 -c "import sys; print(sys.executable)")` in the PowerShell window that will launch Maxwell. Use the Windows Python launcher with x64 Python 3.12 and pip to prepare the isolated helper directory. For a portable build, replace `.\dist\tools` with `.\tools` and obtain `src\legacy_office.py` from the matching source release. Use a fresh destination. Preserve the packages' license files.
 
 ~~~powershell
 $docs = '.\dist\tools\gambit-docs'
@@ -132,15 +132,15 @@ $env:GAMBIT_FIXTURES = (Resolve-Path -LiteralPath .\dist\fixtures).Path
 
 For a no-terminal check, choose **Plugins & MCP → Test in chat** in the Windows app. See [the chat verification procedure](EXTENSIONS.md#work-directly-in-chat).
 
-Developers can test an isolated profile with a real, temporary stdio MCP server. Run `.\node_modules\.bin\electron.cmd test/chat-tools-live.cjs --offline --skill-source=project` for simulated model responses and all seven chat routes. Replace `--offline` with `--live --providers=codex,claude,antigravity` for the signed-in coding assistants. Use `--archive` to test the packaged application. The harness automatically approves only its own one-time verification tool with empty arguments. It does not read Nyquest Maxwell's saved API connections.
+Developers can test an isolated profile with a real, temporary stdio MCP server. Run `.\node_modules\.bin\electron.cmd test/chat-tools-live.cjs --offline --skill-source=project` for simulated model responses and all seven chat routes. Replace `--offline` with `--live --providers=codex,claude,antigravity` for the signed-in coding assistants. Use `--archive` to test the packaged application. The harness automatically approves only its own one-time verification tool with empty arguments. It does not read Maxwell's saved API connections.
 
 Run only the checks for accounts you intend to contact. `test/installed.cjs --read-usage` runs under Electron and queries signed-in providers for limits and models. `node .\test\live-probe.cjs --send-test` sends three synthetic CLI requests. `node .\test\live-selectors.cjs --send-test codex claude antigravity` sends a request per named provider. Real model requests can consume quota. Keep account data and private project content out of the test prompts.
 
 ## Voice input
 
-Click the microphone next to the message box or press **Ctrl + Shift + Space**, then speak and pause. Nyquest Maxwell uses Windows' built-in offline speech recognition (System.Speech), so it needs no download or account and no audio leaves your PC.
+Click the microphone next to the message box or press **Ctrl + Shift + Space**, then speak and pause. Maxwell uses Windows' built-in offline speech recognition (System.Speech), so it needs no download or account and no audio leaves your PC.
 
-- **No recognizer for your language:** add a speech language in Windows **Settings → Time & language → Speech** (or **Language & region**), then try again. Nyquest Maxwell uses the recognizer for your Windows language, or the first one installed.
+- **No recognizer for your language:** add a speech language in Windows **Settings → Time & language → Speech** (or **Language & region**), then try again. Maxwell uses the recognizer for your Windows language, or the first one installed.
 - **No microphone, or it is blocked:** check Windows **Settings → Privacy & security → Microphone** and turn on **Let desktop apps access your microphone**.
 - **Accuracy:** this recognizer is the older Windows desktop engine. Speak clearly in short phrases. For better accuracy, use Windows voice typing (**Win + H**) in the message box, which can use Microsoft's online speech service if you allow it in Windows settings.
 - Say "comma", "question mark", "exclamation point", "full stop", "new line" or "new paragraph" for punctuation.

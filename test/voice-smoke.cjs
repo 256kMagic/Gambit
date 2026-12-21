@@ -63,8 +63,8 @@ async function smoke() {
   await until(box+'.value==="Please fix the login page"');
   emit({type:'text',text:', then run tests.'});
   await until(box+'.value==="Please fix the login page, then run tests."');
-  emit({type:'text',text:'I think Nyquest Maxwell is fine'});
-  await until(box+'.value==="Please fix the login page, then run tests. I think Nyquest Maxwell is fine"');
+  emit({type:'text',text:'I think Maxwell is fine'});
+  await until(box+'.value==="Please fix the login page, then run tests. I think Maxwell is fine"');
   await run(box+'.setSelectionRange(7,7)');
   emit({type:'text',text:'Quickly'});
   await until(box+'.value.startsWith("Please quickly fix")');

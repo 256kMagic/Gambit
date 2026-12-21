@@ -63,9 +63,9 @@ async function smoke() {
   await click('previewOpen',base);
   await until(()=>others().length===1,'preview window');
   const preview=others()[0], pweb=preview.webContents;
-  await until(()=>preview.getTitle()==='Demo app · '+hostLabel+' · Nyquest Maxwell preview','preview title '+preview.getTitle());
+  await until(()=>preview.getTitle()==='Demo app · '+hostLabel+' · Maxwell preview','preview title '+preview.getTitle());
   assert.ok(hits>=1);
-  // Its own session, separate from Nyquest Maxwell and from the web viewer.
+  // Its own session, separate from Maxwell and from the web viewer.
   assert.notEqual(pweb.session,web.session);
   assert.notEqual(pweb.session,session.fromPartition('gambit-viewer'));
   assert.equal(pweb.session,session.fromPartition('gambit-preview'));

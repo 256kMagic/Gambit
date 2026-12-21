@@ -1,5 +1,5 @@
 'use strict';
-// Generate a browsable reference from the exact catalogs used by Nyquest Maxwell.
+// Generate a browsable reference from the exact catalogs used by Maxwell.
 // Only loads our own display code. No application profile or network access.
 const fs=require('node:fs');
 const path=require('node:path');
@@ -12,7 +12,7 @@ for (const name of ['cli-tools','api-tools','web-tools','studio-tools','library'
   vm.runInContext(source,context,{filename:name+'.js',timeout:3000});
 }
 const rows=vm.runInContext('catalogRecords.map(r=>({...r,label:routeTitle(r)}))',context);
-const title=id=>id==='gambit'?'Nyquest Maxwell':labels[id];
+const title=id=>id==='gambit'?'Maxwell':labels[id];
 const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const names=vm.runInContext('sections',context);
 const count=fn=>rows.filter(fn).length;
@@ -33,7 +33,7 @@ const list=names.map(id=>{
 const page=`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Nyquest Maxwell · Tool reference</title>
+<title>Maxwell · Tool reference</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7fbff;color:#152137;font:15px/1.5 'Segoe UI',sans-serif}header{color:#f1f6fc;background:#102139;padding:32px 0 29px}
 main,header>div,nav>div{width:min(93%,1120px);margin:auto}header img{width:54px;vertical-align:middle;margin-right:14px}h1{margin:0;font:36px Georgia,serif;letter-spacing:-1.3px}h1 span{display:inline-block;vertical-align:middle}header p{color:#e8d5d8;max-width:880px;margin:16px 0 0}
@@ -48,18 +48,18 @@ details{margin:20px 0;padding:16px 20px;background:#eaf2fc;border-radius:12px}su
 [hidden]{display:none!important}@media(max-width:750px){article{grid-template-columns:1fr;gap:7px}nav>div{flex-wrap:wrap;gap:7px}input{flex-basis:100%}select{max-width:48%;font-size:13px}h1{font-size:26px}header img{width:41px}output{min-width:0;text-align:left}}
 @media print{nav,details{display:none}body{font-size:11px}h2{break-after:avoid}}
 </style></head>
-<body><header><div><h1><img src="data:image/png;base64,${logo}" alt=""><span>Nyquest Maxwell / Tool reference</span></h1>
-<p>Press <b>Ctrl + J</b> in Nyquest Maxwell to open the Tool library. Search for a feature or slash command, then select the star to pin it to the sidebar. This reference lists the actions and guides in version ${version}.</p></div></header>
+<body><header><div><h1><img src="data:image/png;base64,${logo}" alt=""><span>Maxwell / Tool reference</span></h1>
+<p>Press <b>Ctrl + J</b> in Maxwell to open the Tool library. Search for a feature or slash command, then select the star to pin it to the sidebar. This reference lists the actions and guides in version ${version}.</p></div></header>
 <nav><div><input type="search" aria-label="Find a feature" placeholder="Search tools, commands or instructions"><select id="app" aria-label="Provider"><option value="">All providers</option>${options}</select><select id="kind" aria-label="Tool type"><option value="">All types</option>${modes}</select><output aria-live="polite"></output></div></nav>
 <main><details><summary>Where does my work go?</summary>
-<ul><li><b>Nyquest Maxwell</b> handles local chats, projects and handoffs. The model and effort selectors are above the message box. Project access is separate.</li>
+<ul><li><b>Maxwell</b> handles local chats, projects and handoffs. The model and effort selectors are above the message box. Project access is separate.</li>
 <li><b>Shared chat</b> tools use the chosen API for one message. Search can share terms with other services. Hosted code runs on the provider. Check the preview and costs before sending.</li>
 <li><b>Command draft</b> lets you insert a fixed slash command into a separate terminal for review. Press Enter yourself. <b>Terminal guide</b> explains a manual action or shortcut. The CLI uses its own permissions. Use Review handoff and Add selection to chat to transfer work.</li>
 <li><b>Web shortcut</b> opens a provider page. <b>Web menu</b> opens the service with instructions for finding the feature. Sign in there. Use Copy handoff and Add reply to transfer the conversation.</li>
 <li><b>Desktop app</b> opens the installed Windows program. Continue to the named feature there. Copy a handoff and paste the answer back manually.</li>
 </ul>Menus and availability can vary by account, version, subscription and workspace policy. Provider guide links open official websites. No connection is required to browse this index.</details>
 <p id="empty" hidden>No matching tools. Try a shorter search or another provider.</p>${list}
-<footer>Nyquest Maxwell ${version} · Windows · December 13, 2026</footer></main>
+<footer>Maxwell ${version} · Windows · December 13, 2026</footer></main>
 <script>
 const q=document.querySelector('input'),app=document.querySelector('#app'),kind=document.querySelector('#kind');
 const items=Array.from(document.querySelectorAll('article'),el=>({el,text:el.innerText.toLowerCase()}));

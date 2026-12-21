@@ -1,5 +1,5 @@
 'use strict';
-// Publish dist/release/Nyquest-Maxwell-Setup-<version>-x64.exe and its .sha256 file as
+// Publish dist/release/Maxwell-Setup-<version>-x64.exe and its .sha256 file as
 // the GitHub Release for tag v<version>. Push the tag first.
 //
 //   node tools/publish-release.cjs [version]
@@ -18,10 +18,13 @@ const repo = /github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(execFileSync('git
 if (!repo) throw Error('origin is not a GitHub repository.');
 const tag = 'v' + version;
 const dir = path.join(root, 'dist', 'release');
-const setup = path.join(dir, 'Nyquest-Maxwell-Setup-' + version + '-x64.exe');
-// Gambit 0.47.0 and earlier only recognise Gambit-Setup-*.exe, so each release
-// also carries the same installer under that name, with its own checksum file.
-const legacy = 'Gambit-Setup-' + version + '-x64.exe';
+// Older copies only recognise their own Setup name, so the release also
+// carries the same installer under every earlier name, each with its own
+// checksum file: Nyquest Maxwell 0.48.0 to 0.62.0 look for Nyquest-Maxwell-Setup,
+// Gambit 0.47.0 and earlier for Gambit-Setup. See release-names.cjs.
+const names = require('./release-names.cjs');
+const setup = path.join(dir, names.setupName(version));
+const legacies = names.copies(version);
 const sum = setup + '.sha256';
 const notes = path.join(dir, 'notes-' + version + '.md');
 for (const file of [setup, sum, notes]) if (!fs.existsSync(file)) throw Error('Missing ' + path.relative(root, file));
@@ -49,13 +52,13 @@ function token() {
   let release = res.ok ? await res.json() : null;
   if (!release) {
     res = await fetch(api + '/releases', { method: 'POST', headers,
-      body: JSON.stringify({ tag_name: tag, name: 'Nyquest Maxwell ' + version, body: fs.readFileSync(notes, 'utf8'), draft: false, prerelease: false }) });
+      body: JSON.stringify({ tag_name: tag, name: names.releaseTitle(version), body: fs.readFileSync(notes, 'utf8'), draft: false, prerelease: false }) });
     if (!res.ok) throw Error('GitHub refused to create the release (' + res.status + ').');
     release = await res.json();
     console.log('Created release', tag);
   } else console.log('Release', tag, 'already exists');
   const uploads = [[path.basename(setup), () => fs.readFileSync(setup)], [path.basename(sum), () => fs.readFileSync(sum)],
-    [legacy, () => fs.readFileSync(setup)], [legacy + '.sha256', () => Buffer.from(actual + '  ' + legacy + '\n')]];
+    ...legacies.flatMap(legacy => [[legacy, () => fs.readFileSync(setup)], [legacy + '.sha256', () => Buffer.from(actual + '  ' + legacy + '\n')]])];
   for (const [name, body] of uploads) {
     if (release.assets?.some(a => a.name === name)) { console.log('Already attached', name); continue; }
     const url = release.upload_url.replace(/\{.*$/, '') + '?name=' + encodeURIComponent(name);

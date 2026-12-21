@@ -51,7 +51,7 @@ const webTools = [
   {
     id: 'chatgpt', group: 'Analysis', route: '', title: 'File and data analysis',
     detail: 'Inspect a spreadsheet, summarize a PDF or chart trends in a dataset.',
-    hint: 'In Chat, use + to attach the file and ask for the calculation or chart. Attachments in Nyquest Maxwell stay separate.',
+    hint: 'In Chat, use + to attach the file and ask for the calculation or chart. Attachments in Maxwell stay separate.',
     source: webGuides.chatgpt + '9260256-chatgpt-capabilities-overview'
   },
   {
@@ -123,7 +123,7 @@ const webTools = [
   {
     id: 'chatgpt', group: 'Chat', route: '', title: 'Voice',
     detail: 'Speak with ChatGPT and hear the response. A browser with microphone permission is required here.',
-    hint: 'Choose Open in browser, then select the voice icon in Chat. Nyquest Maxwell blocks microphone requests in its website panels.',
+    hint: 'Choose Open in browser, then select the voice icon in Chat. Maxwell blocks microphone requests in its website panels.',
     source: webGuides.chatgpt + '20001274-chatgpt-voice'
   },
   {
@@ -135,13 +135,13 @@ const webTools = [
   {
     id: 'chatgpt', group: 'Account', route: '', title: 'Temporary Chat',
     detail: 'Start a conversation that stays out of your ChatGPT history.',
-    hint: 'Open a new chat and select Temporary. Any text you separately save in Nyquest Maxwell remains in the local conversation.',
+    hint: 'Open a new chat and select Temporary. Any text you separately save in Maxwell remains in the local conversation.',
     source: webGuides.chatgpt + '8914046-temporary-chat-in-chatgpt'
   },
   {
     id: 'chatgpt', group: 'Account', route: '', title: 'Work and Codex usage',
     detail: 'Check remaining usage for your plan and when limits reset.',
-    hint: 'Open Settings → Usage. Account allowances and Nyquest Maxwell’s local usage warnings are separate.',
+    hint: 'Open Settings → Usage. Account allowances and Maxwell’s local usage warnings are separate.',
     source: webGuides.chatgpt + '20001516-managing-usage-with-gpt-6-astra-in-work-and-codex'
   },
   {
@@ -335,7 +335,7 @@ const webTools = [
   {
     id: 'antigravity', group: 'Code', route: '', title: 'Remote control',
     detail: 'Resume work on an authorized Antigravity desktop or CLI host.',
-    hint: 'Set up remote control on the host first. In the instance switcher, select the online host. Nyquest Maxwell does not pair devices.',
+    hint: 'Set up remote control on the host first. In the instance switcher, select the online host. Maxwell does not pair devices.',
     source: webGuides.antigravity + 'remote-control/'
   },
   {
@@ -414,7 +414,7 @@ const webTools = [
   {
     id: 'nyquest', group: 'Account', route: 'usage', title: 'Usage and wallet',
     detail: 'Review Nyquest consumption and available funds.',
-    hint: 'Check Usage in the account dashboard. Activity across the Nyquest account can differ from Nyquest Maxwell’s local records.',
+    hint: 'Check Usage in the account dashboard. Activity across the Nyquest account can differ from Maxwell’s local records.',
     source: webGuides.nyquest + 'account-billing/wallet-and-funds'
   },
   {
@@ -426,7 +426,7 @@ const webTools = [
   {
     id: 'nyquest', group: 'Account', route: 'providers', title: 'Provider keys (BYOK)',
     detail: 'Manage your own provider connections inside Nyquest.',
-    hint: 'Choose More → Providers, then connect and activate the service in Nyquest. Nyquest Maxwell’s saved API keys stay separate.',
+    hint: 'Choose More → Providers, then connect and activate the service in Nyquest. Maxwell’s saved API keys stay separate.',
     source: webGuides.nyquest + 'chat-basics/byok-setup'
   },
   {
@@ -564,7 +564,7 @@ const webTools = [
   {
     id: 'google', group: 'Design', route: 'flow', title: 'Flow · SVG Editor',
     detail: 'Make editable vector artwork or a flattened PNG on a supported plan.',
-    hint: 'In a project, choose Tools → Templates → SVG Editor. Use the browser for SVG exports. Nyquest Maxwell’s media download control accepts flattened PNGs.',
+    hint: 'In a project, choose Tools → Templates → SVG Editor. Use the browser for SVG exports. Maxwell’s media download control accepts flattened PNGs.',
     source: webGuides.flow + '16729550?hl=en'
   },
   {
@@ -624,13 +624,13 @@ const webTools = [
   {
     id:'google', group:'Video', route:'cloudvideo', title:'Google Cloud · Image to video',
     detail:'Use a reference image as the first frame with Veo or Gemini Omni in the Google Cloud studio.',
-    hint:'Select a project with the required access. Check Cloud billing before generating. Cloud charges are separate from the Gemini API budget in Nyquest Maxwell.',
+    hint:'Select a project with the required access. Check Cloud billing before generating. Cloud charges are separate from the Gemini API budget in Maxwell.',
     source:'https://docs.cloud.google.com/gemini/platform/models/video/generate-videos-from-an-image'
   },
   {
     id: 'google', group: 'Google Labs', route: 'labs', title: 'Google Labs directory',
     detail: 'Browse creative experiments and see which ones are open to your account.',
-    hint: 'Explore Google’s directory in your browser for experiments that use pop-ups or a site outside Nyquest Maxwell’s Google list.',
+    hint: 'Explore Google’s directory in your browser for experiments that use pop-ups or a site outside Maxwell’s Google list.',
     source: 'https://labs.google/'
   },
   {
@@ -642,7 +642,7 @@ const webTools = [
   {
     id: 'google', group: 'Design', route: 'studio', title: 'Google AI Studio',
     detail: 'Test prompts with the image and media models available to your project.',
-    hint: 'Open the playground and choose a model. Check the active project and its pricing. Google AI Studio credentials and billing stay separate from Nyquest Maxwell.',
+    hint: 'Open the playground and choose a model. Check the active project and its pricing. Google AI Studio credentials and billing stay separate from Maxwell.',
     source: 'https://aistudio.google.com/docs/image-generation'
   },
   {
@@ -654,7 +654,7 @@ const webTools = [
   {
     id: 'google', group: 'Account', route: 'flowmusic', title: 'Flow Music · Credits and plans',
     detail: 'Review your music plan and its generation limits separately.',
-    hint: 'Select your username → Account settings → Subscription. See the provider guide for current allowances. Nyquest Maxwell cannot read Google website balances.',
+    hint: 'Select your username → Account settings → Subscription. See the provider guide for current allowances. Maxwell cannot read Google website balances.',
     source: webGuides.flow + '17083870?hl=en'
   }
 ];

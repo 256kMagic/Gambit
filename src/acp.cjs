@@ -1,7 +1,7 @@
 'use strict';
 // Agent Client Protocol (0.54, platform parity phase 5). With per-command review on,
 // an Antigravity reply runs through `agy acp` instead of print mode, so Antigravity's
-// own permission requests reach Nyquest Maxwell: each terminal command waits for the
+// own permission requests reach Maxwell: each terminal command waits for the
 // user's approval card, and everything else is decided here by the chat's access
 // (Project edits): file reads and edits inside the project are allowed, anything
 // outside it, native MCP tools and other actions are refused. Nothing is ever allowed
@@ -21,15 +21,15 @@ const PROTOCOL = 1;
 const IDLE_MS = 15 * 60_000;
 const MAX_MS = 120 * 60_000;
 const MAX_LINE = 8 * 1024 * 1024;
-const PREAMBLE = 'Nyquest Maxwell access for this reply: you can read, search and edit files in this project. ' +
+const PREAMBLE = 'Maxwell access for this reply: you can read, search and edit files in this project. ' +
   'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ' +
-  'Each terminal command asks the user for approval in Nyquest Maxwell, so run only the commands the request needs. ' +
+  'Each terminal command asks the user for approval in Maxwell, so run only the commands the request needs. ' +
   'If the user declines a command, do not retry it or work around it; report what could not be checked. ' +
   'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
 // The access a picture reply has without per-command review (0.60).
 function preamble(policy) {
   if (!policy) return PREAMBLE;
-  return 'Nyquest Maxwell access for this reply: ' + (policy.edits ? 'you can read, search and edit files in this project. '
+  return 'Maxwell access for this reply: ' + (policy.edits ? 'you can read, search and edit files in this project. '
     : policy.reads ? 'you can read and search files in this project, but not edit them. ' : 'answer from the supplied chat context; do not read local files. ') +
     'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ' +
     'Terminal commands are not available in this reply, so do not run any; say which commands would be needed instead. ' +
@@ -238,7 +238,7 @@ async function runAcp(options) {
     (async () => {
       const init = await rpc.request('initialize', { protocolVersion: PROTOCOL,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-        clientInfo: { name: 'nyquest-maxwell', title: 'Nyquest Maxwell', version: require('../package.json').version } });
+        clientInfo: { name: 'maxwell', title: 'Maxwell', version: require('../package.json').version } });
       if (init.protocolVersion !== PROTOCOL) throw Error('This Antigravity version speaks a different ACP version. Update Antigravity.');
       if (images.length && init.agentCapabilities?.promptCapabilities?.image !== true) throw Object.assign(Error(NO_IMAGES), { code: 'AGY_NO_IMAGES' });
       if (session?.mode === 'resume') {
@@ -266,9 +266,9 @@ async function runAcp(options) {
       const quote = c => '`' + String(c).slice(0, 200).replace(/`/g, "'") + '`';
       let reply = text.trim() ? text : declined.length ? 'Antigravity stopped after you declined ' + quote(declined.at(-1)) + '.'
         : 'Antigravity stopped after asking to run ' + quote(refused.at(-1)) + '.';
-      if (refused.length) reply += '\n\n*Nyquest Maxwell note: commands are off in a reply with pictures unless per-command review is on, so ' +
+      if (refused.length) reply += '\n\n*Maxwell note: commands are off in a reply with pictures unless per-command review is on, so ' +
         (refused.length === 1 ? quote(refused[0]) + ' did' : refused.length + ' commands did') + ' not run.*';
-      if (declined.length && text.trim()) reply += '\n\n*Nyquest Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
+      if (declined.length && text.trim()) reply += '\n\n*Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
       if (reply !== text) onDelta?.(reply.slice(text.length));
       finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }) });
     })().catch(error => finish(signal?.aborted ? new DOMException('Stopped.', 'AbortError') : error));

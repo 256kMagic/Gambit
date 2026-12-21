@@ -57,7 +57,7 @@ function localDay(now){
   return [t.getFullYear(),t.getMonth()+1,t.getDate()].join('-');
 }
 // Phase B guardrails (0.49). Colab reports no runtime state or burn rate, so
-// these use what Nyquest Maxwell sees: when cells were run, and a CU/hr rate
+// these use what Maxwell sees: when cells were run, and a CU/hr rate
 // the user copies from Colab's Resources panel. The estimate is shown beside
 // the manual balance and never replaces it.
 const TIERS=['CPU','T4','L4','A100','TPU'];
@@ -155,7 +155,7 @@ function reserve(host,name,now=Date.now(),key){
   if(running&&snapshot.runCapped)throw Error('Colab daily cell-run cap reached. Review Colab usage or wait until local midnight.');
   if(running&&snapshot.needsConfirm)
     throw Error('Your Colab balance is low for a '+snapshot.tier+' runtime. Check it in Colab, then confirm in Colab usage and limits to keep running cells today.');
-  if(host.lock&&!host.extensions.controller)throw Error('Nyquest Maxwell is saving another change. No Colab call was sent.');
+  if(host.lock&&!host.extensions.controller)throw Error('Maxwell is saving another change. No Colab call was sent.');
   const previous=host.db.colab;
   // A background approval belongs to its originating project even after
   // switching tabs. Reserve both counters in one synchronous profile save.

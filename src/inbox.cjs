@@ -29,7 +29,7 @@ function items(host) {
   }
   for (const g of groups.values()) if (!g.running) compares.push(g);
   replies.sort((a, b) => b.at - a.at);
-  if (host.update?.found?.newer) other.push({ kind: 'update', title: 'Nyquest Maxwell ' + host.update.found.version + ' is available' });
+  if (host.update?.found?.newer) other.push({ kind: 'update', title: 'Maxwell ' + host.update.found.version + ' is available' });
   return [...approvals, ...compares, ...replies, ...other].slice(0, MAX);
 }
 

@@ -159,7 +159,7 @@ async function keep(host, data) {
   const busy = [...host.jobs.values()].some(j => j.editing && j.editing.startsWith(chosen.worktree.root.toLowerCase()));
   check(!busy, 'Wait for replies editing this project to finish before merging.');
   return host.runForeground(async () => {
-    const result = await worktrees.merge(chosen.worktree, { message: 'Nyquest Maxwell: ' + chosen.compare.task.split('\n')[0].slice(0, 200) + ' (' + labels[chosen.id] + ')' });
+    const result = await worktrees.merge(chosen.worktree, { message: 'Maxwell: ' + chosen.compare.task.split('\n')[0].slice(0, 200) + ' (' + labels[chosen.id] + ')' });
     if (!result.merged) return { result, view: host.view() };
     await drop(host, data.group, chosen.uuid);
     return { result, view: host.view() };

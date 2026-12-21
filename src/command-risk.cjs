@@ -1,10 +1,10 @@
 'use strict';
 // A cautious first look at a reviewed project command, shown beside it in
-// Nyquest Maxwell and on Telegram. It is a hint for the person reviewing, not a
+// Maxwell and on Telegram. It is a hint for the person reviewing, not a
 // sandbox: anything unrecognised is at least Medium, and High covers commands
 // that delete, publish, rewrite git history, reach the network, run downloaded
 // or encoded code, stop processes or change system settings. High-risk
-// commands can only be approved in Nyquest Maxwell itself.
+// commands can only be approved in Maxwell itself.
 
 const HIGH = [
   [/\brm\b|\brmdir\b|\brd\b|\bdel\b|\berase\b|remove-item|\bri\b|clear-content|\bunlink\b|\bshred\b|\bformat(\.com)?\s+[a-z]:|format-volume|\bdiskpart\b|cipher\s+\/w/, 'deletes files'],

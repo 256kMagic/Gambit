@@ -148,7 +148,7 @@ async function requestMedia(host,options,controller,ticket,reference){
       end(null,turn);
     }catch(e){
       chat.draft=before;
-      assist(e.code?'Nyquest Maxwell could not save this file. Check the folder and available space.':e.message);
+      assist(e.code?'Maxwell could not save this file. Check the folder and available space.':e.message);
     }
   }
   function failedDownload(){
@@ -185,7 +185,7 @@ async function requestMedia(host,options,controller,ticket,reference){
     }catch{
       download=null;
       removeStage(dir);
-      assist('Nyquest Maxwell could not start the download. Check your temporary folder or import the result.');
+      assist('Maxwell could not start the download. Check your temporary folder or import the result.');
       return false;
     }
   }
@@ -218,13 +218,13 @@ async function requestMedia(host,options,controller,ticket,reference){
   const job={abort,action,page,recover,download:receive,armed:()=>armed&&!settled&&!picking&&!download,
     blocked:reason=>assist('This export came from an unsupported location'+(reason?' ('+reason+')':'')+'. Use Import file to select a saved result.')};
   controller.signal.throwIfAborted();
-  const stopped=()=>end(Error('Nyquest Maxwell stopped. If the request was submitted, check Gemini before trying again.'));
+  const stopped=()=>end(Error('Maxwell stopped. If the request was submitted, check Gemini before trying again.'));
   controller.signal.addEventListener('abort',stopped,{once:true});
   host.webJob=job;
   try{
     view=host.mountGemini(kind,job);
     update({});
-    timer=setTimeout(()=>end(Error('Nyquest Maxwell timed out. Check your Gemini history before trying again.')),12*60*1000);
+    timer=setTimeout(()=>end(Error('Maxwell timed out. Check your Gemini history before trying again.')),12*60*1000);
     const run=async()=>{
       await view.load();
       signal.throwIfAborted();
@@ -232,7 +232,7 @@ async function requestMedia(host,options,controller,ticket,reference){
       const match=kind==='image'&&view.imageReady?{imageReady:view.imageReady}:
         kind!=='image'&&view.mediaReady?{mediaReady:view.mediaReady}:{};
       if(recover){
-        update({step:'create',message:'Open the Gemini chat with the original result. Nyquest Maxwell will check the prompt and download the match.'});
+        update({step:'create',message:'Open the Gemini chat with the original result. Maxwell will check the prompt and download the match.'});
         await recoverPage(view.web,{kind,prompt,signal,...match,
           status(message){if(!signal.aborted&&!download)update({message,step:'create'});}
         });

@@ -1,6 +1,6 @@
 'use strict';
 // Codex Cloud changes (0.61, platform parity phase 12). A Codex Cloud task's code changes
-// stay in the cloud. `codex cloud diff <task>` prints them as a unified diff; Nyquest Maxwell
+// stay in the cloud. `codex cloud diff <task>` prints them as a unified diff; Maxwell
 // checks every path, shows the files, and applies the diff with `git apply` inside a
 // checkpoint, so the result has the same review and Undo as a local reply.
 // https://learn.chatgpt.com/docs/codex/cloud (codex cloud list | status | diff | apply)
@@ -45,7 +45,7 @@ function parse(text) {
   check(Buffer.byteLength(patch) <= MAX_PATCH, 'The changes are larger than 4 MB. Apply them with codex cloud apply in a terminal.');
   const files = [];
   let file = null;
-  const bad = reason => { throw Error('Nyquest Maxwell will not apply these changes: ' + reason + '.'); };
+  const bad = reason => { throw Error('Maxwell will not apply these changes: ' + reason + '.'); };
   for (const line of patch.split('\n')) {
     if (line.startsWith('diff --git ')) {
       const m = /^diff --git ("(?:[^"\\]|\\.)*"|\S+) ("(?:[^"\\]|\\.)*"|\S+)$/.exec(line);

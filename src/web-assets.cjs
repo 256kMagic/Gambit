@@ -28,7 +28,7 @@ const formats = {
 for (const aliases of Object.values(formats)) Object.freeze(aliases);
 Object.freeze(formats);
 const changed = 'The original save folder changed or is unavailable.';
-const unavailable = 'The media file moved or changed outside Nyquest Maxwell.';
+const unavailable = 'The media file moved or changed outside Maxwell.';
 const wrongChat = 'The selected conversation or project changed. Return to the original chat and project.';
 function check(value, message) {
   if (!value) throw Error(message);
@@ -114,7 +114,7 @@ function issue(host, { uuid, kind, prompt }, synced) {
   try {
     writeExclusive(path.join(target.folder, '.gambit-check-' + randomUUID() + '.tmp'), Buffer.from([0]));
   } catch {
-    throw Error('Nyquest Maxwell cannot write to the selected media folder. Check folder permissions and free space.');
+    throw Error('Maxwell cannot write to the selected media folder. Check folder permissions and free space.');
   }
   const ticket = Object.freeze({ uuid, kind, prompt: prompt.trim(), projectDir, request: randomUUID(), ...target,
     ...(synced && { synced: true }) });
@@ -150,9 +150,9 @@ function store(host, ticket, { bytes, ext, mime, imported=false }, sync) {
   const asset = { web: true, name, kind, hash: hash(bytes), projectDir, folderId,
     ...(synced && { synced: true, sync }) };
   const turn = {
-    id: 'google', model: synced ? 'Nyquest Maxwell · Local mix' : imported ? 'Imported result' : 'Gemini web',
+    id: 'google', model: synced ? 'Maxwell · Local mix' : imported ? 'Imported result' : 'Gemini web',
     at: Date.now(), question: prompt,
-    answer: synced ? 'Nyquest Maxwell synced the music to the video locally. Saved ' + name + ' in Deliverables.' :
+    answer: synced ? 'Maxwell synced the music to the video locally. Saved ' + name + ' in Deliverables.' :
       imported ? 'Imported a local '+kind+' result as '+name+'.' :
       'Generated ' + (kind === 'image' ? 'an image' : kind === 'video' ? 'a video' : 'music') +
       ' with Gemini web. Saved locally as ' + name + '.',

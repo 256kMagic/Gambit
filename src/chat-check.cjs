@@ -7,7 +7,7 @@ const {labels,thread,current,providers,agents}=require('./core.cjs');
 
 const tool='read_test_code';
 const message='Use the supplied MCP tool ending in read_test_code exactly once with an empty arguments object. Do not use files, native tools or the web. Never guess the code or request the tool again. Give a two-line answer. On line one copy the complete verification code verbatim, including its prefix. On line two follow the selected verification skill’s closing instruction.';
-const service='Nyquest Maxwell verification';
+const service='Maxwell verification';
 async function localService(){
   const route='/'+randomUUID(),proof='PROOF-'+randomBytes(12).toString('hex');
   let uses=0;
@@ -32,7 +32,7 @@ async function localService(){
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   return {url:'http://127.0.0.1:'+server.address().port+route,
-    verify:answer=>({called:uses===1,proof:uses===1&&answer.includes(proof),skill:/(?:^|\n)Nyquest Maxwell verified\s*$/.test(answer)}),
+    verify:answer=>({called:uses===1,proof:uses===1&&answer.includes(proof),skill:/(?:^|\n)Maxwell verified\s*$/.test(answer)}),
     close(){server.close();server.closeAllConnections();}};
 }
 

@@ -1,6 +1,6 @@
 'use strict';
 
-// Zero-dependency static verifier for Nyquest Maxwell:
+// Zero-dependency static verifier for Maxwell:
 // 1. Syntax-checks all .cjs and .js files across src/, test/, and tools/.
 // 2. Validates every local <script> and <link> asset referenced in src/index.html.
 // 3. Detects duplicate top-level bindings across classic renderer scripts in src/index.html.
@@ -119,8 +119,8 @@ for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
 // Verify package.json version matches README.md, SETUP.md, and START-HERE.txt.
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-if (!readme.includes('Nyquest Maxwell ' + pkg.version)) {
-  errors.push(`Version mismatch: package.json is ${pkg.version}, but README.md does not mention "Nyquest Maxwell ${pkg.version}".`);
+if (!readme.includes('Maxwell ' + pkg.version)) {
+  errors.push(`Version mismatch: package.json is ${pkg.version}, but README.md does not mention "Maxwell ${pkg.version}".`);
 }
 const setup = fs.readFileSync(path.join(root, 'SETUP.md'), 'utf8');
 if (!setup.includes('v' + pkg.version)) {

@@ -91,7 +91,7 @@ test('a chat has one preview window; it attaches screenshots to that chat and re
   assert.deepEqual(host.view().previews, [{ url: 'http://localhost:3000/about', host: 'localhost:3000' }]);
   assert.deepEqual(pushed.at(-1), ['previews', { uuid, previews: host.view().previews }]);
 
-  // A preview that has not drawn yet fails once and gives an empty picture once; Nyquest Maxwell tries again.
+  // A preview that has not drawn yet fails once and gives an empty picture once; Maxwell tries again.
   opened[0].win.webContents.failures = ['throw', 'empty'];
   const picture = await previews.shot(uuid);
   assert.equal(picture.images.length, 1);
@@ -126,7 +126,7 @@ test('a reply that changes files reloads the chat’s preview; other replies do 
   assert.equal(opened[0].win.webContents.reloads, 1);
 });
 
-test('Nyquest Maxwell pictures go through the same checks as pasted ones', async t => {
+test('Maxwell pictures go through the same checks as pasted ones', async t => {
   const { host, cmd } = fixture(t);
   await cmd('scan');
   assert.throws(() => host.attachPicture(host.db.active, Buffer.from('not a picture'), 'x.png'), /PNG, JPEG, GIF or WebP/);

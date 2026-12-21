@@ -32,7 +32,7 @@ function builtVersion() {
 function runOne(electron, name, source, log) {
   return new Promise(resolve => {
     const started = Date.now();
-    // undo-smoke commits from Nyquest Maxwell's review window, so git needs a name.
+    // undo-smoke commits from Maxwell's review window, so git needs a name.
     const env = { ...process.env, GIT_AUTHOR_NAME: 'Gambit Smoke', GIT_AUTHOR_EMAIL: 'smoke@example.invalid',
       GIT_COMMITTER_NAME: 'Gambit Smoke', GIT_COMMITTER_EMAIL: 'smoke@example.invalid' };
     delete env.ELECTRON_RUN_AS_NODE;

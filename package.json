@@ -1,7 +1,7 @@
 {
   "name": "nyquest-maxwell",
-  "version": "0.62.0",
-  "productName": "Nyquest Maxwell",
+  "version": "0.63.0",
+  "productName": "Maxwell",
   "description": "Many AI assistants in one local workspace: hand conversations between them or have them work together",
   "private": true,
   "license": "Apache-2.0",

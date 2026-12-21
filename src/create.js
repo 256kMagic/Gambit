@@ -101,7 +101,7 @@ function studioWeb(route){
   if(route==='artifacts')return openSite('claude',route,studioTools.find(t=>t.title==='Claude Design'));
   if(id==='google'){
     cachePrompt();
-    // Keep the draft on the Nyquest Maxwell side of the browser boundary. Never build
+    // Keep the draft on the Maxwell side of the browser boundary. Never build
     // a URL from this text or submit it to a site on behalf of the user.
     const prompt=$('#mediaPrompt')?.value??mediaSeed();
     return openSite(item.id,item.route,item,prompt);
@@ -120,7 +120,7 @@ function studio(){
     <div class="studio-account"><span>For Google AI Ultra, sign in to Gemini and Flow with your member account.</span>${btn('ultraBenefits','globe','Check Google One membership','link')}</div>
     <div class="covers">${covers}</div>
     <div class="film-tip">${icon('music',19)}<span><b>Animate and score a project image</b>
-      In a chat with a Gemini image, type <code>/film motion | music style</code>. Nyquest Maxwell saves the video, soundtrack and synced film.</span></div>
+      In a chat with a Gemini image, type <code>/film motion | music style</code>. Maxwell saves the video, soundtrack and synced film.</span></div>
     <div class="studio-sites">${btn('studioWeb','globe','Flow','outline','','flow')}${btn('studioWeb','globe','Flow Music','outline','','flowmusic')}${btn('studioWeb','globe','AI Studio','outline','','studio')}</div>
     <div class="googleAccess"><span>${logo('antigravity',16)}<b>Antigravity chat</b> · ${esc(status('antigravity'))}</span>
       <span>${icon('plug',15)}<b>Gemini API</b> · ${state.media.available?'Key configured':'No key configured'} · Billed separately</span></div>
@@ -183,8 +183,8 @@ function reviewAnimation({prompt,referenceIndex,referenceHash,film=false}){
     !!latest.film===film&&(!film||latest.prompt===prompt);
   const destination=state.project?'Project / Assets / Videos':'Downloads / Gambit';
   const description=film
-    ?'Gemini receives this image and your motion prompt, then a music request with timing cues. Both requests use account quota. Nyquest Maxwell syncs them on this PC.'
-    :'Generate uploads this image and your prompt to the signed-in Gemini website. Plan limits apply. Other files stay in Nyquest Maxwell.';
+    ?'Gemini receives this image and your motion prompt, then a music request with timing cues. Both requests use account quota. Maxwell syncs them on this PC.'
+    :'Generate uploads this image and your prompt to the signed-in Gemini website. Plan limits apply. Other files stay in Maxwell.';
   modal(film?'Review film · 2 Gemini requests':'Animate the last image',`<div id="mediaForm" class="fields" data-kind="video" data-mode="account" data-review="chat" data-animate="true">
     <section id="mediaAccountPanel">
       <div class="animation-source">
@@ -198,7 +198,7 @@ function reviewAnimation({prompt,referenceIndex,referenceHash,film=false}){
       <textarea id="mediaPrompt" rows="4" autofocus ${film?'readonly':'required'} maxlength="8000" placeholder="Describe movement, framing and sound…"></textarea>
       <div class="media-return">${icon('folder',16)}<span>${film?
         'All three files return to chat. The video and soundtrack go to <b>Assets</b> and the synced film to <b>Deliverables</b>.':
-        'Nyquest Maxwell adds the video to this chat and saves it in <b>'+destination+'</b>.'}</span></div>
+        'Maxwell adds the video to this chat and saves it in <b>'+destination+'</b>.'}</span></div>
       <label class="toggle" for="webAuto"><input type="checkbox" id="webAuto" ${state.prefs.autoWebMedia===true?'checked':''}> Run future media requests without review, including /animate and /film uploads</label>
       ${film?'':'<div class="media-resume">'+btn('webRecover','import','Retrieve existing result','outline','','video')+
         '<small>Open the original Gemini conversation to retrieve the video without uploading the image or sending the prompt again.</small></div>'}
@@ -269,13 +269,13 @@ function mediaEditor(kind,mode='account',captured){
       <button type="button" id="mediaAccountTab" aria-controls="mediaAccountPanel">${icon('globe')}Google account</button>
       <button type="button" id="mediaApiTab" aria-controls="mediaApiPanel">${icon('plug')}Gemini API</button>
     </div>
-    <div class="media-prompt-label"><label for="mediaPrompt">Prompt <small id="mediaOptional">${state.chat.files?.length?'Chat attachments stay in Nyquest Maxwell':'Optional for manual tools'}</small></label><small id="mediaCount"></small></div>
+    <div class="media-prompt-label"><label for="mediaPrompt">Prompt <small id="mediaOptional">${state.chat.files?.length?'Chat attachments stay in Maxwell':'Optional for manual tools'}</small></label><small id="mediaCount"></small></div>
     <textarea id="mediaPrompt" rows="4" autofocus maxlength="8000" placeholder="${t.placeholder}"></textarea>
     <section id="mediaAccountPanel" aria-labelledby="mediaAccountTab">
-      <div class="media-account">${cover(kind)}<span><b>Nyquest Maxwell submits only this prompt on the Gemini website.</b>
+      <div class="media-account">${cover(kind)}<span><b>Maxwell submits only this prompt on the Gemini website.</b>
         <small>This may use your signed-in Google account’s plan quota. No API calls.</small></span>
-        ${btn('ultraBenefits','globe','Check membership','link','Check membership in Google One. Nyquest Maxwell cannot verify your Google AI Ultra plan.')}</div>
-      <div class="media-return">${icon('folder',16)}<span>Nyquest Maxwell adds one result to this chat and saves it in <b>${destination}</b>.</span></div>
+        ${btn('ultraBenefits','globe','Check membership','link','Check membership in Google One. Maxwell cannot verify your Google AI Ultra plan.')}</div>
+      <div class="media-return">${icon('folder',16)}<span>Maxwell adds one result to this chat and saves it in <b>${destination}</b>.</span></div>
       <label class="toggle" for="webAuto"><input type="checkbox" id="webAuto" ${auto?'checked':''}> Run future media requests without review, including /animate and /film uploads</label>
       <div class="media-resume">${btn('webRecover','import','Retrieve existing result','outline','',kind)}
         <small>Open the original Gemini chat to save a result without sending the prompt again.</small></div>

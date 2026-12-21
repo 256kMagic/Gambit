@@ -260,7 +260,7 @@ function attachSites(win, _host, { ipcMain, WebContentsView, shell, dialog } = r
       return false;
     }
     const blocked = () => {
-      report(panel, { error: 'This export is unavailable in Nyquest Maxwell. Try your browser.' });
+      report(panel, { error: 'This export is unavailable in Maxwell. Try your browser.' });
       return false;
     };
     const type = item.getMimeType().toLowerCase();
@@ -323,7 +323,7 @@ function attachSites(win, _host, { ipcMain, WebContentsView, shell, dialog } = r
     };
     const blocked = () => {
       revoke(panel);
-      report(panel, { loading: false, error: 'This link or sign-in method is unavailable inside Nyquest Maxwell.' });
+      report(panel, { loading: false, error: 'This link or sign-in method is unavailable inside Maxwell.' });
     };
     const guard = (event, url) => {
       const frame = event.isMainFrame === false;

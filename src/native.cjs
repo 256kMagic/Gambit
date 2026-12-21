@@ -33,7 +33,7 @@ function powershell(env = process.env) {
 }
 
 // A plain shell sees what a normal PowerShell window would, without
-// Nyquest Maxwell's own settings, tokens or Electron variables.
+// Maxwell's own settings, tokens or Electron variables.
 function shellEnv(env = process.env) {
   const out = { ...env };
   for (const key of Object.keys(out)) {
@@ -110,11 +110,11 @@ function attachNative(win, host, electron = require('electron'), load = loadPty)
         pty._agent?._conoutSocketWorker?.dispose?.();
         pty._agent?.inSocket?.destroy?.();
       });
-      return { token: owner.token, cwd: cwd === host.blank ? 'Nyquest Maxwell work folder' : cwd,
+      return { token: owner.token, cwd: cwd === host.blank ? 'Maxwell work folder' : cwd,
         model: args.includes('--model') ? args[args.indexOf('--model') + 1] : '', effort: saved?.effort || '' };
     } catch {
       if (session === owner) stop();
-      return { error: 'Could not start the terminal. Check the project folder, CLI and Nyquest Maxwell tools installation.' };
+      return { error: 'Could not start the terminal. Check the project folder, CLI and Maxwell tools installation.' };
     }
   }
   ipcMain.handle(channel, async (event, op, data) => {

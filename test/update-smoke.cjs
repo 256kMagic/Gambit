@@ -47,7 +47,7 @@ async function smoke() {
   assert.equal(await run('document.querySelector("details.upd-source").open'),false,'source settings start folded');
   await click('updateCheck');
   await until('document.querySelector("#popup [data-do=updateNow]")');
-  assert.match(await run('document.querySelector("#popup").innerText'),/Nyquest Maxwell 99\.0\.0 is available[\s\S]*No Setup pages to click through/);
+  assert.match(await run('document.querySelector("#popup").innerText'),/Maxwell 99\.0\.0 is available[\s\S]*No Setup pages to click through/);
   assert.equal(await run('document.querySelector("#popup [data-do=updateNow]").innerText.trim()'),'Update now');
   assert.equal(host.db.prefs.update.source,'folder');
   fs.mkdirSync(path.join(root,'dist','preview'),{recursive:true});
@@ -56,7 +56,7 @@ async function smoke() {
   console.log('PASS · Settings → Updates checks a folder and offers one Update now button');
   await run('document.querySelector("#popup").close()');
   await until('document.querySelector("#notices [data-do=updateNow]")');
-  assert.match(await run('document.querySelector("#notices").innerText'),/Nyquest Maxwell 99\.0\.0 is available/);
+  assert.match(await run('document.querySelector("#notices").innerText'),/Maxwell 99\.0\.0 is available/);
   // One click from the notice: download, verify, then install with reopen and quit. No confirmation.
   await run('document.querySelector("#notices [data-do=updateNow]").click()');
   for(let i=0;i<200&&!launched.length;i++)await wait(50);
@@ -66,7 +66,7 @@ async function smoke() {
   assert.equal(file,host.update.ready.file);
   assert.equal(pid,process.pid);assert.equal(exe,process.execPath);
   assert.deepEqual(opts,{reopen:true});
-  assert.equal(quit,1,'Nyquest Maxwell closes for Setup');
+  assert.equal(quit,1,'Maxwell closes for Setup');
   console.log('PASS · Update now downloads, verifies, starts Setup in update mode and closes, with no extra clicks');
   fs.rmSync(path.dirname(host.update.ready.file),{recursive:true,force:true});
   // Reopened after a Setup that failed: the notice says so and offers Try again.
@@ -76,7 +76,7 @@ async function smoke() {
   await click('dismissUpdated');
   await until('!document.querySelector("#notices").innerText.includes("still closing")');
   assert.equal(host.updateFailed,null);
-  console.log('PASS · A failed update says so after Nyquest Maxwell reopens, and the notice can be dismissed');
+  console.log('PASS · A failed update says so after Maxwell reopens, and the notice can be dismissed');
   win.close();
 }
 app.whenReady().then(smoke).then(()=>app.exit(0)).catch(e=>{console.error(e);app.exit(1);});

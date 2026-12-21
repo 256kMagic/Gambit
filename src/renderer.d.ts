@@ -1,4 +1,4 @@
-// Shared renderer global declarations for Nyquest Maxwell classic scripts loaded in src/index.html.
+// Shared renderer global declarations for Maxwell classic scripts loaded in src/index.html.
 // Keeps JSDoc/checkJs aware of cross-script symbols while preserving CSP-safe static loading.
 
 interface RelayBridge {

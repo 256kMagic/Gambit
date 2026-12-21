@@ -68,27 +68,46 @@ test('the updater tells an installed copy from a portable or source one', () => 
   assert.equal(updater.copyKind('C:\\x\\Gambit.exe', {}), 'portable');
 });
 
-test('0.48.0 names the shortcuts Nyquest Maxwell and renames only Gambit shortcuts that point to this copy', () => {
-  assert.match(nsi, /!define link "Nyquest Maxwell\.lnk"/);
+test('0.63.0 names the shortcuts Maxwell and renames only Gambit or Nyquest Maxwell shortcuts that point to this copy', () => {
+  assert.match(nsi, /!define link "Maxwell\.lnk"/);
+  assert.match(nsi, /!define oldlink "Nyquest Maxwell\.lnk"/);
+  assert.doesNotMatch(nsi.replace('!define oldlink "Nyquest Maxwell.lnk"', ''), /Nyquest/, 'every other text says Maxwell');
   assert.match(nsi, /InstallDir "\$LOCALAPPDATA\\Programs\\Gambit"/, 'the install folder stays, so earlier updaters reopen the right Gambit.exe');
   assert.match(nsi, /!define app "\$INSTDIR\\app\\Gambit\.exe"/);
   for (const where of ['DESKTOP', 'SMPROGRAMS']) {
     assert.match(nsi, new RegExp('CreateShortcut "\\$' + where + '\\\\\\$\\{link\\}"'));
     assert.match(nsi, new RegExp('Push "\\$' + where + '\\\\Gambit\\.lnk"\\s*\\n\\s*Push "\\$' + where + '\\\\\\$\\{link\\}"\\s*\\n\\s*Call RenameLink'));
+    const old = '$' + where + '\\${oldlink}', now = '$' + where + '\\${link}';
+    assert.ok(nsi.includes('Push "' + old + '"\n  Push "' + now + '"\n  Call RenameLink'), old + ' is renamed on update');
+    assert.ok(nsi.includes('IfFileExists "' + old + '" askLinks'), old + ' counts as an existing shortcut');
+    assert.ok(nsi.includes('Delete "' + old + '"'), old + ' goes when you replace shortcuts');
   }
   const rename = nsi.slice(nsi.indexOf('Function RenameLink'), nsi.indexOf('FunctionEnd', nsi.indexOf('Function RenameLink')));
-  assert.match(rename, /IfFileExists "\$7" done/, 'never replaces an existing Nyquest Maxwell shortcut');
+  assert.match(rename, /IfFileExists "\$7" done/, 'never replaces an existing Maxwell shortcut');
   assert.ok(rename.indexOf('StrCmp $4 "${app}" 0 closeFile') < rename.indexOf('Rename "$0" "$7"'), 'checks the target first');
   const upgrade = nsi.slice(nsi.indexOf('reserved:'), nsi.indexOf('retractBoth:'));
-  assert.match(upgrade, /WriteRegStr HKCU "\$\{key\}" "DisplayName" "Nyquest Maxwell"/);
+  assert.match(upgrade, /WriteRegStr HKCU "\$\{key\}" "DisplayName" "Maxwell"/);
   const uninstall = nsi.slice(nsi.indexOf('Section "Uninstall"'));
-  for (const link of ['$DESKTOP\\${link}', '$SMPROGRAMS\\${link}', '$DESKTOP\\Gambit.lnk', '$SMPROGRAMS\\Gambit.lnk']) assert.ok(uninstall.includes('Push "' + link + '"'), link);
+  for (const link of ['$DESKTOP\\${link}', '$SMPROGRAMS\\${link}', '$DESKTOP\\Gambit.lnk', '$SMPROGRAMS\\Gambit.lnk', '$DESKTOP\\${oldlink}', '$SMPROGRAMS\\${oldlink}']) assert.ok(uninstall.includes('Push "' + link + '"'), link);
 });
 
-test('Setup is Nyquest-Maxwell-Setup, and publishing adds a Gambit-Setup copy for 0.47.0 and earlier', () => {
+test('Setup is Maxwell-Setup from 0.63.0, and each release carries a copy for every earlier name', () => {
+  const names = require('../tools/release-names.cjs');
+  assert.equal(names.setupName('0.63.0'), 'Maxwell-Setup-0.63.0-x64.exe');
+  assert.deepEqual(names.copies('0.63.0'), ['Nyquest-Maxwell-Setup-0.63.0-x64.exe', 'Gambit-Setup-0.63.0-x64.exe']);
+  assert.equal(names.releaseTitle('1.0.0'), 'Maxwell 1.0.0');
+  // Republishing an earlier version keeps the names it was built with.
+  assert.equal(names.setupName('0.62.0'), 'Nyquest-Maxwell-Setup-0.62.0-x64.exe');
+  assert.deepEqual(names.copies('0.62.0'), ['Gambit-Setup-0.62.0-x64.exe']);
+  assert.equal(names.releaseTitle('0.62.0'), 'Nyquest Maxwell 0.62.0');
+  // Each copy matches what that generation of the updater looks for.
+  const NYQUEST = /^Nyquest-Maxwell-Setup-(\d+)\.(\d+)\.(\d+)-x64\.exe$/, GAMBIT = /^Gambit-Setup-(\d+)\.(\d+)\.(\d+)-x64\.exe$/;
+  assert.ok(names.copies('0.63.0').some(n => NYQUEST.test(n)) && names.copies('0.63.0').some(n => GAMBIT.test(n)));
+  assert.equal(updater.versionOf(names.setupName('0.63.0')), '0.63.0');
   const prepare = fs.readFileSync(path.join(__dirname, '..', 'tools', 'prepare-installer.cjs'), 'utf8');
-  assert.match(prepare, /'Nyquest-Maxwell-Setup-'\+version\+'-x64\.exe'/);
+  assert.ok(prepare.includes("path.join(dist,'release',require('./release-names.cjs').setupName(version))"));
   const publish = fs.readFileSync(path.join(__dirname, '..', 'tools', 'publish-release.cjs'), 'utf8');
-  assert.match(publish, /const legacy = 'Gambit-Setup-' \+ version \+ '-x64\.exe';/);
-  assert.match(publish, /\[legacy, \(\) => fs\.readFileSync\(setup\)\], \[legacy \+ '\.sha256', \(\) => Buffer\.from\(actual \+ '  ' \+ legacy/);
+  assert.ok(publish.includes('const setup = path.join(dir, names.setupName(version));'));
+  assert.ok(publish.includes("...legacies.flatMap(legacy => [[legacy, () => fs.readFileSync(setup)], [legacy + '.sha256', () => Buffer.from(actual + '  ' + legacy"));
+  assert.ok(publish.includes('name: names.releaseTitle(version)'));
 });

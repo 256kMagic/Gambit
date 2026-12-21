@@ -1,11 +1,11 @@
-# Nyquest Maxwell terminal tools
+# Maxwell terminal tools
 
 Use **Tool library** and select **Terminal**. Search for a task such as “review” or a command such as `/usage`. Open a result to see its provider, purpose and instructions. **Provider guide** opens the official reference after confirmation.
 
 ## Run a tool
 
-1. Choose the project in Nyquest Maxwell. Only use folders you trust. A native session uses the provider’s own settings, permissions, integrations and sign-in.
-2. Choose **Open terminal**. Nyquest Maxwell starts the selected CLI with the saved model and effort, if specified. The startup command contains no conversation, tool command or API key. Complete any sign-in or folder confirmation first.
+1. Choose the project in Maxwell. Only use folders you trust. A native session uses the provider’s own settings, permissions, integrations and sign-in.
+2. Choose **Open terminal**. Maxwell starts the selected CLI with the saved model and effort, if specified. The startup command contains no conversation, tool command or API key. Complete any sign-in or folder confirmation first.
 3. Wait for an empty CLI prompt. **Insert** places the selected text in the terminal. Review it, add any required arguments and press **Enter** yourself. A guide-only entry displays instructions instead. Use the in-terminal dropdown for another tool without ending the session.
 4. To work with an existing native conversation, select **Resume** first. Open the tool dropdown again once that conversation is active. Saved histories, queues and context belong to the selected provider.
 5. Use the provider’s exit action to finish normally. **Stop** ends the foreground terminal and keeps its output visible for copying. **Stop & close** closes it too. Check detached jobs, remote tasks and schedules separately in the provider.
@@ -36,7 +36,7 @@ The catalog follows published commands and installed CLI help. Accounts, operati
 
 ## Quick reference
 
-The tables show the Nyquest Maxwell label and either the literal draft or the manual instruction. No menu item sends a request by itself.
+The tables show the Maxwell label and either the literal draft or the manual instruction. No menu item sends a request by itself.
 
 ### Codex
 
@@ -302,6 +302,6 @@ The tables show the Nyquest Maxwell label and either the literal draft or the ma
 
 ## Verification
 
-From the Nyquest Maxwell source directory, run `node --test test/native.test.cjs` for the catalog, input validation, launch settings, session isolation and local Windows pseudoconsole tests. The live pseudoconsole check uses a synthetic echo process and requires the bundled 64-bit Windows tools.
+From the Maxwell source directory, run `node --test test/native.test.cjs` for the catalog, input validation, launch settings, session isolation and local Windows pseudoconsole tests. The live pseudoconsole check uses a synthetic echo process and requires the bundled 64-bit Windows tools.
 
 Run `electron test/native-smoke.cjs` to exercise the hidden terminal dialog, guidance, command insertion, explicit paste, output, resize and shutdown. The test blocks non-file requests and substitutes a local echo program. It does not contact an AI service or validate individual provider entitlements.

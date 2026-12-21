@@ -1,13 +1,13 @@
-NYQUEST MAXWELL FOR WINDOWS   /   SECOND PC TEST
+MAXWELL FOR WINDOWS   /   SECOND PC TEST
 =================================================
 
-For the v0.62.0 installer, close Nyquest Maxwell, run Nyquest-Maxwell-Setup-0.62.0-x64.exe,
-and open Nyquest Maxwell from Start. Right-click a reply to copy it, then select
+For the v0.63.0 installer, close Maxwell, run Maxwell-Setup-0.63.0-x64.exe,
+and open Maxwell from Start. Right-click a reply to copy it, then select
 part of it and right-click Copy. Continue at step 3. The installer includes
 the terminal; bundled media tools are optional and omitted from it.
 
 1. Extract the entire ZIP into a new local folder on a Windows x64 PC.
-   Keep Nyquest Maxwell and tools together. This test build is unsigned. If Windows
+   Keep Maxwell and tools together. This test build is unsigned. If Windows
    blocks it, verify the source and checksum before proceeding.
 
 2. Open Gambit\Gambit.exe. No Node.js installation is required. Check the
@@ -20,7 +20,7 @@ the terminal; bundled media tools are optional and omitted from it.
    trusted folder. Leave access at Read only for the first check.
 
 4. Open two chats. Enter different drafts, switch between tabs, then quit
-   and reopen Nyquest Maxwell. Check both drafts and the access level. Try a small
+   and reopen Maxwell. Check both drafts and the access level. Try a small
    text attachment. This check needs no online request.
 
 5. To test a signed-in assistant, send a short question. Use Plugins & MCP
@@ -34,13 +34,13 @@ provider CLIs, the Colab runtime, PDF/Office helpers and media conversion.
 Set up only what the second PC needs. For the optional document and media
 instructions, use the extracted folder in place of dist in SETUP.md.
 
-For the built-in Colab connection, install Git and uv. Close Nyquest Maxwell, open
+For the built-in Colab connection, install Git and uv. Close Maxwell, open
 PowerShell in the extracted folder containing tools and run
 
     .\tools\install-colab.ps1 -GambitOnly
 
 This downloads the pinned local server. It does not sign in, open a
-notebook or start cloud compute. Reopen Nyquest Maxwell and enter /colab to check
+notebook or start cloud compute. Reopen Maxwell and enter /colab to check
 that the connector appears. Stop here for a test without Google access.
 Drive notebook support is experimental. Use /colab project to link one
 when ready. Running a cell can consume compute units.

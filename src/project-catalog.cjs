@@ -67,7 +67,7 @@ function list(host){
       updated:ref?.updated||0,unavailable:!!linked&&!validSource(ref||{source})};
   });
   for(const ref of slots.values()){
-    if(ref.dir)continue; // A detached or deleted Nyquest Maxwell folder is never silently recreated.
+    if(ref.dir)continue; // A detached or deleted Maxwell folder is never silently recreated.
     rows.push({key:ref.key,name:uniqueName(ref.name,used),ids:ref.ids,updated:ref.updated,web:false,linked:true,
       imported:true,source:ref.source,unavailable:!validSource(ref)});
   }

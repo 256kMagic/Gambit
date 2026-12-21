@@ -13,7 +13,7 @@ const scheduleUI=(()=>{
     const rows=tasks.map(t=>`<div class="usageRow scheduleRow ${t.last?.status==='failed'?'hot':''}"><div class="unit">${logo(t.provider,25)}<span><strong class="ell">${esc(t.title)}</strong><small>${esc(when(t))}${t.folder?' · '+esc(leaf(t.folder)):''}</small></span></div>
       <div><small>${t.enabled&&t.next?'Next '+esc(stamp(t.next)):'Paused'}</small><small>${esc(lastText(t.running?{status:'running'}:t.last))}</small></div>
       <div class="row">${btn('scheduleRun','sync','','mini','Run now',t.id)}${btn('scheduleEdit','edit','','mini','Edit',t.id)}${t.chat?btn('scheduleOpen','chat','','mini','Open its chat',t.chat):''}${btn('scheduleDelete','trash','','mini','Delete',t.id)}</div></div>`).join('');
-    modal('Scheduled tasks','<p>An assistant answers a saved prompt on a schedule, read-only, in the task’s own chat. Each run is a fresh request without earlier history, MCP tools or file edits. A run is skipped when Nyquest Maxwell is closed for more than six hours past the time, the assistant is not connected, or a budget or cost cap is reached.</p>'+
+    modal('Scheduled tasks','<p>An assistant answers a saved prompt on a schedule, read-only, in the task’s own chat. Each run is a fresh request without earlier history, MCP tools or file edits. A run is skipped when Maxwell is closed for more than six hours past the time, the assistant is not connected, or a budget or cost cap is reached.</p>'+
       (rows||'<p><b>No scheduled tasks yet.</b> Examples: a weekday morning summary of a project’s open TODOs, or a nightly dependency check.</p>'),
       btn('scheduleNew','plus','New task','primary'),true);
   }

@@ -21,7 +21,7 @@ test('LICENSE is the unmodified Apache License 2.0 and package.json declares it'
 
 test('NOTICE names every vendored library with a license file that exists', () => {
   const notice = read('NOTICE');
-  assert.match(notice, /^Nyquest Maxwell\nCopyright 2026 Michael Simpson\n/);
+  assert.match(notice, /^Maxwell\nCopyright 2026 Michael Simpson\n/);
   for (const [, file] of notice.matchAll(/Licenses?: ([^\n]+)/g)) {
     for (const ref of file.split(', ')) assert.ok(fs.existsSync(path.join(root, ref.trim())), ref);
   }

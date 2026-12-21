@@ -2,7 +2,7 @@
 const { randomUUID, createHash } = require('node:crypto');
 const labels = {
   codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity', grok: 'Grok Build', nyquest: 'Nyquest',
-  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', googleai: 'Gemini API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Nyquest Maxwell Swarm',
+  openai: 'OpenAI API', anthropic: 'Claude API', xai: 'Grok API', googleai: 'Gemini API', local: 'Local model', imported: 'Imported', chatgpt: 'ChatGPT', google: 'Google media', gambit: 'Maxwell Swarm',
   // Imported Gemini chats (0.56). Not a connection.
   gemini: 'Gemini'
 };
@@ -224,9 +224,9 @@ function finish(db, chat, response, failure) {
 }
 function restore(db) {
   if (Number.isInteger(db?.schema) && db.schema > 2) {
-    throw Object.assign(Error('This Nyquest Maxwell profile was saved by a newer version. Update Nyquest Maxwell to open it.'), { newer: true });
+    throw Object.assign(Error('This Maxwell profile was saved by a newer version. Update Maxwell to open it.'), { newer: true });
   }
-  if (![1, 2].includes(db?.schema) || !Array.isArray(db.threads)) throw Error('Unknown Nyquest Maxwell profile.');
+  if (![1, 2].includes(db?.schema) || !Array.isArray(db.threads)) throw Error('Unknown Maxwell profile.');
   db.schema = 2;
   current(db);
   // Retire the original red default once. Future explicit choices always win.
@@ -262,7 +262,7 @@ function restore(db) {
   if (!db.configs || typeof db.configs !== 'object') db.configs = {};
   for (const id of providers) db.configs[id] ??= { model: '', effort: '', budget: 50 };
   for (const id of providers) db.configs[id].effort ??= '';
-  for (const c of db.threads) if (c.pending) finish(db, c, null, 'Nyquest Maxwell closed before the reply finished. Verify any changes and provider usage before resending.');
+  for (const c of db.threads) if (c.pending) finish(db, c, null, 'Maxwell closed before the reply finished. Verify any changes and provider usage before resending.');
   return db;
 }
 function summarize(db, meters = {}, now = Date.now()) {

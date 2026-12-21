@@ -41,7 +41,7 @@ function Test-ColabRegistration {
 }
 
 if (!$GambitOnly -and !(Test-Path -LiteralPath $agy -PathType Leaf)) {
-    throw 'Use -GambitOnly to set up Colab for Nyquest Maxwell alone or install agy.exe in the tools folder for Antigravity registration.'
+    throw 'Use -GambitOnly to set up Colab for Maxwell alone or install agy.exe in the tools folder for Antigravity registration.'
 }
 foreach ($item in @($dist, $tools, $folder, $source, $runtime, "$folder\python", "$folder\cache")) {
     if (Test-Path -LiteralPath $item) {
@@ -86,7 +86,7 @@ if (Test-Path -LiteralPath $runtime) {
     if (!(Test-Path -LiteralPath $metadata -PathType Leaf) -or
         !(Select-String -LiteralPath $metadata -Pattern '^prompt = colab-mcp$' -Quiet) -or
         !(Select-String -LiteralPath $metadata -Pattern ('^home = ' + [regex]::Escape("$folder\python\")) -Quiet)) {
-        throw 'The existing runtime is not a Nyquest Maxwell Colab environment. It was left unchanged.'
+        throw 'The existing runtime is not a Maxwell Colab environment. It was left unchanged.'
     }
 }
 
@@ -107,11 +107,11 @@ if (!(Test-Path -LiteralPath $server -PathType Leaf)) { throw 'Missing Colab MCP
 if ($LASTEXITCODE -ne 0) { throw 'Colab MCP version verification failed.' }
 
 if ($GambitOnly) {
-    Write-Output 'Colab MCP 1.0.1 is ready for Nyquest Maxwell. Restart Nyquest Maxwell and use /colab. No provider settings were changed.'
+    Write-Output 'Colab MCP 1.0.1 is ready for Maxwell. Restart Maxwell and use /colab. No provider settings were changed.'
     return
 }
 if (!(Test-ColabRegistration)) {
     & $agy mcp add colab -- $server
     if ($LASTEXITCODE -ne 0 -or !(Test-ColabRegistration)) { throw 'Antigravity registration failed.' }
 }
-Write-Output 'Colab MCP 1.0.1 is registered. Open Plugins & MCP in Nyquest Maxwell to connect your notebook.'
+Write-Output 'Colab MCP 1.0.1 is registered. Open Plugins & MCP in Maxwell to connect your notebook.'

@@ -435,7 +435,7 @@ test('Grok API uses the official xAI endpoint with a bearer key, streams Chat Co
   assert.equal(body.model, 'grok-4');
   assert.equal(body.stream, true);
   assert.deepEqual(body.messages, [{ role: 'user', content: 'Say hello' }]);
-  assert.equal(body.reasoning_effort, undefined, 'no effort Nyquest Maxwell is unsure of');
+  assert.equal(body.reasoning_effort, undefined, 'no effort Maxwell is unsure of');
   assert.deepEqual(apiEfforts('xai', 'grok-4'), []);
   // 0.55: Grok web search (Grok 4 models) and Grok Imagine; 0.59: X Search and code execution (hosted-tools.test.cjs).
   validateTool('xai', 'webSearch', 'grok-4');

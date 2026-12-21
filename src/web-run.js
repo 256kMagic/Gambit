@@ -40,7 +40,7 @@ function geminiPanel(kind,prompt,recover=false,animate=false,film=false){
      <div class="gm-title"><h2>${film?'Create film':recover?'Retrieve '+kind:title+' generation'}</h2><small>${logo('google',15)}<span id="gmHost">Opening Gemini</span></small></div>
      <div class="gm-plan">${icon('shield',16)} ${film?'Gemini · 2 requests':'Google account · Web'}</div>
      ${btn('gmStop','stop','Stop','outline')}
-     ${mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Nyquest Maxwell')}
+     ${mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Maxwell')}
    </div>
    <div class="gm-body">
     <div class="gm-side">
@@ -55,7 +55,7 @@ function geminiPanel(kind,prompt,recover=false,animate=false,film=false){
       <div class="gm-location">${icon('folder')}<span id="gmFolder">Checking save folder…</span></div>
       <div class="gm-foot">
        ${btn('gmAction','hand','Take over','outline','Stop automatic clicks and finish on this page','takeover')}
-       <small>${recover?'Retrieval sends no prompt or image.':'Stopping Nyquest Maxwell does not cancel requests already sent to Gemini.'}</small>
+       <small>${recover?'Retrieval sends no prompt or image.':'Stopping Maxwell does not cancel requests already sent to Gemini.'}</small>
       </div>
     </div>
     <div class="gm-loading">${cover(kind)}<p>Opening Gemini…</p></div>

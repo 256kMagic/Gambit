@@ -291,7 +291,7 @@ function sidebar() {
 }
 function topbar() {
   $('#thread-title').innerHTML=mini('side','panel','Toggle history')+btn('menu','', '<b class="ell">'+esc(state.chat.title)+'</b>'+icon('down',14),'title','Chat actions');
-  $('#win').innerHTML=mini('guide','info','How handoffs work')+mini('inspect','inspect','Toggle assistant panel')+'<span class="sep"></span>'+mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Nyquest Maxwell');
+  $('#win').innerHTML=mini('guide','info','How handoffs work')+mini('inspect','inspect','Toggle assistant panel')+'<span class="sep"></span>'+mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Maxwell');
 }
 function bar(value) {
   return '<span class="bar"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></span>';
@@ -331,8 +331,8 @@ const OPTION_TEXT={
   plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
   web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
   subagents:['Subagents','Let the assistant start helper agents for parts of the task. Needs Project edits, or Full access for Grok Build. Uses more of your plan.'],
-  cloud:['Codex Cloud','Run each reply in Codex Cloud on your ChatGPT plan, with its own model, permissions and web access. Changes stay in the cloud environment, not in this folder. Nyquest Maxwell asks before each send.'],
-  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Nyquest Maxwell’s project memory works either way.']};
+  cloud:['Codex Cloud','Run each reply in Codex Cloud on your ChatGPT plan, with its own model, permissions and web access. Changes stay in the cloud environment, not in this folder. Maxwell asks before each send.'],
+  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Maxwell’s project memory works either way.']};
 function optionsButton(c){
   const keys=AGENT_OPTIONS[c.id];
   if(!keys)return '';
@@ -363,7 +363,7 @@ function cloudChangesDialog(c){
   if(c.id!=='codex'||!c.folder)throw Error('Open a Codex chat with a project folder to bring Codex Cloud changes here.');
   const cloud=c.native?.provider==='codex'&&/cloud/.test(String(c.native.key))?c.native.session:'';
   const last=[...c.turns].reverse().find(t=>t.cloudTask)?.cloudTask||'';
-  modal('Bring Codex Cloud changes here','<p>Codex Cloud keeps a task’s code changes in the cloud. Nyquest Maxwell gets them with <code>codex cloud diff</code>, shows you the files, and applies them to '+esc(leaf(c.folder))+' with a snapshot, so <b>Undo</b> works as for any reply.</p>'+
+  modal('Bring Codex Cloud changes here','<p>Codex Cloud keeps a task’s code changes in the cloud. Maxwell gets them with <code>codex cloud diff</code>, shows you the files, and applies them to '+esc(leaf(c.folder))+' with a snapshot, so <b>Undo</b> works as for any reply.</p>'+
     '<label>Task ID or chatgpt.com/codex/tasks link<input id="cloudTask" maxlength="300" spellcheck="false" value="'+esc(cloud||last)+'"></label>',
     btn('dismiss','','Cancel','outline')+btn('showCloudChanges','eye','Show changes','primary','',c.uuid));
 }
@@ -371,14 +371,14 @@ function cloudChangesDialog(c){
 function codexReviewDialog(c){
   if(c.id!=='codex'||!c.folder)throw Error('Open a Codex chat with a project folder to use Codex review.');
   const choice=(v,label,extra='')=>'<label class="accessChoice"><input type="radio" name="reviewTarget" value="'+v+'" '+(v==='uncommitted'?'checked':'')+'><span>'+label+extra+'</span></label>';
-  modal('Codex review','<p>Codex reviews the changes in its own review mode and lists findings by priority. Nyquest Maxwell collects the changes from '+esc(leaf(c.folder))+'; files that usually hold secrets are left out. Nothing is edited.</p>'+
+  modal('Codex review','<p>Codex reviews the changes in its own review mode and lists findings by priority. Maxwell collects the changes from '+esc(leaf(c.folder))+'; files that usually hold secrets are left out. Nothing is edited.</p>'+
     '<div role="radiogroup" aria-label="What to review">'+choice('uncommitted','Uncommitted changes<small>Staged, unstaged and new files</small>')+
     choice('base','Changes against a branch','<input id="reviewBase" maxlength="200" spellcheck="false" value="main" aria-label="Base branch">')+
     choice('commit','One commit','<input id="reviewCommit" maxlength="64" spellcheck="false" placeholder="Commit hash" aria-label="Commit hash">')+'</div>'+
     '<label>Focus · optional<textarea id="reviewFocus" rows="3" maxlength="4000" placeholder="Such as security, error handling or the new API"></textarea></label>',
     btn('dismiss','','Cancel','outline')+btn('runCodexReview','eye','Review','primary','',c.uuid));
 }
-// API assistants use Nyquest Maxwell's project tools for a linked folder unless turned off in Settings.
+// API assistants use Maxwell's project tools for a linked folder unless turned off in Settings.
 const projectCapable=id=>agents.includes(id)||state.prefs.apiProjectTools!==false;
 function accessDialog(c){
   if(!c.folder)return modal('Project access','<p>Choose a trusted local folder to set agent permissions. Changing reasoning effort keeps your access level.</p>',btn('setFolder','folder','Choose project','primary'));
@@ -391,12 +391,12 @@ function accessDialog(c){
     ${agents.includes(c.id)?choice('full','Allow project edits, commands and online work. Antigravity can run commands without asking, even outside the sandbox, with your Windows account’s access. Use only for trusted projects.'):''}
     </div>
     <p>Saved for this chat and folder across restarts and assistant switches. Provider limits apply. Review shared tool calls in chat.</p>
-    ${!agents.includes(c.id)?'<p>'+esc(metalabel(c.id))+' uses Nyquest Maxwell’s project tools: it can list, read and search files, and with Project edits also change them. Nyquest Maxwell saves an undo snapshot first. Files such as .env and keys are never shared.</p>':''}
+    ${!agents.includes(c.id)?'<p>'+esc(metalabel(c.id))+' uses Maxwell’s project tools: it can list, read and search files, and with Project edits also change them. Maxwell saves an undo snapshot first. Files such as .env and keys are never shared.</p>':''}
     ${c.id==='antigravity'||c.id==='claude'||!agents.includes(c.id)?`<label class="toggle"><input type="checkbox" id="accessReviewCommands" ${state.prefs.reviewCommands===true?'checked':''}>${c.id==='antigravity'?'Let Antigravity run its own commands, each one approved by you in chat (Project edits mode)':'Let '+metalabel(c.id)+' request commands, approved one at a time in chat (Project edits mode)'}</label>`:''}
     ${count>1?`<label class="toggle"><input type="checkbox" id="accessProject">Apply to all ${count} chats in this folder</label>`:''}
     <label>Check after edits<input id="checkCommand" maxlength="2000" spellcheck="false" placeholder="Optional, such as npm test" value="${esc(state.projectCheck?.command||'')}"></label>
     <label>When the check fails<select id="checkFix">${[0,1,2,3].map(n=>`<option value="${n}" ${(state.projectCheck?.fix||0)===n?'selected':''}>${n?'Send it back to fix, up to '+n+' time'+(n>1?'s':''):'Show the result and let me decide'}</option>`).join('')}</select></label>
-    <p>When a reply changes files in this folder, Nyquest Maxwell runs the check and shows the result under the reply. With Full access it runs by itself. Otherwise Nyquest Maxwell asks first, because the check runs code the assistant may have just changed.</p>
+    <p>When a reply changes files in this folder, Maxwell runs the check and shows the result under the reply. With Full access it runs by itself. Otherwise Maxwell asks first, because the check runs code the assistant may have just changed.</p>
     <label>New chats in this folder<select id="accessDefault">
     <option value="keep">Keep current default · ${accessLabel[state.projectAccessDefault]||'Read only'}</option>
     <option value="set">Use the selected level</option>
@@ -473,10 +473,10 @@ function notices() {
   else if(c.queued)html+='<div class="notice">'+icon('clock')+'<span class="ell">Sends after this reply: '+esc(c.queued.text.replace(/\s+/g,' ').slice(0,140))+'</span>'+btn('queueClear','edit','Edit')+'</div>';
   html+=compareUI.notice();
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
-  if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Nyquest Maxwell updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
+  if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Maxwell updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
     (state.updated.items.length?btn('whatsNew','book','What’s new'):'')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
   if(state.updateFailed&&!state.running)html+='<div class="notice warn">'+esc(updateFailText(state.updateFailed.code))+btn('updateNow','sync','Try again')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
-  if(state.update&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Nyquest Maxwell '+state.update.version+' is available.')+btn('updateNow','up','Update now')+btn('updates','','Details')+'</div>';
+  if(state.update&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Maxwell '+state.update.version+' is available.')+btn('updateNow','up','Update now')+btn('updates','','Details')+'</div>';
   $('#notices').innerHTML=html;
 }
 function rich(text) {
@@ -652,7 +652,7 @@ async function openDiff(arg){
   const turn=arg==='failed'?'failed':Number(arg);
   const diff=await call('checkpointDiff',{uuid:state.chat.uuid,turn});
   const asked=(turn==='failed'?state.chat.draft:state.chat.turns[turn]?.question)||'';
-  diffView={uuid:state.chat.uuid,turn,diff,comments:[],message:asked.trim().split('\n')[0].slice(0,72)||'Changes from Nyquest Maxwell'};
+  diffView={uuid:state.chat.uuid,turn,diff,comments:[],message:asked.trim().split('\n')[0].slice(0,72)||'Changes from Maxwell'};
   drawDiff();
 }
 // Put text in the message box for review before sending. Nothing is sent from here.
@@ -716,7 +716,7 @@ function renderTurnHtml(c,t,n,prevId) {
     ${t.reasoning?'<details class="extHint reasoning"><summary>Reasoning summary</summary><div class="paper">'+rich(t.reasoning)+'</div></details>':''}
     <div class="answer">${t.asset?.web?inlineGemini(t.asset,c.uuid,n):rich(t.answer||'')}</div><div class="actions">${mini('copyReply','copy','Copy reply',n)+mini('pinReply','pin','Add reply to pinned notes',n)+(c.folder?mini('rememberReply','book','Remember for this project · select part of the reply first to keep just that',n):'')+mini('branch','branch','Branch chat from this reply',n)+mini('retry','edit','Edit request in a new branch',n)+
       (t.swarm&&state.swarms.some(r=>r.uuid===t.swarm)?btn('swarmView','swarm','View tasks','link','',t.swarm):'')+
-      localLinks((t.answer||'')+'\n'+(t.check?.output||'')).map(u=>btn('previewOpen','eye','Preview '+esc(linkHost(u)),'link','Open '+u+' in a Nyquest Maxwell preview window',u)).join('')+
+      localLinks((t.answer||'')+'\n'+(t.check?.output||'')).map(u=>btn('previewOpen','eye','Preview '+esc(linkHost(u)),'link','Open '+u+' in a Maxwell preview window',u)).join('')+
       (t.asset?btn('mediaPreview','eye',t.asset.synced?'Preview synced film':'Preview '+t.asset.kind,'link','',n)+btn('mediaReveal','folder','Show file','link','',n):'')+
       (t.usage?'<small>'+Number(t.usage.input+t.usage.output).toLocaleString()+' tokens</small>':'')}</div>
     </article>`;
@@ -851,16 +851,16 @@ function setup(id=state.chat.id) {
     ${agent?`<p>${esc(c.available?(id==='codex'?'Uses your Codex CLI login, including ChatGPT sign-in.':id==='claude'?'Uses Claude Code authentication. Desktop sign-in may be separate.':id==='grok'?'Uses xAI Grok Build and its Grok account sign-in (SuperGrok or X Premium+), or XAI_API_KEY if set.':'Uses the Google Antigravity CLI.') : c.detail)}</p>
       <div class="path">${esc(c.path)}</div>
       ${c.available&&c.version?'<small>Version '+esc(c.version)+'</small>':''}
-      ${c.available&&c.missing?.length?'<div class="notice warn">This '+esc(metalabel(id))+' CLI version no longer lists options Nyquest Maxwell uses: '+esc(c.missing.join(', '))+'. Replies may fail. Update the CLI or Nyquest Maxwell.</div>':''}
-      ${!c.available&&id!=='codex'?'<p>Nyquest Maxwell can install it for you with the publisher’s WinGet package in a window you can watch, then open sign-in. No administrator rights are needed for a per-user install.</p>':''}
-      ${!c.available&&id==='codex'?'<p>Install the Codex app from the Microsoft Store and sign in there. Nyquest Maxwell uses its Codex sign-in.</p>':''}
+      ${c.available&&c.missing?.length?'<div class="notice warn">This '+esc(metalabel(id))+' CLI version no longer lists options Maxwell uses: '+esc(c.missing.join(', '))+'. Replies may fail. Update the CLI or Maxwell.</div>':''}
+      ${!c.available&&id!=='codex'?'<p>Maxwell can install it for you with the publisher’s WinGet package in a window you can watch, then open sign-in. No administrator rights are needed for a per-user install.</p>':''}
+      ${!c.available&&id==='codex'?'<p>Install the Codex app from the Microsoft Store and sign in there. Maxwell uses its Codex sign-in.</p>':''}
       <div class="row">${c.available?btn('login','plug','Sign in','outline')+btn('status','sync','Check sign-in','outline'):(id!=='codex'?btn('install','import','Install and sign in','primary'):'')+btn('scan','sync','Check again','outline')}</div>`:
       `<p>${id==='local'?'Use a running OpenAI-compatible server on this PC.':esc(c.baseUrl)+' · API usage may incur charges.'}</p>
        ${id==='local'?'<label>Server URL<input id="baseUrl" value="'+esc(cfg.baseUrl||c.baseUrl)+'"></label>':''}
        <label>${id==='nyquest'?'Personal access token':'API key'} ${id==='local'?'(optional)':''}<input type="password" id="key" autocomplete="off" placeholder="${c.saved?'Leave blank to keep saved key':c.keyEnv}"></label>
        ${c.saved?'<label class="toggle"><input type="checkbox" id="remove"> Forget saved key</label>':''}`}
     <label>Model override<input id="model" maxlength="200" list="models" value="${esc(cfg.model)}" placeholder="${esc(c.model||'Use CLI default')}"><datalist id="models">${modelOptions}</datalist></label>
-    <label>Daily send budget in Nyquest Maxwell<input id="budget" type="number" min="1" max="1000000" value="${cfg.budget}"></label>
+    <label>Daily send budget in Maxwell<input id="budget" type="number" min="1" max="1000000" value="${cfg.budget}"></label>
     <p>${agent?'The CLI uses its own credentials and billing settings.': 'Keys stay encrypted in your Windows profile. Model checks send no conversation.'}</p>
     </div></div>`,btn('extensions','box','Plugins &amp; MCP','outline','',id)+(!agent?btn('check','sync','Save & check','outline'):'')+btn('config','check','Save','primary'),true);
 }
@@ -881,9 +881,9 @@ function usage() {
     ${u.observedAt?'<small>'+esc(u.source)+' · '+stamp(u.observedAt)+'</small>':''}
     ${clickable?btn('quota','sync','Fetch limits','link','',id):''}</div></div>`;
   }).join('');
-  modal('Usage',`<p>Warnings start at ${threshold}% of a daily budget or known provider limit. Nyquest Maxwell counts send attempts since local midnight, including failures. Token counts may be incomplete.</p>
+  modal('Usage',`<p>Warnings start at ${threshold}% of a daily budget or known provider limit. Maxwell counts send attempts since local midnight, including failures. Token counts may be incomplete.</p>
     ${colabUI.row()}
-    <div class="usageRow headings"><span>Assistant</span><span>Nyquest Maxwell today</span><span>Provider readings</span></div>${rows}${mediaUsageRow()}
+    <div class="usageRow headings"><span>Assistant</span><span>Maxwell today</span><span>Provider readings</span></div>${rows}${mediaUsageRow()}
     <p>Local readings can cover multiple accounts. Fetch limits contacts the selected service. API rate limits measure short periods, separate from subscriptions.</p>${spendUI.section()}`,btn('diagnostics','info','Diagnostics','outline')+btn('spending','usage','Spending','outline')+btn('prefs','settings','Alert settings','outline')+btn('dismiss','','Done','primary'),true);
 }
 function mcpPreview({mcp,destination}) {
@@ -919,13 +919,13 @@ async function preview(ready=false,contextOnly=false) {
     ${p.agentOptions?.cloud?'<div class="notice warn"><b>Codex Cloud</b> runs this reply in '+(p.agentOptions.cloudEnv?'the cloud environment '+esc(p.agentOptions.cloudEnv):'your default cloud environment')+' and uses your ChatGPT plan’s cloud usage. It chooses its own model, permissions and web access. Changes stay in the cloud, not in '+esc(c.folder?leaf(c.folder):'this PC')+'. Turn it off in Assistant options to work locally.</div>':''}
     <p>${p.agentOptions?.cloud?'Codex Cloud':esc(model(c.id))+' · Effort '+esc(levelName(state.configs[c.id].effort))} · ${p.contextOnly?'Chat only':agents.includes(c.id)?(c.folder?'Project '+esc(c.folder):'Blank working folder')+' · '+accessLabel[p.accessLevel]:p.projectTools?'Project tools · '+esc(c.folder)+' · '+accessLabel[p.projectTools]:'Text only'}</p>
     ${p.accessLevel==='full'&&c.id==='antigravity'?'<div class="notice warn">Antigravity can run commands with your Windows permissions outside this folder.</div>':''}
-    ${p.commandReview?'<div class="notice">Per-command review is enabled. Nyquest Maxwell will pause and ask in chat before running any project command.</div>':''}
+    ${p.commandReview?'<div class="notice">Per-command review is enabled. Maxwell will pause and ask in chat before running any project command.</div>':''}
     ${p.contextOnly?'<div class="notice">This sends one new request using the text below. Antigravity can explain the steps. Project access, edits, skills and MCP calls are off for this reply. Your usual settings return for the next message.</div>':''}
     ${p.reviewBrief?'<div class="notice">Review the shared brief for '+esc(p.project)+' before sending.</div>':''}
     ${p.skill?'<details class="extHint"><summary>Skill for this reply · '+esc(p.skill.title)+'</summary><pre class="exCode">'+esc(p.skill.text)+'</pre></details>':''}
     ${mcpPreview(p)}
     ${p.tool?'<div class="notice warn"><b>'+esc(activeApiTool.title)+'</b> '+esc(activeApiTool.hint)+'</div>':''}
-    <p>Nyquest Maxwell sends the text below only when you press Send. ${agents.includes(c.id)&&!p.contextOnly?'The CLI may also read files or add its own context.':''}</p>
+    <p>Maxwell sends the text below only when you press Send. ${agents.includes(c.id)&&!p.contextOnly?'The CLI may also read files or add its own context.':''}</p>
     <pre class="paper">${esc(p.prompt)||'Write a message or add notes first.'}</pre>`,
     btn('copyPrompt','copy','Copy text','outline')+btn('manual','edit','Paste reply','outline')+
     (box.value.trim()&&state.connections[c.id].available?btn('confirm','up','Send to '+p.destination,'primary'):btn('dismiss','','Close','primary')),true);
@@ -935,24 +935,24 @@ let updateInfo=null;
 async function updates(refresh=true){
   if(refresh)updateInfo=await call('updateView');
   const u=updateInfo,f=u.found,github=u.source==='github';
-  const result=f?(f.newer?'<div class="notice"><b>'+esc(f.title||'Nyquest Maxwell '+f.version)+' is available.</b> You have '+esc(u.current)+'.</div>'+
+  const result=f?(f.newer?'<div class="notice"><b>'+esc(f.title||'Maxwell '+f.version)+' is available.</b> You have '+esc(u.current)+'.</div>'+
       (f.notes?'<pre class="paper">'+esc(f.notes)+'</pre>':''):'<div class="notice">You have the latest version, '+esc(u.current)+'.</div>'):'';
-  const copy=u.copy==='portable'?'<div class="notice"><b>This Nyquest Maxwell runs from '+esc(u.copyFolder||'a folder')+', not from an installed copy.</b> Setup installs Nyquest Maxwell in your Programs folder, and that copy is the one that updates. Chats and settings are shared between them. If Nyquest Maxwell shortcuts already exist, Setup asks before replacing them. Open Nyquest Maxwell from the new shortcut afterwards.</div>'
-    :u.copy==='source'?'<div class="notice">This Nyquest Maxwell runs from source. Setup installs a separate copy in your Programs folder.</div>':'';
+  const copy=u.copy==='portable'?'<div class="notice"><b>This Maxwell runs from '+esc(u.copyFolder||'a folder')+', not from an installed copy.</b> Setup installs Maxwell in your Programs folder, and that copy is the one that updates. Chats and settings are shared between them. If Maxwell shortcuts already exist, Setup asks before replacing them. Open Maxwell from the new shortcut afterwards.</div>'
+    :u.copy==='source'?'<div class="notice">This Maxwell runs from source. Setup installs a separate copy in your Programs folder.</div>':'';
   const newer=u.ready||f?.newer,installed=u.copy==='installed';
   modal('Updates',`<div class="fields"><p>Installed version: <b>${esc(u.current)}</b></p>${copy}${result}
-    ${u.ready?'<div class="notice">Nyquest Maxwell '+esc(u.ready.version)+' is downloaded and verified.</div>':''}
-    ${newer&&installed?'<p>Update now closes Nyquest Maxwell, installs the update and reopens Nyquest Maxwell with your chats and tabs where they were. No Setup pages to click through.</p>':''}
+    ${u.ready?'<div class="notice">Maxwell '+esc(u.ready.version)+' is downloaded and verified.</div>':''}
+    ${newer&&installed?'<p>Update now closes Maxwell, installs the update and reopens Maxwell with your chats and tabs where they were. No Setup pages to click through.</p>':''}
     <div id="updProgress" role="status"></div>
     <details class="upd-source"><summary>Update settings · ${github?'GitHub Releases':'a folder'}</summary>
     <label>Get updates from<select id="updSource"><option value="github" ${github?'selected':''}>GitHub Releases</option><option value="folder" ${github?'':'selected'}>A folder, such as a network share or OneDrive</option></select></label>
     <div id="updGithub" ${github?'':'hidden'}><label>Repository<input id="updRepo" maxlength="140" value="${esc(u.repo)}"></label>
-    <label>GitHub token (optional)<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'Not needed. Nyquest Maxwell uses this PC’s git sign-in'}"></label>
+    <label>GitHub token (optional)<input id="updToken" type="password" autocomplete="off" placeholder="${u.token?'Leave blank to keep the saved token':'Not needed. Maxwell uses this PC’s git sign-in'}"></label>
     ${u.token?'<label class="toggle"><input id="updRemove" type="checkbox"> Forget the saved token</label>':''}
-    <p>For a private repository, Nyquest Maxwell uses the GitHub sign-in that git already has on this PC. It never asks for it and sends it only to GitHub. A public repository needs no sign-in. Save a token only to use a different account. It is stored with your encrypted profile.</p></div>
-    <div id="updFolder" ${github?'hidden':''}><label>Folder<input id="updPath" value="${esc(u.folder)}" placeholder="Folder with Nyquest-Maxwell-Setup-x.y.z-x64.exe and its .sha256 file"></label>${btn('updateFolder','folder','Choose folder','outline')}</div>
-    <label class="toggle"><input id="updAuto" type="checkbox" ${u.auto?'checked':''}> Check for updates when Nyquest Maxwell starts</label>
-    <p>Nyquest Maxwell installs an update only after its download matches the release checksum. Setup backs up the current version first.</p>
+    <p>For a private repository, Maxwell uses the GitHub sign-in that git already has on this PC. It never asks for it and sends it only to GitHub. A public repository needs no sign-in. Save a token only to use a different account. It is stored with your encrypted profile.</p></div>
+    <div id="updFolder" ${github?'hidden':''}><label>Folder<input id="updPath" value="${esc(u.folder)}" placeholder="Folder with Maxwell-Setup-x.y.z-x64.exe and its .sha256 file"></label>${btn('updateFolder','folder','Choose folder','outline')}</div>
+    <label class="toggle"><input id="updAuto" type="checkbox" ${u.auto?'checked':''}> Check for updates when Maxwell starts</label>
+    <p>Maxwell installs an update only after its download matches the release checksum. Setup backs up the current version first.</p>
     ${btn('updateSave','check','Save settings','outline')}</details></div>`,
     btn('updateCheck','sync','Check now','outline')+
     (newer?btn('updateNow','up',installed?'Update now':'Download and open Setup','primary'):btn('dismiss','','Done','primary')),true);
@@ -993,11 +993,11 @@ async function updateNow(){
         if($('#updSource'))await updates(false);
         return say('You have the latest version, '+info.current+'.');
       }
-      say('Downloading Nyquest Maxwell '+info.found.version+'…');
+      say('Downloading Maxwell '+info.found.version+'…');
       info=await call('updateDownload');
     }
     updateInfo=info;
-    say(info.copy==='installed'?'Installing Nyquest Maxwell '+info.ready.version+'. Nyquest Maxwell reopens when it is done.':'Setup for Nyquest Maxwell '+info.ready.version+' is ready.');
+    say(info.copy==='installed'?'Installing Maxwell '+info.ready.version+'. Maxwell reopens when it is done.':'Setup for Maxwell '+info.ready.version+' is ready.');
     await saveDraft();
     await call('updateInstall');
   }finally{
@@ -1006,8 +1006,8 @@ async function updateNow(){
   }
 }
 function updateFailText(code){
-  const tail=' Nyquest Maxwell '+(state.updateFailed?.version||'')+' is still in place.';
-  if(code===5)return 'The update did not install because Nyquest Maxwell was still closing.'+tail;
+  const tail=' Maxwell '+(state.updateFailed?.version||'')+' is still in place.';
+  if(code===5)return 'The update did not install because Maxwell was still closing.'+tail;
   if(code===3)return 'Setup found a changed installation and left it alone.'+tail;
   if(code===2||code===4)return 'Windows could not write the update. Check free space.'+tail;
   if(code===-1)return 'Setup did not start.'+tail;
@@ -1022,30 +1022,30 @@ function preferences() {
       <option value="256000" ${capValue===256000?'selected':''}>Large · 256,000 characters (~64k tokens)</option>
     </select></label>
     <label>Local model context window (tokens)<input id="localContext" type="number" min="2048" max="262144" step="1024" value="${p.localContext||8192}"></label>
-    <p>Local servers often run a small context window and silently drop the start of a longer prompt. Nyquest Maxwell sizes handoffs to local models to fit, leaving room for the reply. Match the window your server uses, such as Ollama’s num_ctx.</p>
+    <p>Local servers often run a small context window and silently drop the start of a longer prompt. Maxwell sizes handoffs to local models to fit, leaving room for the reply. Match the window your server uses, such as Ollama’s num_ctx.</p>
     <label>Warn when usage reaches (%)<input type="number" id="threshold" min="1" max="100" value="${p.threshold}"></label>
     <label class="toggle"><input id="logs" type="checkbox" ${p.readLogs?'checked':''}> Read recent Codex and Claude usage from this PC</label>
-    <p>Nyquest Maxwell scans portions of recent session files for usage numbers and discards message text. Set daily budgets in Connections.</p>
+    <p>Maxwell scans portions of recent session files for usage numbers and discards message text. Set daily budgets in Connections.</p>
     <label class="toggle"><input id="autoQuota" type="checkbox" ${p.autoQuota?'checked':''}> Refresh signed-in Codex and Antigravity limits every 10 minutes</label>
     <label>When an assistant reaches a limit, continue with</label><div class="fallbackRow">${[0,1,2].map(i=>'<select id="fallback'+i+'" aria-label="Fallback '+(i+1)+'"><option value="">'+(i?'Then nothing':'Nothing · show the error')+'</option>'+all.map(id=>'<option value="'+id+'"'+((p.fallback||[])[i]===id?' selected':'')+'>'+esc(metalabel(id))+'</option>').join('')+'</select>').join('')}</div>
-    <p>When a reply is refused for a usage, rate or credit limit before it changed anything or used a tool, Nyquest Maxwell sends the same request in the same chat to the first assistant here that is set up, below your usage warning and within its spending limit. The reply says which assistant answered. Each assistant uses its own quota or credit. Comparisons never switch.</p>
+    <p>When a reply is refused for a usage, rate or credit limit before it changed anything or used a tool, Maxwell sends the same request in the same chat to the first assistant here that is set up, below your usage warning and within its spending limit. The reply says which assistant answered. Each assistant uses its own quota or credit. Comparisons never switch.</p>
     <p>Checks use each CLI’s account connection without sending a prompt.</p>
     <label class="toggle"><input id="autoWebMedia" type="checkbox" ${p.autoWebMedia===true?'checked':''}> Run media requests in Gemini without review</label>
-    <p>Media requests use your Google account in Nyquest Maxwell. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
+    <p>Media requests use your Google account in Maxwell. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
     <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude, Antigravity and API assistants request project commands, approved one at a time in chat (Project edits mode)</label>
     <label class="toggle"><input id="apiProjectTools" type="checkbox" ${p.apiProjectTools!==false?'checked':''}> Give API assistants project tools for the chat’s linked folder</label>
     <label class="toggle"><input id="showReasoning" type="checkbox" ${p.showReasoning===true?'checked':''}> Show a summary of the reasoning under OpenAI, Claude, Grok and Gemini API replies</label>
     <label class="toggle"><input id="pdfDocuments" type="checkbox" ${p.pdfDocuments===true?'checked':''}> Send attached PDFs to OpenAI and Claude as documents, so they see pages, tables and pictures</label>
     <p>The reasoning summary stays collapsed under each reply and is never sent to other assistants. OpenAI may ask you to verify your organization first. PDFs as documents can cost more tokens than their text; up to 5 PDFs and 32 MB per message.</p>
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
-    <p>Lets Claude Code and Antigravity run tests and checks through an inline Nyquest Maxwell approval card instead of granting blanket Full access.</p>
+    <p>Lets Claude Code and Antigravity run tests and checks through an inline Maxwell approval card instead of granting blanket Full access.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
     <label class="toggle"><input id="toolBridge" type="checkbox" ${p.toolBridge!==false?'checked':''}> Give Codex and Claude Code reviewed tools directly (up to 50 calls per reply, no restarts)</label>
-    <label>Open links in<select id="linkTarget"><option value="ask" ${(p.linkTarget||'ask')==='ask'?'selected':''}>Ask each time</option><option value="gambit" ${(p.linkTarget||'ask')==='gambit'?'selected':''}>The Nyquest Maxwell viewer</option><option value="browser" ${(p.linkTarget||'ask')==='browser'?'selected':''}>My default browser</option></select></label>
+    <label>Open links in<select id="linkTarget"><option value="ask" ${(p.linkTarget||'ask')==='ask'?'selected':''}>Ask each time</option><option value="gambit" ${(p.linkTarget||'ask')==='gambit'?'selected':''}>The Maxwell viewer</option><option value="browser" ${(p.linkTarget||'ask')==='browser'?'selected':''}>My default browser</option></select></label>
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
-    <p>When the same assistant answers again with the same project, access and model, Nyquest Maxwell resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Nyquest Maxwell’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
-    <p>Nyquest Maxwell ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
+    <p>When the same assistant answers again with the same project, access and model, Maxwell resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Maxwell’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
+    <p>Maxwell ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
     btn('updates','sync','Updates','outline')+btn('telegram','chat','Telegram','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
 }
@@ -1076,7 +1076,7 @@ async function projectMemory(extra=''){
   const m=await call('projectMemory');
   const value=[m.text,extra.trim()].filter(Boolean).join('\n\n');
   if(value.length>m.limit)throw Error('That is too long for project memory. Select a shorter part of the reply first.');
-  modal('Project memory · '+esc(m.name),'<p>Nyquest Maxwell adds these notes to every request in chats that use <b>'+esc(m.name)+'</b>, for any assistant. Keep facts, conventions and decisions here. They are stored encrypted in your Nyquest Maxwell profile, not in the folder.</p>'+
+  modal('Project memory · '+esc(m.name),'<p>Maxwell adds these notes to every request in chats that use <b>'+esc(m.name)+'</b>, for any assistant. Keep facts, conventions and decisions here. They are stored encrypted in your Maxwell profile, not in the folder.</p>'+
     '<textarea autofocus rows="10" id="memoryText" maxlength="'+m.limit+'" placeholder="For example: Run npm test before committing. The API lives in server/. Use British spelling in the docs.">'+esc(value)+'</textarea>'+
     (m.updated?'<p class="hint">Last saved '+esc(new Date(m.updated).toLocaleString())+'</p>':''),btn('saveMemory','check','Save project memory','primary'));
   const box=$('#memoryText');if(box&&extra){box.focus();box.setSelectionRange(box.value.length,box.value.length);box.scrollTop=box.scrollHeight;}
@@ -1103,8 +1103,8 @@ function guide() {
   modal('How handoffs work',`<div class="guide"><h3>1. Start or import a chat</h3><p>Choose an assistant on the right. Import a ChatGPT, Claude or Grok export, Gemini activity from Google Takeout, an individual Codex, Claude Code or Grok Build session, or a text transcript. Check the imported conversation before sharing.</p>
   <h3>Run chats together</h3><p>Press Ctrl + N for another chat with the same assistant. While a reply is running, choose any assistant on the right to start a separate chat. Ctrl + Tab cycles through open conversations. Stop affects only the selected reply. Closing a finished tab keeps it in history.</p>
   <h3>2. Keep important details close</h3><p>Pin notes and attach text snapshots. Reattach changed files. A project folder lets coding assistants work with the current files. Only select trusted folders. Hosted assistants process messages remotely.</p>
-  <h3>3. Change assistants</h3><p>Choose another assistant and send your next message. Review exactly what Nyquest Maxwell passes along. Return to any assistant and it receives the intervening conversation. Long histories are excerpted with a warning.</p>
-  <h3>Need a native feature?</h3><p>Open the terminal beside the send button for interactive CLI tools, or choose Browser for the provider’s site. Copy a handoff and paste the reply to bring separate work into Nyquest Maxwell. External histories do not update automatically.</p></div>`,
+  <h3>3. Change assistants</h3><p>Choose another assistant and send your next message. Review exactly what Maxwell passes along. Return to any assistant and it receives the intervening conversation. Long histories are excerpted with a warning.</p>
+  <h3>Need a native feature?</h3><p>Open the terminal beside the send button for interactive CLI tools, or choose Browser for the provider’s site. Copy a handoff and paste the reply to bring separate work into Maxwell. External histories do not update automatically.</p></div>`,
   btn('import','import','Import chat','outline')+btn('dismiss','check','Got it','primary'));
 }
 async function transmit(confirmed,asChat=false) {
@@ -1365,7 +1365,7 @@ async function act(op,arg='') {
     case 'star': return change('star');
     case 'rename': return change('rename',{text:$('#title').value});
     case 'delete':
-      return modal('Delete this chat?', '<p>Its transcript, draft, notes and snapshots will be removed from Nyquest Maxwell. Project files, swarm history, provider records and usage counts remain.</p>',btn('dismiss','','Cancel','outline')+btn('remove','trash','Delete chat','danger'));
+      return modal('Delete this chat?', '<p>Its transcript, draft, notes and snapshots will be removed from Maxwell. Project files, swarm history, provider records and usage counts remain.</p>',btn('dismiss','','Cancel','outline')+btn('remove','trash','Delete chat','danger'));
     case 'remove': return change('delete',{},true);
     case 'search':
       modal('Search chats','<input autofocus id="search" maxlength="200" placeholder="Search titles, messages and pinned notes"><div class="results" id="results"></div>');
@@ -1431,7 +1431,7 @@ async function act(op,arg='') {
       break;
     case 'folder':
       if(state.project||!c.folder)return projects();
-      if(c.folder)return modal('Project folder','<p class="path">'+esc(c.folder)+'</p><p>Assistants can read project files: coding assistants directly, API assistants through Nyquest Maxwell’s project tools. Choose only trusted folders.</p>',
+      if(c.folder)return modal('Project folder','<p class="path">'+esc(c.folder)+'</p><p>Assistants can read project files: coding assistants directly, API assistants through Maxwell’s project tools. Choose only trusted folders.</p>',
         btn('clearFolder','close','Remove','outline')+btn('setFolder','folder','Change folder','primary'));
       return change('folder');
     case 'setFolder':return change('folder');
@@ -1498,7 +1498,7 @@ async function act(op,arg='') {
     case 'diffOpen':return openDiff(arg);
     case 'updates':return updates();
     case 'dismissUpdated':return change('dismissUpdated');
-    case 'whatsNew':return modal('What’s new in Nyquest Maxwell '+esc(state.updated.version),'<ul class="whatsnew">'+state.updated.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>',
+    case 'whatsNew':return modal('What’s new in Maxwell '+esc(state.updated.version),'<ul class="whatsnew">'+state.updated.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>',
       btn('dismissUpdated','check','Got it','primary'));
     case 'updateFolder':case 'updateSave':case 'updateCheck':case 'updateDownload':case 'updateInstall':case 'updateNow':return updateAction(op);
     case 'diffRevert':keepComments();return revertDiff(arg);

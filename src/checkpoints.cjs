@@ -4,7 +4,7 @@
 // Git projects: snapshots are commits under refs/gambit/ in the project's own
 // repository, built from a temporary index. Branches, the real index, HEAD and
 // working files are never changed. Other folders: the same commits go to a
-// separate repository in Nyquest Maxwell's profile that uses the folder as its work tree.
+// separate repository in Maxwell's profile that uses the folder as its work tree.
 // Untracked files over 20 MB are skipped. Snapshots expire after 30 days.
 const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
@@ -18,7 +18,7 @@ const KEEP_DAYS = 30;
 const MAX_FILES = 500;
 const MAX_PATCH = 400 * 1024;
 const SHADOW_EXCLUDE = ['node_modules/', '.venv/', 'venv/', '__pycache__/', '.next/', '.cache/', '*.log', 'Thumbs.db', 'desktop.ini'];
-const IDENTITY = { GIT_AUTHOR_NAME: 'Nyquest Maxwell', GIT_AUTHOR_EMAIL: 'gambit@localhost', GIT_COMMITTER_NAME: 'Nyquest Maxwell', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
+const IDENTITY = { GIT_AUTHOR_NAME: 'Maxwell', GIT_AUTHOR_EMAIL: 'gambit@localhost', GIT_COMMITTER_NAME: 'Maxwell', GIT_COMMITTER_EMAIL: 'gambit@localhost' };
 const HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 function git(args, { cwd, gitDir, workTree, env = {}, input, encoding = 'utf8', maxBuffer = 64 * 1024 * 1024, hooks = false } = {}) {
@@ -120,7 +120,7 @@ async function prune(repo) {
   const old = out.split('\n').map(line => line.split(' ')).filter(([ref, at]) => ref && Number(at) < cutoff).map(([ref]) => ref);
   if (!old.length) return;
   await git(['update-ref', '--stdin'], { gitDir: repo.gitDir, input: old.map(ref => 'delete ' + ref + '\n').join('') });
-  // Free space in Nyquest Maxwell's own repositories. A project's repository keeps its owner's settings.
+  // Free space in Maxwell's own repositories. A project's repository keeps its owner's settings.
   if (repo.kind === 'shadow') await git(['gc', '--auto', '--quiet'], { gitDir: repo.gitDir });
 }
 
@@ -134,7 +134,7 @@ async function before(folder, profileDir, chat, request) {
   const repo = await locate(folder, profileDir);
   await prune(repo).catch(() => {});
   const ref = refName(chat, request);
-  const snap = await snapshot(repo, '', 'Nyquest Maxwell snapshot before reply ' + request);
+  const snap = await snapshot(repo, '', 'Maxwell snapshot before reply ' + request);
   await git(['update-ref', ref, snap.commit], { gitDir: repo.gitDir });
   return { ...repo, ref, folder: fs.realpathSync(folder), before: snap.commit, beforeTree: snap.tree, skipped: snap.skipped };
 }
@@ -154,7 +154,7 @@ function parseNumstat(out, prefix) {
 
 // After a reply: record the new state and summarize what changed.
 async function after(cp) {
-  const snap = await snapshot(cp, cp.before, 'Nyquest Maxwell snapshot after reply');
+  const snap = await snapshot(cp, cp.before, 'Maxwell snapshot after reply');
   await git(['update-ref', cp.ref, snap.commit], { gitDir: cp.gitDir });
   if (snap.tree === cp.beforeTree) return null;
   const opts = { gitDir: cp.gitDir };

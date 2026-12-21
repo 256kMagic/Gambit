@@ -131,7 +131,7 @@ async function main() {
   fs.rmSync(SUMMARY, { force: true });
   const version = require('../package.json').version;
   const steps = only.length ? STEPS.filter(s => only.includes(s.name)) : STEPS;
-  console.log('Verifying Nyquest Maxwell ' + version + ' · ' + steps.length + ' steps · logs in dist/verify-logs\n');
+  console.log('Verifying Maxwell ' + version + ' · ' + steps.length + ' steps · logs in dist/verify-logs\n');
   const results = [];
   for (const step of steps) {
     const started = Date.now();

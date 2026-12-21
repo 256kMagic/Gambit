@@ -1,5 +1,5 @@
 'use strict';
-// Cost estimates from token counts that Nyquest Maxwell already records. Nothing here
+// Cost estimates from token counts that Maxwell already records. Nothing here
 // contacts a provider. Prices are USD per million tokens at the standard tier
 // and can be overridden in Settings, because providers change them.
 //
@@ -154,7 +154,7 @@ function projects(db) {
   return [...totals.values()].sort((a, b) => b.total - a.total).slice(0, 8);
 }
 // Sending to a billed API connection is refused when a limit is reached and
-// the user asked Nyquest Maxwell to stop there.
+// the user asked Maxwell to stop there.
 function guard(db, id, now = Date.now()) {
   if (!BILLED.has(id)) return;
   const s = summary(db, now);

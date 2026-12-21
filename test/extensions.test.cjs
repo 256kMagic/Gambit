@@ -510,7 +510,7 @@ test('over the bridge, a declined review stops further tools for the reply and a
   assert.match(state.chat.turns[0].answer,/declined or expired/);
   f.behavior.unknown = true;
   const unknown = await f.send();
-  assert.match(f.bridged.at(-1).error,/Unknown Nyquest Maxwell tool: other/);
+  assert.match(f.bridged.at(-1).error,/Unknown Maxwell tool: other/);
   assert.equal(unknown.chat.turns.length,2);
   assert.equal(f.calls.length,0);
 });

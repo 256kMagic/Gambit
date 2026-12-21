@@ -16,7 +16,7 @@ const UNSAFE_REASON_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2
 
 const commandToolSchema = {
   name: COMMAND_TOOL,
-  description: 'Request user approval in Nyquest Maxwell chat to run one shell command inside the attached project folder. Nyquest Maxwell prompts the user before executing and returns bounded stdout/stderr.',
+  description: 'Request user approval in Maxwell chat to run one shell command inside the attached project folder. Maxwell prompts the user before executing and returns bounded stdout/stderr.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -215,7 +215,7 @@ function createCommandToolbox({ host, cwd, signal, history, onStatus, chat, requ
 }
 
 // For an assistant that runs its own commands but asks first (Antigravity over ACP, 0.54):
-// the same approval card, without Nyquest Maxwell running the command itself.
+// the same approval card, without Maxwell running the command itself.
 function createCommandApprover({ host, cwd, signal, history, onStatus, chat, request }) {
   return async ({ command, reason }) => {
     let checked;

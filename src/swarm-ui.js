@@ -109,7 +109,7 @@ function teamControls(){
   if(!ids.includes(d.lead))d.lead='';
   d.readOnly=d.readOnly.filter(id=>ids.includes(id));
   const lead=$('#swarmLead');
-  lead.replaceChildren(new Option('Nyquest Maxwell · collect replies',''),...ids.map(id=>new Option(metalabel(id),id)));
+  lead.replaceChildren(new Option('Maxwell · collect replies',''),...ids.map(id=>new Option(metalabel(id),id)));
   lead.value=d.lead;
   const n=ids.length;
   $('#workerCount').textContent=n+' selected';
@@ -255,7 +255,7 @@ async function teamConfig(opts) {
 function memberSettings(id){
   const c=state.connections[id],cfg=state.configs[id];
   modal(metalabel(id)+' · Swarm settings',`<div class="fields">
-    <p>These settings apply to this provider in Nyquest Maxwell. Your swarm assignments will stay here.</p>
+    <p>These settings apply to this provider in Maxwell. Your swarm assignments will stay here.</p>
     <label>Model<select id="jobModel"><option value="">Use provider default</option>${c.choices.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.label||m.id)+'</option>').join('')}</select></label>
     <label>Effort<select id="jobEffort"></select></label>
     <p>${id==='claude'?'Your account determines access. Fable can spend additional usage credits.':'Select a model to see its available effort levels.'}</p></div>`,
@@ -339,10 +339,10 @@ async function reviewTeam(given,givenInput){
     <div class="review-jobs">${tasks}</div>
     ${lead?'<details class="review-job"><summary>'+logo(input.lead,22)+'<b>'+lead+' · Synthesis</b><span>After the team finishes</span>'+icon('down')+'</summary><pre class="paper">'+esc(plan.leadPrompt)+'[Completed reports, task status'+(input.branches?' and branch changes':'')+']</pre></details>':''}
     <div class="review-notes">
-    <p><b>${lead?'Final pass by '+lead:'Nyquest Maxwell collects the results'}</b> · ${lead?'This sends successful replies, including work from other providers, to '+lead+' in an additional request.':'No extra model request.'}</p>
+    <p><b>${lead?'Final pass by '+lead:'Maxwell collects the results'}</b> · ${lead?'This sends successful replies, including work from other providers, to '+lead+' in an additional request.':'No extra model request.'}</p>
     <p>${input.inspect?'Coding assistants may read and send files from '+where+' to their providers. Only use trusted folders.':'Project source access is off. Coding assistants start in separate empty folders.'}
     ${input.branches?'Each coding assistant edits its own new git branch of '+where+' in a separate folder. Your checkout is not changed. Review and merge each branch from the Swarm window afterwards.':input.write?'Each coding assistant can write in its own task folder. Its permissions may block the source path. Review agent changes.':'The CLIs use their read-only or planning controls.'}</p>
-    <p>Each request counts toward usage and may incur charges. ${state.project?'Reports and generated files are ordinary files in the project’s Swarm folder.':'Reports and task folders are kept in Nyquest Maxwell’s profile; open them from the run.'} The result joins this conversation.</p>
+    <p>Each request counts toward usage and may incur charges. ${state.project?'Reports and generated files are ordinary files in the project’s Swarm folder.':'Reports and task folders are kept in Maxwell’s profile; open them from the run.'} The result joins this conversation.</p>
     </div></div>`,btn('swarmBack','','Edit tasks','outline')+btn('swarmStart','swarm','Start swarm','primary'),true);
   dlg.classList.add('team-modal');
 }
@@ -403,11 +403,11 @@ function board(run){
   const done=jobs.filter(w=>!ongoing(w)).length;
   const info=`<div class="workspace" id="swarmBoard"><div class="pair">${swarmTitle()}${statusTag(run)}</div>
     <h3>${esc(run.goal)}</h3>
-    <div class="orchestrator"><img data-gambit-mark src="${gambitMark()}" alt=""><div><b>Nyquest Maxwell</b><small>Orchestrator</small></div>
+    <div class="orchestrator"><img data-gambit-mark src="${gambitMark()}" alt=""><div><b>Maxwell</b><small>Orchestrator</small></div>
     <span class="team-progress">${bar(done/jobs.length*100)}</span><div><b>${done} / ${jobs.length} finished</b><small>${stamp(run.started)}</small></div></div>
     ${run.error?'<p class="project-error">'+esc(run.error)+'</p>':''}
     <div class="job-grid">${run.workers.map(w=>showJob(w,false,run)).join('')}${run.synthesis?showJob(run.synthesis,true,run):''}</div>
-    <p>${active?'Closing this panel keeps the swarm running. You can reopen it from the sidebar.':run.store?'Reports and task folders are kept in Nyquest Maxwell’s profile. Merge or discard each branch here or under Branches.':'Publish copies one worker’s report and files into Deliverables. Your project source stays in place.'}</p></div>`;
+    <p>${active?'Closing this panel keeps the swarm running. You can reopen it from the sidebar.':run.store?'Reports and task folders are kept in Maxwell’s profile. Merge or discard each branch here or under Branches.':'Publish copies one worker’s report and files into Deliverables. Your project source stays in place.'}</p></div>`;
   modal('Swarm',info,active?btn('dismiss','','Hide','outline')+btn('swarmCancel','stop','Stop all','danger'):
     btn('swarmFolder','folder','Run folder','outline')+(run.workers.some(w=>w.branch)?btn('swarmBranches','branch','Branches','outline'):'')+btn('swarmHistory','history','History','outline')+
     (run.workers.some(w=>w.status!=='done')?btn('swarmRetry','sync','Retry unfinished','outline'):'')+
@@ -504,7 +504,7 @@ async function swarmAction(op,arg){
     case 'swarmCheck':{
       const run=boardRun,cmd=state.projectCheck?.command;
       if(!cmd)throw Error('Save a check for this folder first, in Change access.');
-      return modal('Run the check on this branch?','<p>Nyquest Maxwell runs <code>'+esc(cmd)+'</code> in '+esc(metalabel(arg))+'’s branch folder:</p><pre class="paper">'+
+      return modal('Run the check on this branch?','<p>Maxwell runs <code>'+esc(cmd)+'</code> in '+esc(metalabel(arg))+'’s branch folder:</p><pre class="paper">'+
         esc(run.workers.find(w=>w.id===arg)?.branch?.folder||'')+'</pre><p>The check runs code the assistant may have changed, such as tests. Only run it if you trust this work. It stops after 10 minutes.</p>',
         btn('swarmView','','Cancel','outline','',run.uuid)+btn('swarmCheckGo','check','Run check','primary','',arg));
     }
@@ -558,7 +558,7 @@ async function swarmBranchView(rows){
   const dirty=rows.find(r=>r.intoDirty);
   branchRows.set(run.uuid,rows);
   modal('Swarm branches','<div class="workspace"><h3>'+esc(run.goal)+'</h3>'+
-    (order.length?'<p>Suggested order: '+order.map(r=>esc(metalabel(r.id))).join(' → ')+'. Clean merges and smaller changes go first. Nyquest Maxwell checks for conflicts before each merge and changes nothing if it finds any.</p>':'<p>No branch has changes to merge.</p>')+
+    (order.length?'<p>Suggested order: '+order.map(r=>esc(metalabel(r.id))).join(' → ')+'. Clean merges and smaller changes go first. Maxwell checks for conflicts before each merge and changes nothing if it finds any.</p>':'<p>No branch has changes to merge.</p>')+
     (dirty?'<div class="notice warn">Your project folder has uncommitted changes. Commit or stash them before merging.</div>':'')+
     '<div class="job-grid">'+[...order,...rows.filter(r=>!r.order)].map(card).join('')+'</div>'+
     '<p>Merging commits any uncommitted work on the branch with your git name and hooks, then merges it into your checked-out branch. Nothing is pushed. For a conflict, ask a coding assistant to merge your branch into that worker’s branch and resolve it.</p></div>',

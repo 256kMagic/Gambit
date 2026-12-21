@@ -28,10 +28,10 @@ function inputs(file) {
 }
 
 async function archive(stage) {
-  // Nyquest Maxwell's license and notices travel with the app (Apache-2.0 section 4).
+  // Maxwell's license and notices travel with the app (Apache-2.0 section 4).
   const files = [packageFile, path.join(root, 'LICENSE'), path.join(root, 'NOTICE'), path.join(root, 'src'), path.join(root, 'vendor')].flatMap(inputs);
   assert.equal(manifest.main, 'src/main.cjs');
-  assert(files.includes(path.join(root, manifest.main)), 'Missing Nyquest Maxwell main process');
+  assert(files.includes(path.join(root, manifest.main)), 'Missing Maxwell main process');
   const target = path.join(stage, 'app.asar');
   await asar.createPackageFromFiles(root, target, files);
   assert.equal(asar.listPackage(target).length, files.length);
@@ -62,8 +62,8 @@ function executable(stage) {
   version.setFileVersion(manifest.version, 1033);
   version.setProductVersion(manifest.version, 1033);
   version.setStringValues({ lang: 1033, codepage: 1200 }, {
-    CompanyName: manifest.author?.name || manifest.author || 'Nyquest Maxwell',
-    ProductName: 'Nyquest Maxwell', FileDescription: 'Nyquest Maxwell', InternalName: 'Gambit.exe',
+    CompanyName: manifest.author?.name || manifest.author || 'Maxwell',
+    ProductName: 'Maxwell', FileDescription: 'Maxwell', InternalName: 'Gambit.exe',
     OriginalFilename: 'Gambit.exe', LegalCopyright: manifest.copyright || '',
     FileVersion: manifest.version, ProductVersion: manifest.version,
   });
@@ -105,7 +105,7 @@ async function build() {
     fs.renameSync(path.join(stage, 'Gambit.exe'), path.join(out, 'Gambit.exe'));
     fs.renameSync(path.join(stage, 'Gambit.ico'), path.join(out, 'Gambit.ico'));
     fs.renameSync(path.join(stage, 'app.asar'), path.join(out, 'resources', 'app.asar'));
-    console.log(`Nyquest Maxwell ${manifest.version} (unsigned) built at ${out}. Keep this folder together.`);
+    console.log(`Maxwell ${manifest.version} (unsigned) built at ${out}. Keep this folder together.`);
   } finally {
     assert.equal(path.dirname(fs.realpathSync(stage)), fs.realpathSync(dist));
     assert(path.basename(stage).startsWith('.relay-build-'));
