@@ -496,11 +496,27 @@ class McpClient {
           server = info._meta?.['io.modelcontextprotocol/serverInfo'];
         } else {
           this.#protocol = LEGACY[0];
-          info = await this.#rpc('initialize', {protocolVersion:this.#protocol, capabilities:{}, clientInfo}, signal);
-          check(LEGACY.includes(info.protocolVersion) && (local || info.protocolVersion !== '2024-11-05'), unsupported);
-          this.#protocol = info.protocolVersion;
-          server = info.serverInfo;
-          await this.#rpc('notifications/initialized', {}, signal);
+          try {
+            info = await this.#rpc('initialize', {protocolVersion:this.#protocol, capabilities:{}, clientInfo}, signal);
+          } catch (error) {
+            // A local server slow to start (uvx or npx fetching it the first
+            // time) answered the probe after it timed out, now serves the newer
+            // protocol and refuses initialize with -32022 (0.75).
+            if (!local || error.code !== -32022) throw error;
+            info = { protocolVersion: MODERN };
+          }
+          if (local && info?.protocolVersion === MODERN) {
+            // Ask it again, with the full timeout.
+            this.#protocol = MODERN;
+            info = await this.#rpc('server/discover', {}, signal);
+            check(Array.isArray(info?.supportedVersions) && info.supportedVersions.includes(MODERN), unsupported);
+            server = info._meta?.['io.modelcontextprotocol/serverInfo'];
+          } else {
+            check(LEGACY.includes(info.protocolVersion) && (local || info.protocolVersion !== '2024-11-05'), unsupported);
+            this.#protocol = info.protocolVersion;
+            server = info.serverInfo;
+            await this.#rpc('notifications/initialized', {}, signal);
+          }
         }
         check(record(info.capabilities));
         this.#capabilities = Object.fromEntries(['tools','resources','prompts'].map(key =>

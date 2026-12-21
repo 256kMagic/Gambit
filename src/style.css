@@ -291,7 +291,10 @@ article{padding-bottom:24px}
 #popup::backdrop{background:#17162b42;backdrop-filter:blur(4px)}
 .dlghead,.dlgfoot{display:flex;align-items:center;padding:18px 24px;gap:10px}
 .dlghead{justify-content:space-between;padding-bottom:13px}
-.dlgfoot{border-top:1px solid var(--line);justify-content:flex-end;padding-top:15px}
+.dlgfoot{border-top:1px solid var(--line);justify-content:flex-end;padding-top:15px;flex-wrap:wrap}
+.dlgfoot button,.settingsPages button{white-space:nowrap}
+.settingsPages{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.settingsPages button{font-size:13px;padding:6px 10px;min-height:0}
 .dlgfoot:has(>span:only-child:empty){display:none}
 .dlgbody{padding:0 24px 23px;overflow:auto;min-height:0}
 .dlgbody p{margin:4px 0 14px;color:var(--muted);font-size:13.5px;line-height:1.61}
@@ -318,7 +321,8 @@ details.liveCheck summary{display:flex;gap:10px;align-items:center;justify-conte
 details.liveCheck summary small{color:var(--sub);white-space:nowrap}
 details.liveCheck ol{margin:0 0 8px 20px;padding:0}
 details.liveCheck .actions{display:flex;gap:8px;margin:8px 0 12px}
-.liveNote{color:var(--sub)}
+.liveNote,.liveHow{color:var(--sub)}
+.live-running{color:var(--accent)!important;font-weight:600}
 .live-pass{color:var(--good)!important;font-weight:600}
 .live-fail{color:var(--bad)!important;font-weight:600}
 .diag-aborted{color:var(--warn);font-weight:600}

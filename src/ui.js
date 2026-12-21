@@ -1047,7 +1047,8 @@ function updateFailText(code){
 }
 function preferences() {
   const p=state.prefs, capValue=p.contextCap||64000;
-  modal('Settings',`<div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
+  // Other settings pages sit in a row at the top (0.75): five footer buttons did not fit.
+  modal('Settings',`<div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
     <label>Handoff context limit<select id="contextCap">
       <option value="64000" ${capValue===64000?'selected':''}>Standard · 64,000 characters (~16k tokens)</option>
       <option value="128000" ${capValue===128000?'selected':''}>Extended · 128,000 characters (~32k tokens)</option>
@@ -1082,7 +1083,7 @@ function preferences() {
     <label class="toggle"><input id="nativeSessions" type="checkbox" ${p.nativeSessions!==false?'checked':''}> Continue each assistant’s own session between messages</label>
     <p>When the same assistant answers again with the same project, access and model, Maxwell resumes its Codex, Claude or Antigravity session and sends only your new message. It keeps what the agent already read and learned, and reuses the provider’s prompt cache. Each CLI then keeps session files in its own folder on this PC, outside Maxwell’s encrypted profile. Switching assistants, branching or changing settings sends the full conversation again.</p>
     <p>Maxwell ${esc(state.version||'')} · Conversations and keys use Windows profile encryption. Exported Markdown and clipboard copies are plain text.</p></div>`,
-    btn('updates','sync','Updates','outline')+btn('telegram','chat','Telegram','outline')+btn('liveChecks','check','Live checks','outline')+btn('diagnostics','info','Diagnostics','outline')+btn('savePrefs','check','Save settings','primary'));
+    btn('savePrefs','check','Save settings','primary'));
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
   voiceModelNote();
   ocrLanguageOptions();
@@ -1311,7 +1312,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
@@ -1461,7 +1462,7 @@ async function act(op,arg='') {
       if(goal){box.value='';resize();await saveDraft();}
       return swarmAction('swarm',goal?{goal}:undefined);
     }
-    case 'liveChecks':case 'liveCheck':case 'liveChecksCopy': return liveChecksUI.act(op,arg);
+    case 'liveChecks':case 'liveCheck':case 'liveChecksCopy':case 'liveCheckRun':case 'liveChecksAll': return liveChecksUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
     case 'ocrLanguagesRemove': await ocrLanguageOptions(true); return say('The downloaded OCR languages were removed.');

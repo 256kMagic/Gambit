@@ -338,3 +338,27 @@ test('terminates repeated cursors and bounds catalog sizes',async t=>{
   assert.equal(list.tools.length,250);assert.equal(list.truncated,true);
   assert.equal(calls.length,4);
 });
+
+// 0.75: a starter server run through uvx or npx can take seconds to start the
+// first time. It then answers the server/discover probe after Maxwell gave up on
+// it, switches to the newer protocol and refuses initialize with -32022, as
+// mcp-server-time 2026.12.18 does. (No comments inside: it runs as one line.)
+function slowModernFixture() {
+  const readline=require('node:readline');
+  const out=msg=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...msg})+'\n');
+  let modern=false;
+  setTimeout(()=>readline.createInterface({input:process.stdin}).on('line',line=>{
+    const {method,id}=JSON.parse(line);
+    const done=result=>out({id,result});
+    if(method==='server/discover'){modern=true;return done({supportedVersions:['2026-07-28'],capabilities:{tools:{}},_meta:{'io.modelcontextprotocol/serverInfo':{name:'slow',version:'1'}}});}
+    if(method==='initialize')return modern?out({id,error:{code:-32022,message:'connection is serving the 2026-07-28 protocol; the initialize handshake is not accepted',data:{supported:['2026-07-28'],requested:'2025-11-25'}}}):done({protocolVersion:'2025-11-25',serverInfo:{name:'slow',version:'1'},capabilities:{tools:{}}});
+    if(method==='tools/list')return done({tools:[{name:'echo',inputSchema:{type:'object'}}]});
+  }),3500);
+}
+test('a slow-starting server that answers the probe late still connects (0.75)', async t => {
+  const c = client(t, {...local,args:['-e','('+slowModernFixture.toString().replace(/\r?\n/g,' ')+')()']}, {timeoutMs:20000});
+  const info = await c.connect();
+  assert.equal(info.serverInfo.name,'slow');
+  assert.equal(info.protocolVersion,'2026-07-28');
+  assert.deepEqual((await c.list()).tools.map(x=>x.name),['echo']);
+});

@@ -53,6 +53,7 @@ const extra = {
   '0.19.1': 'Updates use the git sign-in on this PC for GitHub. ',
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
+  '0.75.0': 'Live checks that run themselves, and a tidier Settings. ',
   '0.74.0': 'A Swarm button beside the message box. ',
   '0.73.0': 'OCR in 17 more languages, and pictures in Word tables, text boxes and headers. ',
   '0.72.0': 'Electron 44.13.3 with the latest security fixes. ',

@@ -56,7 +56,8 @@ function list(dir) {
   const { results } = load(dir);
   return CHECKS.map(check => {
     const runs = (Array.isArray(results[check.id]) ? results[check.id] : []).filter(r => RESULTS.has(r?.result)).slice(-KEEP).reverse();
-    return { ...check, last: runs[0] || null, runs };
+    const { AUTO, SELF } = require('./live-runners.cjs');
+    return { ...check, auto: AUTO[check.id] || '', self: SELF[check.id] || '', last: runs[0] || null, runs };
   });
 }
 

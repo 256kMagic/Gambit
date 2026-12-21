@@ -36,6 +36,12 @@ else {
     // Reopened by "Update now": a non-zero Setup result means this version stayed in place.
     const result = require('./updater.cjs').updateResult();
     if (result && result.code !== 0) host.updateFailed = { code: result.code, version: require('../package.json').version };
+    // The Update now live check (0.75) records itself: reopened on a new version, or not.
+    if (result && (result.code !== 0 || host.updated)) try {
+      const v = require('../package.json').version;
+      require('./live-checks.cjs').record(host.dir, 'update', result.code === 0 && host.updated ? 'pass' : 'fail',
+        'Automatic: ' + (result.code === 0 && host.updated ? 'Update now installed ' + v + (host.updated.from ? ' over ' + host.updated.from : '') + ' and reopened Maxwell.' : 'Setup ended with code ' + result.code + '.'), v);
+    } catch { /* A check record must never stop Maxwell opening. */ }
     const win = await createWindow(host);
     if (host.recovered) {
       const { backup, damaged } = host.recovered;

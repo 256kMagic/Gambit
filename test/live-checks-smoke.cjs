@@ -13,6 +13,8 @@ const root = path.resolve(__dirname,'..');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(),'relay-ui-'));
 app.setPath('userData',profile);
 const src = process.argv.includes('--archive')?path.join(root,'dist','Maxwell','resources/app.asar/src'):path.join(root,'src');
+// OCR (0.75 Run) needs its scheme registered before the app is ready, as in main.cjs.
+require(path.join(src,'file-window.cjs')).registerScheme();
 const { Host } = require(path.join(src,'host.cjs'));
 const { createWindow } = require(path.join(src,'window.cjs'));
 const cli = require(path.join(src,'cli.cjs'));
@@ -37,6 +39,12 @@ async function smoke() {
   // Settings has the button; the page lists every check as not run.
   await run('act("prefs")');
   await until('document.querySelector("dialog [data-do=liveChecks]")','Live checks button in Settings');
+  // 0.75: the other settings pages sit in one row at the top; the footer holds Save settings only.
+  assert.deepEqual(await run('[...document.querySelectorAll("#popup .settingsPages button")].map(b=>b.textContent.trim())'),['Updates','Telegram','Live checks','Diagnostics']);
+  assert.equal(await run('new Set([...document.querySelectorAll("#popup .settingsPages button")].map(b=>Math.round(b.getBoundingClientRect().top))).size'),1,'one row');
+  assert.deepEqual(await run('[...document.querySelectorAll("#popup .dlgfoot button")].map(b=>b.textContent.trim())'),['Save settings']);
+  assert.equal(await run('(()=>{const f=document.querySelector("#popup .dlgfoot");return f.scrollWidth<=f.clientWidth})()'),true);
+  console.log('PASS · Settings pages fit in one row and the footer holds only Save settings');
 
   // 0.73: Settings lists the OCR languages and saves the choice.
   await until('document.querySelector("#ocrLanguage")?.dataset.loaded','OCR languages listed');
@@ -67,6 +75,16 @@ async function smoke() {
   await wait(200);
   fs.writeFileSync(path.join(root,'dist','preview','live-checks.png'),(await web.capturePage()).toPNG());
   console.log('PASS · Pass with a note is recorded for this PC with the version, scrubbed');
+
+  // 0.75: Run does the OCR check for real (offline) and records it as automatic.
+  assert.match(await run('document.querySelector("details.liveCheck[data-id=ocr] .liveHow").textContent'),/^Automatic:/);
+  assert.match(await run('document.querySelector("details.liveCheck[data-id=colab-a] .liveHow").textContent'),/^Needs you:/);
+  assert.equal(await run('!!document.querySelector("details.liveCheck[data-id=colab-a] [data-do=liveCheckRun]")'),false);
+  await run('document.querySelector("details.liveCheck[data-id=ocr] [data-do=liveCheckRun]").click()');
+  for(let i=0;i<600;i++){if(/Automatic: OCR read/.test(await run('document.querySelector("details.liveCheck[data-id=ocr]")?.textContent||""')))break;await wait(100);}
+  assert.match(await run('document.querySelector("details.liveCheck[data-id=ocr] .liveNote:last-of-type").textContent'),/Automatic: OCR read the test page correctly/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'live-checks.json'),'utf8')).results.ocr.at(-1).note,'Automatic: OCR read the test page correctly.');
+  console.log('PASS · Run reads a test page with OCR on this PC and records an automatic pass');
 
   await run('document.querySelector("[data-do=liveChecksCopy]").click()');
   await until('document.querySelector("#error").textContent==="Live check report copied"','copied message');

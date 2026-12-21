@@ -110,6 +110,8 @@ async function createWindow(host, show = true) {
           const have=languages.installed(host.dir);
           return { value:{ chosen:languages.chosen(host.db?.prefs), languages:Object.entries(languages.LANGS).map(([code,l])=>({code,name:l.name,mb:Math.round(l.size/1e5)/10,installed:have.includes(code)})) } };
         }
+        // Live checks (0.75): run one for real, with this PC's sign-ins and tools.
+        case 'liveCheckRun': return { value:await require('./live-runners.cjs').run(String(data?.check||''),{host,electron:require('electron'),version:require('../package.json').version}) };
         case 'previewOpen': return { value:previews.open(data?.uuid,data?.url) };
         case 'previewReload': if(!previews.reload(data?.uuid))throw Error('Open a preview first.'); break;
         case 'browserOpen': require('./web-viewer.cjs').openViewer({ blank:true, parent:win }); break;
