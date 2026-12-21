@@ -25,7 +25,8 @@ const PROVIDER_TOOLS = {
   anthropic: ['webSearch', 'codeInterpreter'],
   nyquest: ['webSearch'],
   xai: ['webSearch', 'imageGeneration'],
-  googleai: []
+  // 0.58: Google Search and code execution through Gemini's Interactions API.
+  googleai: ['webSearch', 'codeInterpreter']
 };
 function validateTool(id, key, model) {
   if (key === '') return;
@@ -38,6 +39,13 @@ function validateTool(id, key, model) {
   }
   // Nyquest grounds the prompt in its own router before model dispatch.
   if (id === 'nyquest') return;
+  // Gemini's built-in tools need Gemini 3 or newer (https://aistudio.google.com/docs/google-search).
+  if (id === 'googleai') {
+    if (!/^(?:models\/)?gemini-(?:[3-9](?:\.\d+)?-[a-z][a-z0-9-]*|helium)$/.test(name) || /image|tts|live|embedding|audio/.test(name)) {
+      throw new ApiError('This tool is unavailable for the selected model. Choose the provider default or turn off the tool.');
+    }
+    return;
+  }
   // Grok images come from Grok Imagine whatever the chat model; search needs a Grok 4 model.
   if (id === 'xai') {
     if (key === 'imageGeneration') return;
@@ -95,10 +103,16 @@ const rules = {
   xai: [],
   // https://aistudio.google.com/docs/openai: reasoning_effort minimal to xhigh; xhigh only on
   // Neon, Helium and Hydrogen, minimal only on Helium. Other Gemini models get their default.
+  // https://aistudio.google.com/docs/thinking: each model's levels and default (0.58).
   googleai: [
-    [/^gemini-helium$/, ['minimal', ...extended]],
-    [/^gemini-4-(?:neon|hydrogen)$/, extended],
-    [/^gemini-4-carbon$/, basic]
+    [/^gemini-helium$/, ['minimal', ...extended], 'high'],
+    [/^gemini-4-(?:neon|hydrogen)$/, extended, 'high'],
+    [/^gemini-4-carbon$/, basic, 'medium'],
+    [/^gemini-3\.8-flash$/, basic, 'medium'],
+    [/^gemini-3\.6-flash$/, ['minimal', ...basic], 'medium'],
+    [/^gemini-3\.(?:5|1)-flash-lite$/, ['minimal', ...basic], 'minimal'],
+    [/^gemini-3\.1-pro-preview$/, basic, 'high'],
+    [/^gemini-3-flash-preview$/, ['minimal', ...basic], 'high']
   ]
 };
 
@@ -125,6 +139,8 @@ const ADAPTIVE = /^claude-(?:(?:sonnet|opus|haiku)-(?:5|[6-9])(?:-\d+)?|(?:fable
 function showsReasoning(id, model) {
   if (id === 'openai') return apiEfforts('openai', model).length > 0;
   if (id === 'anthropic') return ADAPTIVE.test(String(model).replace(/-\d{8}$/, ''));
+  // Gemini thought summaries (0.58) for the models with documented thinking levels.
+  if (id === 'googleai') return apiEfforts('googleai', model).length > 0;
   return id === 'xai';
 }
 const SETTLEMENT_NOTE = '*Nyquest is still settling the charge for this reply. Check Usage before sending it again.*';
@@ -236,8 +252,11 @@ function httpError(status, headers, quota) {
 }
 
 async function request({ id, baseUrl, apiKey, signal, tool }, route, data, read) {
-  const url = endpoint(id, baseUrl) + route;
+  const native = id === 'googleai' && route === GEMINI_INTERACTIONS;
+  const url = native ? (endpoint(id, baseUrl), GEMINI_INTERACTIONS) : endpoint(id, baseUrl) + route;
   const headers = credentials(id, apiKey);
+  // Gemini's native API takes the key in its own header and a pinned API revision.
+  if (native) { headers['x-goog-api-key'] = headers.Authorization.slice('Bearer '.length); delete headers.Authorization; headers['Api-Revision'] = GEMINI_API_REVISION; }
   const timeout = AbortSignal.timeout(data ? 15 * 60_000 : 20_000);
   const abort = signal ? AbortSignal.any([signal, timeout]) : timeout;
   try {
@@ -857,6 +876,104 @@ function withDocuments(id, data, list) {
   return docs.reduce((n, d) => n + d.data.length, 0);
 }
 
+// Gemini Interactions API (0.58): Google Search with sources, code execution and thought
+// summaries in one request. Not streamed, and store: false keeps nothing at Google.
+// https://aistudio.google.com/docs/google-search · /docs/code-execution · /docs/thinking
+const GEMINI_INTERACTIONS = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const GEMINI_API_REVISION = '2026-05-20';
+const GEMINI_FAILED = 'Provider did not finish the answer. Check usage before trying again.';
+async function geminiInteraction(options, model, effort, tool) {
+  const { prompt, onStatus, onDelta } = options;
+  let images;
+  try { images = validRequestImages(options.images); } catch (error) { throw new ApiError(error.message); }
+  validDocuments('googleai', options.documents);
+  const reasoning = options.reasoning === true && showsReasoning('googleai', model);
+  const data = { model: model.replace(/^models\//, ''), store: false, background: false, stream: false,
+    input: [...images.map(({ mime, data: base64 }) => ({ type: 'image', mime_type: mime, data: base64 })), { type: 'text', text: prompt }] };
+  if (tool) data.tools = [{ type: tool === 'webSearch' ? 'google_search' : 'code_execution' }];
+  const config = {};
+  if (effort) config.thinking_level = effort;
+  if (reasoning) config.thinking_summaries = 'auto';
+  if (Object.keys(config).length) data.generation_config = config;
+  onStatus?.(tool === 'webSearch' ? 'Searching with Google…' : tool ? 'Running code with Gemini…' : 'Gemini is thinking…');
+  const result = await request(options, GEMINI_INTERACTIONS, data, async (res, signal) => geminiResult(await json(res, signal), tool, reasoning));
+  onDelta?.(result.text);
+  return result;
+}
+function geminiResult(item, tool, wanted) {
+  if (!record(item) || item.error || item.status !== 'completed' || !Array.isArray(item.steps)) throw new ApiError(GEMINI_FAILED);
+  let text = '', reasoning = '', searched = false, ran = false, failed = false, pictures = 0, image;
+  const cites = [], queries = new Set();
+  for (const step of item.steps) {
+    if (!record(step)) continue;
+    if (step.type === 'thought' && wanted && Array.isArray(step.summary)) {
+      for (const part of step.summary) if (part?.type === 'text' && typeof part.text === 'string' && reasoning.length < 40000) reasoning += part.text + '\n\n';
+    }
+    if (step.type === 'google_search_call') {
+      searched = true;
+      for (const q of Array.isArray(step.arguments?.queries) ? step.arguments.queries : []) if (typeof q === 'string' && q.trim() && q.length <= 200 && queries.size < 8) queries.add(q.trim());
+    }
+    if (step.type === 'google_search_result') searched = true;
+    if (step.type === 'code_execution_call') ran = true;
+    if (step.type === 'code_execution_result') { ran = true; if (step.is_error === true) failed = true; }
+    if (step.type !== 'model_output' || !Array.isArray(step.content)) continue;
+    for (const block of step.content) {
+      if (block?.type === 'image' && typeof block.data === 'string') {
+        pictures++;
+        // A chart from code execution is saved like Create's pictures; the type comes from its bytes.
+        const bytes = Buffer.from(block.data, 'base64');
+        const mime = imageType(bytes);
+        if (!image && mime && bytes.length <= 20 * 1024 * 1024) image = { data: bytes.toString('base64'), mime };
+        continue;
+      }
+      if (block?.type !== 'text' || typeof block.text !== 'string') continue;
+      const start = text.length;
+      text += block.text;
+      for (const a of Array.isArray(block.annotations) ? block.annotations : []) {
+        if (a?.type !== 'url_citation' || cites.length >= 256) continue;
+        const end = Number.isSafeInteger(a.end_index) && a.end_index > 0 && a.end_index <= block.text.length ? start + a.end_index : text.length;
+        cites.push({ end, url: a.url });
+      }
+    }
+  }
+  if (!text.trim() && !image) throw new ApiError('Provider returned no text. Try a text model.');
+  // Sources go after the sentence they support, as for OpenAI and Claude.
+  const at = new Map();
+  for (const { end, url } of cites) {
+    const link = sourceLink(url);
+    if (!link) continue;
+    if (!at.has(end)) at.set(end, new Map());
+    at.get(end).set(link, url);
+  }
+  let out = '', last = 0;
+  for (const [end, links] of [...at].sort(([a], [b]) => a - b)) {
+    const additions = [...links].filter(([, url]) => !text.slice(Math.max(0, end - url.length - 12), end + 4).includes('](' + url + ')')).map(([link]) => link);
+    out += text.slice(last, end) + (additions.length ? ' ' + additions.join(' ') : '');
+    last = end;
+  }
+  out += text.slice(last);
+  const notes = [];
+  if (failed) notes.push('*The provider reported a tool error. Check the result before relying on it.*');
+  else if (tool === 'webSearch' && !searched) notes.push('*No web search was confirmed for this reply.*');
+  else if (tool === 'codeInterpreter' && !ran) notes.push('*No code execution was confirmed for this reply.*');
+  else if (tool === 'webSearch' && !at.size) notes.push('*The provider supplied no usable HTTPS citations.*');
+  // Google asks apps to show the searches behind a grounded answer. Plain links, never Google's HTML.
+  if (tool === 'webSearch' && queries.size) notes.push('Google Search: ' + [...queries].map(q => '[' + q.replace(/[[\]\\`*_<>]/g, ' ').replace(/\s+/g, ' ').trim() + '](https://www.google.com/search?q=' + encodeURIComponent(q) + ')').join(' · '));
+  if (pictures > (image ? 1 : 0)) notes.push('*Gemini made ' + pictures + (pictures === 1 ? ' picture' : ' pictures') + (image ? '; the first is saved with this reply.' : ' that could not be read.') + '*');
+  const result = { text: (out.trim() ? out : 'Gemini made a picture.') + (notes.length ? '\n\n' + notes.join('\n\n') : '') };
+  if (image) result.image = image;
+  if (validModel(item.model)) result.model = item.model;
+  if (reasoning.trim()) result.reasoning = reasoning.trim();
+  const u = record(item.usage) ? item.usage : {};
+  const n = v => Number.isSafeInteger(v) && v >= 0 ? v : 0;
+  if (Number.isSafeInteger(u.total_input_tokens) && Number.isSafeInteger(u.total_output_tokens)) {
+    // Thoughts and tool results are billed as output and input tokens.
+    result.usage = { input: u.total_input_tokens + n(u.total_tool_use_tokens), output: u.total_output_tokens + n(u.total_thought_tokens) };
+    if (n(u.total_cached_tokens) > 0 && u.total_cached_tokens <= result.usage.input) result.usage.cached = u.total_cached_tokens;
+  }
+  return result;
+}
+
 // Grok Imagine (0.55): one picture for the current message, never the whole transcript.
 const GROK_IMAGE_MODEL = 'grok-imagine-image-2.0';
 const IMAGE_HOSTS = /(^|\.)(x\.ai|grok\.com)$/i;
@@ -911,6 +1028,10 @@ async function runApi(options) {
   const multi = !options.textMcp && !(id === 'nyquest' && tool === 'webSearch') ? structuredMessages(options) : null;
   // Grok images come from xAI's image endpoint, not the chat model (0.55).
   if (id === 'xai' && tool === 'imageGeneration') return grokImage(options);
+  // Gemini's built-in tools and thought summaries use its native Interactions API (0.58).
+  // Project tools and MCP stay on the compatible endpoint, which supports function calls.
+  if (id === 'googleai' && tool && options.toolbox) throw new ApiError('Gemini runs Google Search and code execution without project tools or MCP. Turn off one of them for this message.');
+  if (id === 'googleai' && !options.toolbox && (tool || (options.reasoning === true && showsReasoning(id, model)))) return geminiInteraction(options, model, effort, tool);
   const responses = id === 'openai' || (id === 'xai' && tool === 'webSearch');
   if (responses) {
     route = '/responses';

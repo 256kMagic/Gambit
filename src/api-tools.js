@@ -46,6 +46,18 @@ const apiTools = [
     source: 'https://docs.x.ai/docs/guides/image-generations'
   },
   {
+    id: 'googleai', key: 'webSearch', group: 'Research', title: 'Google Search',
+    detail: 'Let Gemini search Google and cite its sources, with links to the searches it ran. Needs Gemini 3 or newer.',
+    hint: 'Search and token fees apply. The reply arrives in one piece. Queries may use chat context.',
+    source: 'https://aistudio.google.com/docs/google-search'
+  },
+  {
+    id: 'googleai', key: 'codeInterpreter', group: 'Analysis', title: 'Code execution',
+    detail: 'Let Gemini write and run Python in a Google sandbox. A chart it draws is saved with the reply.',
+    hint: 'Token fees apply. The reply arrives in one piece. No access to this PC.',
+    source: 'https://aistudio.google.com/docs/code-execution'
+  },
+  {
     id: 'nyquest', key: 'webSearch', group: 'Research', title: 'Live web data',
     detail: 'Ask Nyquest to search or fetch a public URL using the current message.',
     hint: 'Your message may go to search services. Retrieved text can increase token costs.',

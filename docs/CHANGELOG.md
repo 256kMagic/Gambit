@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit.
 
+**New in 0.58.0** — **Gemini Search, code execution and thought summaries.** The Gemini API gets **Google Search** (sources after each supported sentence, and the searches it ran as Google links) and **Code execution** (a chart it draws is saved with the reply) in the Tool library, and thought summaries when *Show a summary of the reasoning* is on. These use Gemini's Interactions API with `store: false`, so those replies arrive in one piece. Effort levels now follow Google's thinking guide for the Gemini 3 models as well.
+
 **New in 0.57.0** — **Gemini API connection.** Google's Gemini models join OpenAI, Claude and Grok as an API connection, through Gemini's OpenAI-compatible endpoint: streamed replies, pictures, the models your key can use, reasoning effort on the Gemini 4 models and Gemini Helium, project tools, swarms and handoffs. It uses the Gemini key saved in **Create** unless you give it its own. First release of the [second parity pass](PLATFORM-PARITY.md#second-pass-checked-2026-12-20-after-0560).
 
 **New in 0.56.0** — **Grok and Gemini imports.** **Import chat** reads Grok's data export (`prod-grok-backend.json`), keeping the newest branch of each conversation, and Gemini activity from Google Takeout (`My Activity/Gemini Apps/MyActivity.json`), grouped into chats by their Gemini link. This completes [platform parity](PLATFORM-PARITY.md): every assistant feature is now in Nyquest Maxwell, or recorded with the reason it is not.

@@ -1,6 +1,6 @@
 # Nyquest Maxwell plan
 
-**Windows x64 · public on GitHub · current release 0.57.0, open source under Apache-2.0.** This file is the shared plan for everyone working on Nyquest Maxwell, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Nyquest Maxwell works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
+**Windows x64 · public on GitHub · current release 0.58.0, open source under Apache-2.0.** This file is the shared plan for everyone working on Nyquest Maxwell, on any PC and with any assistant. Update the status table when a stage moves. The design decisions below record why Nyquest Maxwell works the way it does; for using the current build, see the [README](README.md), [Windows setup](SETUP.md) and [Plugins & MCP](EXTENSIONS.md).
 
 The goal is one workspace that does more than any single-provider tool: one conversation across ChatGPT/Codex, Claude, Antigravity, Nyquest, API and local models, with the same review, undo and permission rules for all of them.
 

@@ -243,8 +243,8 @@ test('Cancellation works before dispatch and between events, including multiple 
 test('the renderer only advertises tools supported by the default API models', () => {
   const source = require('node:fs').readFileSync(require.resolve('../src/api-tools.js'), 'utf8');
   const rows = require('node:vm').runInNewContext(source + '\napiTools');
-  // 0.55 adds OpenAI image generation, Grok web search and Grok Imagine.
-  assert.equal(rows.length, 8);
+  // 0.55 adds OpenAI image generation, Grok web search and Grok Imagine; 0.58 Gemini Google Search and code execution.
+  assert.equal(rows.length, 10);
   for (const row of rows) {
     assert(row.title && row.detail && row.hint && row.group);
     assert.equal(new URL(row.source).protocol, 'https:');

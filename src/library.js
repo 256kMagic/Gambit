@@ -48,7 +48,7 @@ for(const [channel,rows] of Object.entries({local:gambitActions,api:apiTools,web
     catalogRecords.push({item,mode,channel,index,key});
   }
 }
-const sections=['gambit','codex','chatgpt','claude','antigravity','google','nyquest','openai','anthropic'];
+const sections=['gambit','codex','chatgpt','claude','antigravity','google','nyquest','openai','anthropic','xai','googleai'];
 let catalogId='', catalogQuery='',catalogMode='',catalogGroup='', libraryScroll=0,activeApiTool=null;
 function routeTitle(record){
   if(record.mode==='cli')return record.item.command?'Command draft':'Terminal guide';

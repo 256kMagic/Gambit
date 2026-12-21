@@ -43,9 +43,9 @@ Nyquest Maxwell runs other companies' assistants. This plan lists what each plat
 |---|---|---|---|---|---|---|---|
 | Streamed chat, models, effort | Responses | Messages | Chat completions | OpenAI-compatible chat, `reasoning_effort` | `nyquest/auto` routing | `/v1/chat/completions` | Have; the Gemini API since 0.57, using Create's Gemini key unless it has its own |
 | Pictures in | `input_image` | image blocks | `image_url` | `image_url` | `image_url` | `image_url` | Have |
-| Web search | `web_search` | `web_search` tool | Live Search tools | Google Search grounding | `x-nyquest-web` | n/a | Have for OpenAI, Claude, Nyquest and (0.55) Grok, through xAI's Responses API |
-| Code execution | Code Interpreter | code execution | n/a | `code_execution` | n/a | n/a | Have |
-| Reasoning shown | reasoning summaries | thinking summaries | reasoning content | thought summaries | n/a | n/a | Have (0.55): Settings switch; OpenAI `reasoning.summary`, Claude adaptive thinking with `display: summarized`, Grok `reasoning_content`; collapsed above the reply, never handed off |
+| Web search | `web_search` | `web_search` tool | Live Search tools | Google Search grounding | `x-nyquest-web` | n/a | Have for OpenAI, Claude, Nyquest, (0.55) Grok, through xAI's Responses API, and (0.58) Gemini, through its Interactions API, with the searches it ran shown as Google links |
+| Code execution | Code Interpreter | code execution | n/a | `code_execution` | n/a | n/a | Have; Gemini since 0.58, which saves a chart it draws with the reply |
+| Reasoning shown | reasoning summaries | thinking summaries | reasoning content | thought summaries | n/a | n/a | Have (0.55): Settings switch; OpenAI `reasoning.summary`, Claude adaptive thinking with `display: summarized`, Grok `reasoning_content`, and (0.58) Gemini `thinking_summaries`; collapsed above the reply, never handed off |
 | PDF and document input | `input_file` | document blocks | n/a | inline PDF parts | n/a | n/a | Have: Nyquest Maxwell extracts text, and (0.55, Settings) sends attached PDFs to OpenAI and Claude as documents. Gemini reads the extracted text |
 | Image generation | `image_generation` tool | n/a | image models | Gemini and Imagen models | n/a | n/a | Have: Google media through Create, and (0.55) OpenAI image generation and Grok Imagine as tools, saved like Create's media |
 | Rate limits and funds | `Retry-After` | `Retry-After` | `Retry-After` | `429`, `Retry-After` | 402, `Retry-After`, `x-nyquest-settlement` | n/a | Have, including (0.55) a note when Nyquest reports `x-nyquest-settlement: pending` |
@@ -91,7 +91,7 @@ A second review of every platform, against the providers' current documentation 
 | Phase | Release | Scope | Tests |
 |---|---|---|---|
 | 8 · Gemini API · **done** | 0.57.0 | A **Gemini API** connection through the OpenAI-compatible endpoint: streamed replies, pictures, the models the key can use, per-model effort, rate limits and spending; uses Create's Gemini key unless its own is saved | Simulated streams, the request body per model and effort, the key fallback, labels, swarm and handoff membership |
-| 9 · Gemini tools | 0.58.0 | Google Search with sources, code execution and thought summaries through Gemini's native streaming API | Simulated native streams with grounding metadata, code parts and thought parts |
+| 9 · Gemini tools · **done** | 0.58.0 | Google Search with sources, code execution and thought summaries through Gemini's native streaming API | Simulated native streams with grounding metadata, code parts and thought parts |
 | 10 · More hosted tools | 0.59.0 | Claude **Web fetch**, Grok **X search** and Grok **Code execution** in the Tool library | Request bodies and simulated streams for each tool |
 | 11 · Antigravity pictures | 0.60.0 | Pictures in Antigravity chats over ACP when `agy` advertises image prompts, with the chat's access deciding its requests when per-command review is off | The scripted ACP agent with and without image support, access decisions per level |
 | 12 · Codex Cloud changes | 0.61.0 | **Bring changes here** on a Codex Cloud reply: `codex cloud diff`, Nyquest Maxwell's review, then apply with a checkpoint for Undo | Simulated `codex cloud diff` output, refused and empty diffs, apply and undo on a temporary repository |

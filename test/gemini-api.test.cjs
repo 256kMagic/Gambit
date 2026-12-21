@@ -35,18 +35,21 @@ test('the Gemini API is a billed API connection with its own label, endpoint and
   // Imported Gemini web chats keep their own label and are not a connection.
   assert.equal(labels.gemini, 'Gemini');
   assert.ok(!providers.includes('gemini'));
-  // Hosted tools arrive in a later phase; none may be selected yet.
-  assert.deepEqual(PROVIDER_TOOLS.googleai, []);
+  // Google Search and code execution (0.58); no pictures tool, since Create draws pictures.
+  assert.deepEqual(PROVIDER_TOOLS.googleai, ['webSearch', 'codeInterpreter']);
   validateTool('googleai', '', 'gemini-helium');
-  assert.throws(() => validateTool('googleai', 'webSearch', 'gemini-helium'), /does not support/);
+  assert.throws(() => validateTool('googleai', 'imageGeneration', 'gemini-helium'), /does not support/);
 });
 
-test('Gemini effort levels follow the compatibility guide, and other models send none', () => {
+test('Gemini effort levels follow Google\'s thinking guide, and other models send none', () => {
   assert.deepEqual(apiEfforts('googleai', 'gemini-helium'), ['minimal', 'low', 'medium', 'high', 'xhigh']);
   assert.deepEqual(apiEfforts('googleai', 'gemini-4-neon'), ['low', 'medium', 'high', 'xhigh']);
   assert.deepEqual(apiEfforts('googleai', 'gemini-4-hydrogen'), ['low', 'medium', 'high', 'xhigh']);
   assert.deepEqual(apiEfforts('googleai', 'models/gemini-4-carbon'), ['low', 'medium', 'high']);
-  for (const model of ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemma-4-27b-it', 'gemini-5-neon']) assert.deepEqual(apiEfforts('googleai', model), [], model);
+  assert.deepEqual(apiEfforts('googleai', 'gemini-3.8-flash'), ['low', 'medium', 'high']);
+  assert.deepEqual(apiEfforts('googleai', 'gemini-3.5-flash-lite'), ['minimal', 'low', 'medium', 'high']);
+  assert.equal(apiModels('googleai').find(m => m.id === 'gemini-4-carbon').defaultEffort, 'medium');
+  for (const model of ['gemma-4-27b-it', 'gemini-5-neon', 'gemini-2.5-pro']) assert.deepEqual(apiEfforts('googleai', model), [], model);
   const labelled = Object.fromEntries(apiModels('googleai').map(m => [m.id, m.label]));
   assert.equal(labelled['gemini-helium'], 'Gemini Helium');
   assert.equal(labelled['gemini-4-neon'], 'Gemini 4 Neon');
@@ -87,7 +90,7 @@ test('a Gemini reply streams through chat completions with effort, history, pict
   assert.deepEqual(body.messages[2].content[0], { type: 'image_url', image_url: { url: 'data:image/png;base64,' + png } });
   assert.deepEqual(body.messages[2].content[1], { type: 'text', text: 'What is this?' });
   // No effort field for a model without documented levels; unsupported levels are refused before sending.
-  await runApi({ id: 'googleai', apiKey: 'k', model: 'gemini-3.8-flash', prompt: 'Hi' });
+  await runApi({ id: 'googleai', apiKey: 'k', model: 'gemma-4-27b-it', prompt: 'Hi' });
   assert.equal(requests[1].body.reasoning_effort, undefined);
   await assert.rejects(runApi({ id: 'googleai', apiKey: 'k', model: 'gemini-4-carbon', effort: 'xhigh', prompt: 'Hi' }), /Unsupported effort/);
   assert.equal(requests.length, 2);
