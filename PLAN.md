@@ -128,6 +128,21 @@ Mike's handoff plan: Apache-2.0 and no spending, one release at a time, each wit
 
 **Next (recorded 2026-12-21, after 0.74.0, the first release published by the workflow).** To release from now on: bump, commit, push `main`, then push the `v<version>` tag; the workflow verifies, builds and publishes in about 10 minutes. Run it by hand first for a dry run when the workflow or the UI tests changed. In order: (1) make `extensions-smoke` independent of the PC's Codex and Claude plugin catalogs (fixture catalogs through the same overrides), so CI runs all 22 UI tests and `MAXWELL_SMOKE_SKIP` can go; (2) the live checks, recorded in **Settings → Live checks** on both PCs and pasted here with **Copy report**; (3) Electron 45 with the async `safeStorage` profile migration (above); (4) code signing once SignPath approves (Mike's steps below), then 1.0.
 
+### Live checks recorded on 2026-12-21 (0.75.0, this PC)
+
+| Check | Last result | Note |
+|---|---|---|
+| Update now installs and reopens | PASS on 0.75.0 | Automatic: Update now installed 0.75.0 over 0.74.0 and reopened Maxwell. |
+| Grok Build reads an attached picture | PASS on 0.75.0 | Automatic: Grok Build read ROCKET from the picture. |
+| OpenCode edits a project | not run | OpenCode is not installed on this PC. |
+| A starter MCP server connects | PASS on 0.75.0 | Automatic: the Time starter server connected and answered a tool call. |
+| Moonshine voice input | PASS on 0.75.0 | Automatic: Moonshine heard "The quick brown fox jumps over the lazy dog." |
+| OCR on a scanned PDF | PASS on 0.75.0 | Automatic: OCR read the test page correctly. |
+| Easy Swarm on a real repository | not run | Needs Mike. |
+| Colab phase A | not run | Needs Mike. |
+
+From the 1.0 checklist, Grok Build pictures and Update now are done. Still open: OpenCode (install it, then Run), Easy Swarm on a real repository, Colab phase A, the xAI key rotation and signing.
+
 **1.0.0 · First signed open-source release.** Checklist: Grok Build pictures verified live; Colab phase A run live; an Easy Swarms branch run, check and merge on a real repository; the 0.36.0 xAI key rotated; 0.50 updates to signed 1.0 with **Update now** and reopens with a clean `launch.log`; all gates and the release workflow green.
 
 **Mike's steps outside the code:** turn on **Private vulnerability reporting** (GitHub → Settings → Code security), turn on two-factor sign-in for GitHub if it is not on, then apply at signpath.org for the free open-source certificate. Also still open: Grok Build effort levels once Grok lists them, and the xAI key rotation.
