@@ -31,6 +31,13 @@ cli.runCli = async options => /blue/.test(options.prompt)
   ? { text: 'Made the button blue.', activity: { files: ['src/App.jsx'], edits: 1 } }
   : { text: 'Start it with `npm run dev`, then open '+base+' . The [about page]('+base+'about) shows the version.' };
 
+// Screenshots are kept for review only; Windows can briefly refuse a capture
+// ("display surface not available"), so try again before failing.
+async function grab(contents){
+  for(let i=0;;i++){
+    try{return await contents.capturePage();}catch(error){if(i>=5)throw error;await new Promise(r=>setTimeout(r,300));}
+  }
+}
 async function smoke() {
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   base='http://127.0.0.1:'+server.address().port+'/';
@@ -83,7 +90,7 @@ async function smoke() {
   await until('document.querySelector("#toast")?.textContent.includes("Screenshot attached to")');
   await wait(400);
   fs.mkdirSync(path.join(root,'dist','preview'),{recursive:true});
-  fs.writeFileSync(path.join(root,'dist','preview','preview-chat.png'),(await web.capturePage()).toPNG());
+  fs.writeFileSync(path.join(root,'dist','preview','preview-chat.png'),(await grab(web)).toPNG());
   console.log('PASS · Screenshot attaches the preview page to the next message');
 
   // 0.64.0: the preview console lists the page's logs and adds them to the chat message.
@@ -109,8 +116,8 @@ async function smoke() {
   await until('document.querySelector("#toast")?.textContent.includes("Console added to the message in")','toast');
   await until(()=>host.db.threads.find(t=>t.uuid===host.db.active)?.draft===added,'draft saved');
   await wait(300);
-  fs.writeFileSync(path.join(root,'dist','preview','preview-bar.png'),(await pbar.capturePage()).toPNG());
-  fs.writeFileSync(path.join(root,'dist','preview','preview-console.png'),(await panel.capturePage()).toPNG());
+  fs.writeFileSync(path.join(root,'dist','preview','preview-bar.png'),(await grab(pbar)).toPNG());
+  fs.writeFileSync(path.join(root,'dist','preview','preview-console.png'),(await grab(panel)).toPNG());
   // The page cannot reach the bar's calls; Ctrl+Shift+J and the close button hide the panel.
   assert.equal(await pweb.executeJavaScript('typeof window.webBar+typeof require'),'undefinedundefined');
   await panelRun('document.getElementById("hide").click()');
