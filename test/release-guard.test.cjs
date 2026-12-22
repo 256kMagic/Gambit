@@ -36,7 +36,7 @@ test('versions compare numerically', () => {
 test('a new version from an up-to-date, clean main may be prepared', () => {
   const g = git({ tags: [...tag('0.25.1', OTHER), ...tag('0.17.1', OTHER, false)] });
   assert.equal(check('0.25.2', { run: g.run, verified: ok('0.25.2') }).latest, '0.25.1');
-  assert.equal(g.calls[0], 'fetch --quiet --tags origin');
+  assert.equal(g.calls[0], 'fetch --quiet --tags --force origin', 'tags are taken from GitHub even when a local copy differs');
 });
 
 test('a PC behind GitHub, with uncommitted work or off main is stopped', () => {

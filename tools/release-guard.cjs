@@ -19,7 +19,10 @@ const newer = (a, b) => { const x = parse(a), y = parse(b); for (let i = 0; i < 
 
 function check(version, { stage = 'prepare', run = git, verified = () => require('./verify.cjs').recorded(), ref = process.env.GITHUB_ACTIONS === 'true' ? process.env.GITHUB_REF : '' } = {}) {
   if (process.env.GAMBIT_SKIP_RELEASE_GUARD === '1') return { skipped: true };
-  run('fetch', '--quiet', '--tags', 'origin');
+  // --force: actions/checkout stores a pushed annotated tag as a lightweight one, and a
+  // plain fetch then refuses to "clobber" it. The guard only reads tags, so taking
+  // GitHub's copy is safe (0.80.0's first release run failed here).
+  run('fetch', '--quiet', '--tags', '--force', 'origin');
   const head = run('rev-parse', 'HEAD');
   const branch = run('rev-parse', '--abbrev-ref', 'HEAD');
   const problems = [];
