@@ -80,6 +80,14 @@ async function createWindow(host, show = true) {
     if (event.sender !== web || !event.senderFrame || event.senderFrame !== web.mainFrame) throw Error('Invalid origin.');
     try {
       switch (op) {
+        // The Maxwell folder and its shared context file (0.79), opened by Windows.
+        case 'maxwellFolder': case 'maxwellShared': {
+          const root=require('./workspace.cjs').root(host);
+          require('./projects.cjs').ensureRoot(root);
+          const target=op==='maxwellShared'?require('./instructions.cjs').ensureShared(root):root;
+          if(await require('electron').shell.openPath(target))throw Error('Windows could not open '+(op==='maxwellShared'?'MAXWELL.md':'the Maxwell folder')+'.');
+          return { value:{root} };
+        }
         case 'projectReveal': {
           const dir=require('./workspace.cjs').location(host,data);
           if(await require('electron').shell.openPath(dir))throw Error('Windows could not open this folder.');

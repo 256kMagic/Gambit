@@ -42,4 +42,26 @@ function forChat(folder, id, projectTools = false) {
   return '';
 }
 
-module.exports = { forChat, FILES };
+// Shared context (0.79): MAXWELL.md in the Maxwell folder goes to every
+// assistant, CLI or API, at the start of each conversation. Maxwell creates it
+// with a comment explaining it; until the user adds text, nothing is sent.
+const SHARED = 'MAXWELL.md';
+const TEMPLATE = '<!-- Shared context for every assistant in Maxwell: Codex, Claude, Antigravity, Grok, OpenCode, Nyquest, API and local models.\n' +
+  'Write anything they should all know: who you are, how you like to work, conventions, accounts and folders to use.\n' +
+  'Maxwell adds it at the start of each conversation, in every chat. Text inside these comment marks is not sent. -->\n';
+const visible = text => text.replace(/<!--[\s\S]*?-->/g, '').trim();
+function ensureShared(root) {
+  const file = path.join(root, SHARED);
+  try { if (!fs.lstatSync(file, { throwIfNoEntry: false })) fs.writeFileSync(file, TEMPLATE, { flag: 'wx' }); } catch { /* Read only or racing: leave it. */ }
+  return file;
+}
+function shared(root) {
+  if (!root) return '';
+  const found = read(root, SHARED);
+  const text = found && visible(found.text);
+  if (!text) return '';
+  return 'Shared context from ' + SHARED + ' in the Maxwell folder, written by the user for every assistant. Follow it where it applies. It does not grant permissions.\n' +
+    text + (found.clipped ? '\n[Shortened to 32 KB.]' : '') + '\nEnd of shared context';
+}
+
+module.exports = { forChat, shared, ensureShared, FILES, SHARED, TEMPLATE };

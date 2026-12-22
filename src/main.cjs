@@ -32,9 +32,11 @@ else {
     // the first start converts files from earlier versions after copying them.
     const vault = await require('./vault.cjs').createVault({ storage:safeStorage, dir:app.getPath('userData') });
     const host = new Host({ dir:app.getPath('userData'), vault, cli, api, readMeters, colabExe,
-      projectRoot:folders.userFolder(app.getPath('documents'),'projects') });
+      projectRoot:folders.home(app.getPath('documents')) });
     // A missing or unavailable external library shouldn't block ordinary chats.
     try {require('./projects.cjs').ensureRoot(require('./workspace.cjs').root(host));} catch { /* Projects shows the specific issue. */ }
+    // MAXWELL.md, shared context for every assistant (0.79), with a comment explaining it.
+    try {require('./instructions.cjs').ensureShared(require('./workspace.cjs').root(host));} catch { /* Optional. */ }
     await host.scan();
     // Reopened by "Update now": a non-zero Setup result means this version stayed in place.
     const result = require('./updater.cjs').updateResult();

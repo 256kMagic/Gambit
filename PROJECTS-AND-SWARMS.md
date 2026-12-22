@@ -16,7 +16,7 @@ The index is stored per library in your encrypted Maxwell profile. Import leaves
 
 ## First run
 
-1. Open **Projects** in the sidebar. The default library is `Documents\Maxwell Projects` under your Windows account (`Documents\Gambit Projects` if you already had one). **Open** shows it in Explorer, and the copy icon copies its path. **Change location** chooses a different local library. It keeps the previous files in place. Switch the location back to see them again.
+1. Open **Projects** in the sidebar. The default library is the Maxwell folder, `Documents\Maxwell`, under your Windows account. From 0.79 a library in `Documents\Maxwell Projects` or `Documents\Gambit Projects` moves there once, with a junction left at the old path so saved paths keep working. **Open** shows it in Explorer, and the copy icon copies its path. **Change location** chooses a different local library. It keeps the previous files in place. Switch the location back to see them again.
 2. Type a name and select **Create project**, or use **Link folder** to keep an existing working tree at its current path. For a linked project, **Source** opens that existing folder. The other folders and brief live in the Maxwell library. The link is stored in your encrypted profile. No existing project is moved or indexed automatically.
 3. In **Shared project brief**, save your goal, constraints, decisions and definition of done. Review the brief before sharing. Maxwell rereads it for shared-chat and swarm requests from chats attached to this project.
 4. Choose **Start a swarm**, or use **Ctrl + G** from chat. Give the team a goal and select the assistants. Select the model and effort on a row to change its saved provider settings.

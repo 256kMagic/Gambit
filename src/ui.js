@@ -1048,7 +1048,7 @@ function updateFailText(code){
 function preferences() {
   const p=state.prefs, capValue=p.contextCap||64000;
   // Other settings pages sit in a row at the top (0.75): five footer buttons did not fit.
-  modal('Settings',`<div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
+  modal('Settings',`<p class="maxwellHome">Maxwell folder: <b>${esc(state.maxwellRoot||'Documents\\Maxwell')}</b>. Projects and chats without a project work here, and <b>MAXWELL.md</b> in it is shared context every assistant gets at the start of a conversation. ${btn('maxwellFolder','folder','Open folder','link')} ${btn('maxwellShared','note','Edit MAXWELL.md','link')}</p><div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
     <label>Handoff context limit<select id="contextCap">
       <option value="64000" ${capValue===64000?'selected':''}>Standard · 64,000 characters (~16k tokens)</option>
       <option value="128000" ${capValue===128000?'selected':''}>Extended · 128,000 characters (~32k tokens)</option>
@@ -1312,7 +1312,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','maxwellFolder','maxwellShared','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
@@ -1456,6 +1456,8 @@ async function act(op,arg='') {
     case 'branchCreate':case 'branchMerge':case 'branchKeep':case 'branchDiscard':case 'branchDiscardConfirm': return branchUI.act(op);
     case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
+    case 'maxwellFolder': await call('maxwellFolder'); return say('Opened the Maxwell folder');
+    case 'maxwellShared': await call('maxwellShared'); return say('Opened MAXWELL.md. Save it, and the next conversations include it.');
     // The composer's Swarm button (0.74): the message becomes the swarm's goal, as with /swarm <goal>.
     case 'composeSwarm': {
       const goal=swarmActive()?'':box.value.trim();

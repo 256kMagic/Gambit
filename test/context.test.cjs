@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { thread, packet, capFor, estimateTokens, turnsKey, validSummary } = require('../src/core.cjs');
 const instructions = require('../src/instructions.cjs');
+const os = require('node:os');
 const { transcript } = require('../src/compact.cjs');
 const { Host } = require('../src/host.cjs');
 
@@ -118,4 +119,19 @@ test('Compact summarizes all but the last two turns with the chat’s assistant,
   await cmd('compactClear', { uuid });
   assert.equal(host.db.threads.find(c => c.uuid === uuid).summary, undefined);
   assert.equal((await cmd('preview', { text: 'Six' })).summarized, 0);
+});
+
+test('MAXWELL.md is created once with a comment, and only the text the user adds is shared (0.79)', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-shared-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = instructions.ensureShared(dir);
+  assert.equal(fs.readFileSync(file, 'utf8'), instructions.TEMPLATE);
+  assert.equal(instructions.shared(dir), '', 'the comment alone sends nothing');
+  fs.appendFileSync(file, '\nI am Mike. Prefer small commits.\n<!-- private note -->\n');
+  instructions.ensureShared(dir);
+  assert.match(fs.readFileSync(file, 'utf8'), /Prefer small commits/, 'never overwritten');
+  const text = instructions.shared(dir);
+  assert.match(text, /^Shared context from MAXWELL\.md in the Maxwell folder[\s\S]*I am Mike\. Prefer small commits\.\nEnd of shared context$/);
+  assert.doesNotMatch(text, /private note|Text inside these comment marks/);
+  assert.equal(instructions.shared(''), '');
 });

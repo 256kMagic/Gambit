@@ -124,7 +124,7 @@ test('Antigravity recovery binds access to one preview and leaves the project an
   assert.equal(calls.length,2);
   assert.equal(calls[1].chatAccess,'context');
   assert.equal(calls[1].allowEdits,false);
-  assert.equal(calls[1].cwd,path.join(host.blank,failed.uuid,'context'));
+  assert.equal(calls[1].cwd,path.join(host.projectRoot,'Chats',failed.uuid,'context'));
   assert.equal(calls[1].prompt,text);
   assert.equal(result.chat.folder,dir);
   assert.equal(result.edits,true);
@@ -285,7 +285,7 @@ test('parallel replies retain their own access, model, effort, context and progr
   assert.equal(calls[0].allowEdits,true);
   assert.equal(calls[0].cwd,dir);
   assert.equal(calls[1].allowEdits,false);
-  assert.equal(calls[1].cwd,path.join(host.blank,other));
+  assert.equal(calls[1].cwd,path.join(host.projectRoot,'Chats',other));
   assert.equal(calls[1].prompt,'Check B');
   calls[0].onDelta('isolated answer A');
   calls[0].onStatus('one');
@@ -934,4 +934,21 @@ test('the view names the Create downloads folder: Maxwell, or a Gambit folder ke
   assert.equal(host.view().mediaFolder, 'Gambit');
   host.mediaDir = path.join(path.sep + 'Users', 'x', 'Downloads', 'Maxwell');
   assert.equal(host.view().mediaFolder, 'Maxwell');
+});
+
+test('every assistant gets MAXWELL.md at the start of a conversation, working in the Chats folder of the Maxwell folder (0.79)', async t => {
+  const { host, send, calls, cmd } = fixture(t);
+  await host.scan();
+  fs.mkdirSync(host.projectRoot, { recursive: true });
+  fs.writeFileSync(path.join(host.projectRoot, 'MAXWELL.md'), '<!-- comment -->\nUse British spelling.\n');
+  for (const id of ['codex', 'claude']) {
+    await cmd('new', {});
+    await cmd('switch', { id });
+    await send('Hello ' + id);
+    const call = calls.at(-1);
+    assert.equal(call.id, id);
+    assert.match(call.prompt, /^Shared context from MAXWELL\.md[\s\S]*Use British spelling\.[\s\S]*End of shared context/, id);
+    assert.doesNotMatch(call.prompt, /comment -->/);
+    assert.equal(call.cwd, path.join(host.projectRoot, 'Chats', host.db.active));
+  }
 });

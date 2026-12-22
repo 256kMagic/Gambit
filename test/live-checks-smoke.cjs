@@ -45,6 +45,12 @@ async function smoke() {
   assert.deepEqual(await run('[...document.querySelectorAll("#popup .dlgfoot button")].map(b=>b.textContent.trim())'),['Save settings']);
   assert.equal(await run('(()=>{const f=document.querySelector("#popup .dlgfoot");return f.scrollWidth<=f.clientWidth})()'),true);
   console.log('PASS · Settings pages fit in one row and the footer holds only Save settings');
+  // 0.79: Settings names the Maxwell folder and opens it and MAXWELL.md.
+  assert.ok((await run('document.querySelector("#popup .maxwellHome b").textContent')).endsWith('Maxwell'));
+  assert.equal(await run('!!document.querySelector("#popup [data-do=maxwellShared]")&&!!document.querySelector("#popup [data-do=maxwellFolder]")'),true);
+  await wait(200);
+  fs.writeFileSync(path.join(root,'dist','preview','settings-maxwell.png'),(await web.capturePage()).toPNG());
+  console.log('PASS · Settings shows the Maxwell folder with Open folder and Edit MAXWELL.md');
 
   // 0.73: Settings lists the OCR languages and saves the choice.
   await until('document.querySelector("#ocrLanguage")?.dataset.loaded','OCR languages listed');

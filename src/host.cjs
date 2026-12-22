@@ -79,7 +79,7 @@ function nativeKey(chat, projected, cwd, accessLevel, contextOnly, commandReview
 class Host {
   constructor({ dir, vault, cli, api, readMeters, dialog, push, mediaDir, mediaGenerate, projectRoot, colabExe }) {
     this.colabExe=colabExe;
-    this.projectRoot=projectRoot||path.join(dir,'Maxwell Projects');
+    this.projectRoot=projectRoot||path.join(dir,'Maxwell');
     Object.assign(this, { dir, vault, cli, api, readMeters, dialog, push, mediaDir, mediaGenerate });
     this.profile = path.join(dir, 'relay-v1.bin');
     this.store = new ProfileStore({ dir, profile: this.profile, vault });
@@ -129,6 +129,8 @@ class Host {
     this.remote.onMessage = text => this.tasks.message(text);
     // Say once that Maxwell was updated, however it was installed. A new profile is not an update.
     updater.moveFormerRepo(this.db.prefs);
+    // A saved project library that was moved into the Maxwell folder (0.79) is the default now.
+    if(this.db.prefs.projectRoot)try{if(fs.realpathSync(this.db.prefs.projectRoot).toLowerCase()===fs.realpathSync(this.projectRoot).toLowerCase())delete this.db.prefs.projectRoot;}catch{if(require('./profile-folder.cjs').OLD_HOMES.includes(path.basename(this.db.prefs.projectRoot))&&!fs.existsSync(this.db.prefs.projectRoot))delete this.db.prefs.projectRoot;}
     const previous = this.db.prefs.lastVersion;
     if (previous !== version) {
       if (previous || this.db.threads.some(t => t.turns.length)) this.updated = { from: previous || '', version };
@@ -307,7 +309,7 @@ class Host {
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
     // The Create downloads folder's name (0.74): Maxwell, or an existing Gambit folder kept from before.
     const mediaFolder = this.mediaDir ? path.basename(this.mediaDir) : 'Maxwell';
-    return { ...workspace.view(this),version,prefs, configs, mediaFolder, list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
+    return { ...workspace.view(this),version,prefs, configs, mediaFolder, maxwellRoot: workspace.root(this), list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null, updateFailed:this.updateFailed||null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
@@ -376,6 +378,8 @@ class Host {
     // Tell API assistants about their project tools, and give each assistant
     // the project instruction file it would not read itself.
     const lead=[];
+    // Shared context (0.79): MAXWELL.md in the Maxwell folder, for every assistant.
+    if(!contextOnly&&!report.native?.resume){const common=instructions.shared(workspace.root(this));if(common){lead.push(common);report.shared=true;}}
     if(report.projectTools)lead.push(projectTools.NOTE(report.projectTools));
     if(!contextOnly&&chat.folder&&!report.native?.resume){
       const rules=instructions.forChat(this.workFolder(chat)||chat.folder,chat.id,!!report.projectTools);
@@ -436,7 +440,10 @@ class Host {
   agentCwd(chat,contextOnly){
     if(chat.folder&&!contextOnly)return chat.folder;
     check(/^[a-f0-9-]{36}$/.test(chat.uuid),'Invalid chat identifier.');
-    const cwd=path.join(this.blank,chat.uuid);
+    // A chat without a project works in Maxwell\Chats (0.79). A chat that already
+    // has a folder in the profile keeps it, so its assistants' sessions continue.
+    const before=path.join(this.blank,chat.uuid);
+    const cwd=fs.existsSync(before)?before:path.join(workspace.root(this),'Chats',chat.uuid);
     return contextOnly?path.join(cwd,'context'):cwd;
   }
   // review: an internal Codex review turn (0.51) with the collected changes as its prompt.

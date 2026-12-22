@@ -293,6 +293,8 @@ article{padding-bottom:24px}
 .dlghead{justify-content:space-between;padding-bottom:13px}
 .dlgfoot{border-top:1px solid var(--line);justify-content:flex-end;padding-top:15px;flex-wrap:wrap}
 .dlgfoot button,.settingsPages button{white-space:nowrap}
+.maxwellHome{margin:0 0 12px;color:var(--sub)}
+.maxwellHome b{color:var(--text)}
 .settingsPages{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
 .settingsPages button{font-size:13px;padding:6px 10px;min-height:0}
 .dlgfoot:has(>span:only-child:empty){display:none}

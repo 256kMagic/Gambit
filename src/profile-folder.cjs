@@ -43,4 +43,30 @@ function userFolder(parent, kind, fsx = fs) {
   return !fsx.lstatSync(now, { throwIfNoEntry: false }) && fsx.lstatSync(before, { throwIfNoEntry: false })?.isDirectory() ? before : now;
 }
 
-module.exports = { profileDir, userFolder, MARK };
+// The Maxwell folder (0.79): Documents\Maxwell holds the project library, the
+// folders of chats without a project, and MAXWELL.md, the context every
+// assistant gets. A project library from before (Maxwell Projects or Gambit
+// Projects) moves there with a junction left at the old path, as the profile
+// did, so saved paths keep working; an empty one is removed. If the move is not
+// possible, Maxwell keeps using the old folder and tries again next time.
+const OLD_HOMES = ['Maxwell Projects', 'Gambit Projects'];
+function home(documents, fsx = fs) {
+  const target = path.join(documents, 'Maxwell');
+  const stat = p => fsx.lstatSync(p, { throwIfNoEntry: false });
+  if (stat(target)) return target;
+  for (const name of OLD_HOMES) {
+    const old = path.join(documents, name), o = stat(old);
+    if (!o?.isDirectory() || o.isSymbolicLink()) continue;
+    let empty = false;
+    try { empty = fsx.readdirSync(old).length === 0; } catch { continue; }
+    if (empty) { try { fsx.rmdirSync(old); } catch { /* Leave it; it is empty. */ } continue; }
+    try { fsx.renameSync(old, target); } catch { return old; }
+    try { fsx.symlinkSync(target, old, 'junction'); } catch {
+      try { fsx.renameSync(target, old); return old; } catch { return target; }
+    }
+    return target;
+  }
+  return target;
+}
+
+module.exports = { profileDir, userFolder, home, OLD_HOMES, MARK };

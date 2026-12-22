@@ -89,7 +89,31 @@ test('main uses these folders and the Maxwell app ID', () => {
   assert.match(main, /app\.setAppUserModelId\('Maxwell\.Desktop'\)/);
   assert.match(main, /app\.setPath\('userData', folders\.profileDir\(app\.getPath\('appData'\)\)\)/);
   assert.ok(main.indexOf("setPath('userData'") < main.indexOf('requestSingleInstanceLock'), 'the profile is settled before anything opens it');
-  assert.match(main, /folders\.userFolder\(app\.getPath\('documents'\),'projects'\)/);
+  assert.match(main, /projectRoot:folders\.home\(app\.getPath\('documents'\)\)/, 'the project library is the Maxwell folder (0.79)');
   const nsi = fs.readFileSync(path.join(__dirname, '../tools/installer.nsi'), 'utf8');
   assert.match(nsi, /!define appid "Maxwell\.Desktop"/, 'Setup gives the shortcuts the same ID');
+});
+
+test('the Maxwell folder: an old project library moves there with a junction; an empty one is removed (0.79)', t => {
+  const { home } = require('../src/profile-folder.cjs');
+  const docs = appData(t), now = path.join(docs, 'Maxwell');
+  assert.equal(home(docs), now, 'a new install');
+  // An empty Gambit Projects folder is removed and the Maxwell folder used.
+  fs.mkdirSync(path.join(docs, 'Gambit Projects'));
+  assert.equal(home(docs), now);
+  assert.ok(!fs.existsSync(path.join(docs, 'Gambit Projects')));
+  // A library with projects moves, and the old path still leads to it.
+  const other = appData(t), old = path.join(other, 'Gambit Projects');
+  fs.mkdirSync(path.join(old, 'Plans'), { recursive: true });
+  fs.writeFileSync(path.join(old, 'Plans', 'brief.md'), 'kept');
+  assert.equal(home(other), path.join(other, 'Maxwell'));
+  assert.equal(fs.readFileSync(path.join(other, 'Maxwell', 'Plans', 'brief.md'), 'utf8'), 'kept');
+  assert.ok(fs.lstatSync(old).isSymbolicLink(), 'a junction at the old path');
+  assert.equal(fs.readFileSync(path.join(old, 'Plans', 'brief.md'), 'utf8'), 'kept');
+  assert.equal(home(other), path.join(other, 'Maxwell'), 'once moved, it stays');
+  // An existing Maxwell folder is used as it is; if the move fails, the old library stays in use.
+  const third = appData(t);
+  fs.mkdirSync(path.join(third, 'Maxwell Projects', 'A'), { recursive: true });
+  const failing = { ...fs, renameSync: () => { throw Object.assign(Error('busy'), { code: 'EBUSY' }); } };
+  assert.equal(home(third, failing), path.join(third, 'Maxwell Projects'));
 });
