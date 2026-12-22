@@ -208,7 +208,7 @@ async function smoke() {
   const darkMark=await logoFor('dark');
   assert.notEqual(darkMark,midnightMark);
   assert.equal(host.view().prefs.theme,'ink','Settings previews must not save the theme');
-  await input('#threshold','4');await click('savePrefs');
+  await input('#threshold','1');await click('savePrefs');
   await until('document.querySelector(".notice.warn")');await shot('limit');
   assert(!fs.readFileSync(host.profile).includes('Keep a recovery path.'));
   const verify=new Host(context);
