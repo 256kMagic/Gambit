@@ -67,7 +67,7 @@ function thread(id = 'codex') {
 function initial() {
   const first = thread();
   return { schema: 2, active: first.uuid, threads: [first], prefs: { threshold: 80, theme: 'ink', markVersion: 1, readLogs: true, autoQuota:true },
-    configs: Object.fromEntries(providers.map(id => [id, { model: '', effort: '', budget: 50 }])),
+    configs: Object.fromEntries(providers.map(id => [id, { model: '', effort: '', budget: 200 }])),
     usage: [], secrets: {} };
 }
 function current(db) {
@@ -263,7 +263,7 @@ function restore(db) {
   for (const event of db.usage) if (event.id==='google' && event.state==='pending') event.state='interrupted';
   // Profiles saved before a provider existed get its default settings.
   if (!db.configs || typeof db.configs !== 'object') db.configs = {};
-  for (const id of providers) db.configs[id] ??= { model: '', effort: '', budget: 50 };
+  for (const id of providers) db.configs[id] ??= { model: '', effort: '', budget: 200 };
   for (const id of providers) db.configs[id].effort ??= '';
   for (const c of db.threads) if (c.pending) finish(db, c, null, 'Maxwell closed before the reply finished. Verify any changes and provider usage before resending.');
   return db;

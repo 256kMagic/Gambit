@@ -277,6 +277,6 @@ test('a profile saved before a provider existed gets its default settings', () =
   const db = initial();
   delete db.configs.xai;
   restore(db);
-  assert.deepEqual(db.configs.xai, { model: '', effort: '', budget: 50 });
+  assert.deepEqual(db.configs.xai, { model: '', effort: '', budget: 200 });
   assert.ok(providers.includes('xai'));
 });

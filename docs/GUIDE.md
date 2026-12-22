@@ -194,7 +194,7 @@ Enter **/colab usage** to see this project's notebook calls and code run attempt
 
 Google media has a separate API attempt meter. Website generation draws on the signed-in account’s plan. Check Google directly for available credits and limits.
 
-**Usage** lists local send attempts today, reported token counts, known provider percentages, reset times and sources. Each provider starts with an adjustable local budget of 50 sends per day. Reset is local midnight. Failed and cancelled sends count because the provider may have received them. Imported and pasted turns do not. An 80% warning offers a switch for the active assistant. Change **Settings** for the threshold or **Connections** for a daily budget. These are advisory limits. Confirm the destination before sending.
+**Usage** lists local send attempts today, reported token counts, known provider percentages, reset times and sources. Each provider starts with an adjustable local budget of 200 sends per day. Reset is local midnight. Failed and cancelled sends count because the provider may have received them. Imported and pasted turns do not. An 80% warning offers a switch for the active assistant. Change **Settings** for the threshold or **Connections** for a daily budget. These are advisory limits. Confirm the destination before sending.
 
 ### Continue on another assistant
 

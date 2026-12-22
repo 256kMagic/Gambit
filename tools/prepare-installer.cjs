@@ -57,6 +57,7 @@ const extra = {
   '0.80.1': 'Freezes and failed pictures recorded under Diagnostics. ',
   '0.81.0': 'Other chats keep working while a swarm runs. ',
   '0.81.1': 'Nyquest and Local model are always shown in Assistants. ',
+  '0.81.2': 'A default daily send budget of 200 per assistant. ',
   '0.79.0': 'The Maxwell folder, with shared context for every assistant. ',
   '0.78.0': 'Updates come from the current Maxwell repository. ',
   '0.77.0': 'Codex can edit projects again on Windows, and Easy Swarm checks itself. ',

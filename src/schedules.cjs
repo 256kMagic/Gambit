@@ -124,7 +124,7 @@ class Scheduler {
     try { costs.guard(this.db, task.provider, now); } catch (error) { return error.message; }
     const today = new Date(now).setHours(0, 0, 0, 0);
     const sends = (this.db.usage || []).filter(e => e.id === task.provider && e.at >= today).length;
-    if (sends >= (this.db.configs[task.provider]?.budget || 50)) return labels[task.provider] + ' reached its daily send budget.';
+    if (sends >= (this.db.configs[task.provider]?.budget || 200)) return labels[task.provider] + ' reached its daily send budget.';
     if (task.folder && !fs.statSync(task.folder, { throwIfNoEntry: false })?.isDirectory()) return 'The project folder is unavailable.';
     return '';
   }
