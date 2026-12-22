@@ -1,7 +1,7 @@
 'use strict';
 // Shown once after Maxwell starts a new version. Update with each release.
 module.exports = {
-  version: '0.81.2',
+  version: '0.81.3',
   items: [
     "Each assistant now starts with a daily send budget of 200 instead of 50, so the usage warning appears at 160 sends. Budgets you already saved are kept; change one with the edit button next to the assistant in Usage or Connections.",
     "Nyquest and Local model are always listed in the Assistants sidebar (as well as Ctrl + K and Compare), even before checking a local server. Adding Grok Build and OpenCode had pushed them out of the default list. Auto-fallback still skips Local model until you use it.",

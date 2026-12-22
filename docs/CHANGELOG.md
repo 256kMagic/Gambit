@@ -2,7 +2,7 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/nyquest-maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit, and 0.48.0 to 0.62.0 Nyquest Maxwell.
 
-**New in 0.81.2** — **Default daily send budget is 200.** Each assistant now starts with a local budget of 200 sends per day instead of 50, so the 80% usage warning appears at 160 sends instead of 40. Budgets you already saved in **Connections** are kept; raise them there if you still see the warning.
+**New in 0.81.3** — **Default daily send budget is 200.** (0.81.2 was tagged but not published.) Each assistant now starts with a local budget of 200 sends per day instead of 50, so the 80% usage warning appears at 160 sends instead of 40. Budgets you already saved in **Connections** are kept; raise them there if you still see the warning.
 
 **New in 0.81.1** — **Nyquest and Local model are always listed.** Adding Grok Build (0.36.0) and OpenCode (0.68.0) had shifted Nyquest past the first four entries in `assistantList()`, hiding both Nyquest and Local model from the Assistants sidebar, **Ctrl + K** and **Compare** until they were active, keyed or used today. Both are now always included in `assistantList()`, including **Local model** before checking its server. `pickAlternative()` still skips Local model unless it has been used today.
 
