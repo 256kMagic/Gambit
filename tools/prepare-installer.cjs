@@ -54,6 +54,7 @@ const extra = {
   '0.20.0': 'Notifications for background replies, and update progress. ',
   '0.20.1': 'Notifications, update progress and a more reliable update sign-in. ',
   '0.80.0': 'MAXWELL.md only as you approved it, and old profile copies you can remove. ',
+  '0.80.1': 'Freezes and failed pictures recorded under Diagnostics. ',
   '0.79.0': 'The Maxwell folder, with shared context for every assistant. ',
   '0.78.0': 'Updates come from the current Maxwell repository. ',
   '0.77.0': 'Codex can edit projects again on Windows, and Easy Swarm checks itself. ',

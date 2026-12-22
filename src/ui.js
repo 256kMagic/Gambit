@@ -1121,7 +1121,7 @@ async function showDiagnostics() {
     : '<p>No activity recorded yet in this session.</p>';
   const crashes=lastDiagnostics.crashes||[];
   const crashTable=crashes.length?'<h3>Errors and crashes</h3><table class="diagTable"><thead><tr><th>When</th><th>Where</th><th>Error</th><th>Version</th></tr></thead><tbody>'+
-    crashes.map(r=>'<tr><td>'+esc(stamp(r.at))+'</td><td>'+esc(({main:'App',promise:'App',renderer:'Window',child:'Helper',unresponsive:'Window'})[r.kind]||r.kind)+'</td><td class="ell" title="'+esc((r.where||[]).join(' ← '))+'">'+esc(r.name+(r.code?' '+r.code:'')+': '+r.message)+'</td><td>'+esc(r.version||'')+'</td></tr>').join('')+'</tbody></table>'+
+    crashes.map(r=>'<tr><td>'+esc(stamp(r.at))+'</td><td>'+esc(({main:'App',promise:'App',renderer:'Window',child:'Helper',unresponsive:'Freeze'})[r.kind]||r.kind)+'</td><td class="ell" title="'+esc((r.where||[]).join(' ← '))+'">'+esc(r.name+(r.code?' '+r.code:'')+': '+r.message)+'</td><td>'+esc(r.version||'')+'</td></tr>').join('')+'</tbody></table>'+
     '<p>Saved beside your profile with paths, addresses and user names removed. Clear removes them.</p>':'';
   const old=lastDiagnostics.oldCopies;
   const oldNote=old?'<h3>Old profile copies</h3><p>When Maxwell 0.76 moved your profile to its new key it kept the earlier files, untouched, in <b>Profile before 0.76</b> ('+old.files+' files, '+pictureSize(old.bytes)+'). They still hold chats and keys you deleted since. Remove them once Maxwell has been working well for you.</p>'+btn('oldProfileRemove','trash','Remove old copies','outline'):'';

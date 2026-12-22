@@ -70,6 +70,8 @@ async function createWindow(host, show = true) {
   colabIdle.unref?.();
   win.on('closed', () => clearInterval(colabIdle));
   win.on('focus', () => win.flashFrame(false));
+  // A frozen window goes in the crash log with how long it was stuck (0.80.1).
+  if (show && host.dir) require('./crash-log.cjs').watchWindow({ win, dir: host.dir, version: require('../package.json').version });
   web.setWindowOpenHandler(() => ({action:'deny'}));
   web.on('will-navigate', event => event.preventDefault());
   web.on('will-attach-webview', event => event.preventDefault());

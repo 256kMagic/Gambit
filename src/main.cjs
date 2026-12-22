@@ -38,6 +38,8 @@ else {
     // MAXWELL.md, shared context for every assistant (0.79), with a comment explaining it.
     try {require('./instructions.cjs').ensureShared(require('./workspace.cjs').root(host));} catch { /* Optional. */ }
     await host.scan();
+    // Temporary folders an earlier live check could not remove (0.80.1).
+    setTimeout(() => { try { require('./live-runners.cjs').sweep(); } catch { /* Optional. */ } }, 30_000).unref?.();
     // Reopened by "Update now": a non-zero Setup result means this version stayed in place.
     const result = require('./updater.cjs').updateResult();
     if (result && result.code !== 0) host.updateFailed = { code: result.code, version: require('../package.json').version };

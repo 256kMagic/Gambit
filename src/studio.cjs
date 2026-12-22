@@ -80,6 +80,11 @@ async function make(host,{model,prompt,duration,aspectRatio,uuid}) {
     entry.state='failed';
     error=signal.aborted ? Error((timeout.aborted?'Timed out':'Stopped')+'. Check Google usage before retrying.') : e;
   } finally {
+    // Usage → Diagnostics keeps the outcome and Google's HTTP status, never the prompt or key (0.80.1).
+    host.diagnostics?.record({provider:'google',kind:'media',model,durationMs:Date.now()-at,
+      outcome:entry.state==='ok'?'ok':signal.aborted&&!timeout.aborted?'aborted':'error',
+      ...(Number.isInteger(error?.status)&&{httpStatus:error.status}),
+      ...(error&&{code:signal.aborted?(timeout.aborted?'TIMEOUT':'ABORTED'):error.status===429?'RATE_LIMIT':error.status===401||error.status===403?'AUTH':'MEDIA_FAILED'})});
     host.active=null;
     host.save();
   }

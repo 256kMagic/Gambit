@@ -19,7 +19,7 @@ const AUTO = {
   opencode: 'Asks OpenCode to write one file in a temporary folder, with your OpenCode sign-in.',
   'mcp-starter': 'Starts the Time starter server (downloads mcp-server-time once with uv) and asks it the time in Tokyo.',
   moonshine: 'Has Windows say a sentence and transcribes it with Moonshine (downloads the 44 MB model once).',
-  'easy-swarm': 'Two signed-in coding assistants each add a file on their own branch of a throwaway repository, then both branches are merged. Runs in a temporary chat that is deleted afterwards.'
+  'easy-swarm': 'Two signed-in coding assistants each add a file on their own branch of a throwaway repository, then both branches are merged. Runs in a temporary chat that is deleted afterwards. Takes about a minute, and other chats wait until it finishes.'
 };
 const SELF = { update: 'Records itself when Update now reopens Maxwell on a new version.' };
 const WORDS = ['ORANGE', 'PLANET', 'GUITAR', 'WINDOW', 'TURTLE', 'CASTLE', 'ROCKET', 'BRIDGE'];
@@ -40,6 +40,22 @@ async function picture(electron, html, width = 900, height = 260) {
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 
+// Folders an earlier check could not remove, because Windows still held them (0.80.1).
+// Only this PC user's own maxwell-live-* folders, and only once they are an hour old.
+function sweep({ dir = os.tmpdir(), now = Date.now() } = {}) {
+  let removed = 0;
+  for (const name of (() => { try { return fs.readdirSync(dir); } catch { return []; } })()) {
+    if (!/^maxwell-live-[a-z-]+-[A-Za-z0-9]{6}$/.test(name)) continue;
+    const full = path.join(dir, name);
+    try {
+      const stat = fs.lstatSync(full);
+      if (!stat.isDirectory() || stat.isSymbolicLink() || now - stat.mtimeMs < 3600_000) continue;
+      fs.rmSync(full, { recursive: true, force: true });
+      removed++;
+    } catch { /* Still held: try again next start. */ }
+  }
+  return removed;
+}
 function temp(name) { return fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-live-' + name + '-')); }
 function needCli(host, id, label) {
   if (!host.clis?.[id]?.available) throw Object.assign(Error(label + ' is not installed. Install it from Connections, then run this check again.'), { skip: true });
@@ -242,4 +258,4 @@ async function run(id, { host, electron, version, record = require('./live-check
   } finally { clearTimeout(timer); running = null; }
 }
 
-module.exports = { AUTO, SELF, RUNNERS, run, pcm16, words };
+module.exports = { AUTO, SELF, RUNNERS, run, sweep, pcm16, words };

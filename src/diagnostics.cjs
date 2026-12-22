@@ -3,7 +3,7 @@
 // Memory-only, redacted operational diagnostics ring buffer.
 // Never store prompts, replies, API keys, raw stderr, HTTP bodies, file paths or tool arguments.
 const MAX_ENTRIES = 100;
-const VALID_KINDS = new Set(['send', 'check', 'quota', 'catalog', 'scan', 'mcp']);
+const VALID_KINDS = new Set(['send', 'check', 'quota', 'catalog', 'scan', 'mcp', 'media']);
 const VALID_OUTCOMES = new Set(['ok', 'error', 'aborted']);
 const MODEL_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.:@/+\-]{0,199}$/;
 

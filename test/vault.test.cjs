@@ -1,7 +1,7 @@
 'use strict';
 // The profile key (0.76): one key unlocked asynchronously, profile files sealed
 // with AES-256-GCM, and files from earlier versions converted once after a copy.
-const { test } = require('node:test');
+const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -26,7 +26,10 @@ function fakeStorage({ reEncrypt = false, sync = true } = {}) {
     decryptString: b => { const s = b.toString(); if (!s.startsWith('LEG:')) throw Error('bad'); return s.slice(4); } });
   return storage;
 }
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-vault-'));
+// Every folder is removed when the file finishes, even if a test failed.
+const made = [];
+const temp = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-vault-')); made.push(dir); return dir; };
+after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });
 // A profile as 0.75 wrote it: index, a backup and one chat in the old format.
 function legacyProfile(dir, storage) {
   const uuid = '11111111-2222-3333-4444-555555555555';

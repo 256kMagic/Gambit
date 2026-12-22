@@ -85,6 +85,35 @@ function install({ app, dir, version, dialog }) {
       record(dir, 'child', { name: 'ChildGone', message: (details?.type || 'helper') + ' process ended: ' + details?.reason + ' (exit ' + details?.exitCode + ')' }, version);
     }
   });
+  watchMain({ dir, version });
 }
 
-module.exports = { scrub, frames, entry, record, list, clear, install, FILE };
+// Freezes (0.80.1). A window that stops responding is recorded once it recovers,
+// with how long it was stuck; one closed while stuck is recorded then. The main
+// process checks its own timer: a gap of 10 seconds or more means something
+// blocked it. Gaps over 10 minutes are the PC sleeping, not a freeze.
+const STALL_MS = 10_000, SLEEP_MS = 10 * 60_000;
+function seconds(ms) { return Math.max(1, Math.round(ms / 1000)) + ' s'; }
+function watchWindow({ win, dir, version, now = Date.now }) {
+  let since = 0;
+  const done = what => {
+    if (!since) return;
+    record(dir, 'unresponsive', { name: 'WindowFrozen', message: 'The Maxwell window ' + what + ' after not responding for ' + seconds(now() - since) + '.' }, version);
+    since = 0;
+  };
+  win.on('unresponsive', () => { since ||= now(); });
+  win.on('responsive', () => done('recovered'));
+  win.on('closed', () => done('was closed'));
+}
+function watchMain({ dir, version, every = 1000, now = Date.now, setInterval: tick = setInterval }) {
+  let last = now();
+  const timer = tick(() => {
+    const at = now(), gap = at - last - every;
+    last = at;
+    if (gap >= STALL_MS && gap < SLEEP_MS) record(dir, 'unresponsive', { name: 'MainStall', message: 'Maxwell’s background process was blocked for ' + seconds(gap) + '.' }, version);
+  }, every);
+  timer.unref?.();
+  return timer;
+}
+
+module.exports = { scrub, frames, entry, record, list, clear, install, watchWindow, watchMain, FILE, STALL_MS, SLEEP_MS };

@@ -77,3 +77,14 @@ test('media requests can be stopped and cannot race a switch or second request',
   assert.equal(result.chat.turns.at(-1).id,'google');
   assert.match(host.preview('next').prompt,/Google media \(pasted\)/);
 });
+test('picture requests go in Diagnostics with Google’s status, never the prompt or key (0.80.1)',async t=>{
+  const {host,make,save}=setup(t);
+  await save();
+  await make();
+  host.mediaGenerate=async()=>{throw Object.assign(Error('Google reported a rate or quota limit.'),{status:429});};
+  await assert.rejects(make(),/quota/);
+  const [failed,ok]=host.diagnostics.list().filter(e=>e.kind==='media');
+  assert.deepEqual([ok.provider,ok.outcome,ok.code],['google','ok',undefined]);
+  assert.deepEqual([failed.outcome,failed.httpStatus,failed.code],['error',429,'RATE_LIMIT']);
+  assert.ok(!JSON.stringify(host.diagnostics.list()).includes('Test landscape')&&!JSON.stringify(host.diagnostics.list()).includes('fixture-only'));
+});
