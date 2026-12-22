@@ -79,3 +79,13 @@ test('the workflow runs every UI test (0.76) and names each stand-in CLI', () =>
   const cli = fs.readFileSync(path.join(root, 'src', 'cli.cjs'), 'utf8');
   for (const key of ['CODEX', 'CLAUDE', 'AGY', 'GROK', 'OPENCODE']) assert.ok(cli.includes("'RELAY_" + key + "_PATH'"), key + ' is an override Maxwell reads');
 });
+
+test('every action in every workflow is pinned to a full commit, and the release version must be x.y.z (0.80)', () => {
+  for (const name of fs.readdirSync(path.join(root, '.github', 'workflows')).filter(n => /\.ya?ml$/.test(n))) {
+    const text = fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
+    const refs = [...text.matchAll(/uses: ([^\s@]+)@(\S+)/g)];
+    assert.ok(refs.length, name);
+    for (const [, action, ref] of refs) assert.match(ref, /^[0-9a-f]{40}$/, name + ': ' + action + ' must be pinned to a commit, not ' + ref);
+  }
+  assert.ok(yml.includes("$v -notmatch "), "the Version step checks the version format");
+});

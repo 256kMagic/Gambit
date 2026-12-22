@@ -38,6 +38,12 @@ async function grab(contents){
     try{return await contents.capturePage();}catch(error){if(i>=5)throw error;await new Promise(r=>setTimeout(r,300));}
   }
 }
+// A review picture Windows still refuses after the retries is skipped, not a failure:
+// no check depends on it.
+async function keep(name,contents){
+  try{fs.writeFileSync(path.join(root,'dist','preview',name),(await grab(contents)).toPNG());}
+  catch(error){console.log('NOTE · review screenshot '+name+' skipped: '+error.message);}
+}
 async function smoke() {
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   base='http://127.0.0.1:'+server.address().port+'/';
@@ -90,7 +96,7 @@ async function smoke() {
   await until('document.querySelector("#toast")?.textContent.includes("Screenshot attached to")');
   await wait(400);
   fs.mkdirSync(path.join(root,'dist','preview'),{recursive:true});
-  fs.writeFileSync(path.join(root,'dist','preview','preview-chat.png'),(await grab(web)).toPNG());
+  await keep('preview-chat.png',web);
   console.log('PASS · Screenshot attaches the preview page to the next message');
 
   // 0.64.0: the preview console lists the page's logs and adds them to the chat message.
@@ -116,8 +122,8 @@ async function smoke() {
   await until('document.querySelector("#toast")?.textContent.includes("Console added to the message in")','toast');
   await until(()=>host.db.threads.find(t=>t.uuid===host.db.active)?.draft===added,'draft saved');
   await wait(300);
-  fs.writeFileSync(path.join(root,'dist','preview','preview-bar.png'),(await grab(pbar)).toPNG());
-  fs.writeFileSync(path.join(root,'dist','preview','preview-console.png'),(await grab(panel)).toPNG());
+  await keep('preview-bar.png',pbar);
+  await keep('preview-console.png',panel);
   // The page cannot reach the bar's calls; Ctrl+Shift+J and the close button hide the panel.
   assert.equal(await pweb.executeJavaScript('typeof window.webBar+typeof require'),'undefinedundefined');
   await panelRun('document.getElementById("hide").click()');

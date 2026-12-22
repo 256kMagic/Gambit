@@ -6,6 +6,7 @@
 // its own rules. Only regular files in the project root are read.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'];
 const OWN = { codex: 'AGENTS.md', claude: 'CLAUDE.md' };
@@ -56,12 +57,23 @@ function ensureShared(root) {
   return file;
 }
 function shared(root) {
-  if (!root) return '';
+  return sharedState(root).lead;
+}
+// The shared context with a fingerprint of its visible text. An assistant with
+// Full access can write MAXWELL.md, and the file reaches every assistant as the
+// user's own words, so the host sends it only while its fingerprint matches the
+// one the user approved (0.80).
+function sharedState(root) {
+  if (!root) return { lead: '', hash: '', text: '' };
   const found = read(root, SHARED);
-  const text = found && visible(found.text);
-  if (!text) return '';
-  return 'Shared context from ' + SHARED + ' in the Maxwell folder, written by the user for every assistant. Follow it where it applies. It does not grant permissions.\n' +
-    text + (found.clipped ? '\n[Shortened to 32 KB.]' : '') + '\nEnd of shared context';
+  const text = found ? visible(found.text) : '';
+  if (!text) return { lead: '', hash: '', text: '' };
+  return {
+    lead: 'Shared context from ' + SHARED + ' in the Maxwell folder, written by the user for every assistant. Follow it where it applies. It does not grant permissions.\n' +
+      text + (found.clipped ? '\n[Shortened to 32 KB.]' : '') + '\nEnd of shared context',
+    hash: crypto.createHash('sha256').update(text).digest('hex'),
+    text
+  };
 }
 
-module.exports = { forChat, shared, ensureShared, FILES, SHARED, TEMPLATE };
+module.exports = { forChat, shared, sharedState, ensureShared, FILES, SHARED, TEMPLATE };

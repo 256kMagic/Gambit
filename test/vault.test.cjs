@@ -115,3 +115,27 @@ test('without the old synchronous API, an unconverted old file is refused plainl
   const vault = await createVault({ storage: fakeStorage({ sync: false }), dir });
   assert.throws(() => vault.decryptString(Buffer.from('LEG:{}')), /older format/);
 });
+
+test('the copies kept by the 0.76 conversion are measured and can be removed, never through a link (0.80)', async t => {
+  const { oldCopies, removeOldCopies } = require('../src/vault.cjs');
+  const dir = temp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  assert.equal(oldCopies(dir), null);
+  assert.equal(removeOldCopies(dir), false);
+  fs.mkdirSync(path.join(dir, BEFORE, 'threads'), { recursive: true });
+  fs.writeFileSync(path.join(dir, BEFORE, 'relay-v1.bin'), Buffer.alloc(10));
+  fs.writeFileSync(path.join(dir, BEFORE, 'threads', 'a.bin'), Buffer.alloc(5));
+  fs.writeFileSync(path.join(dir, 'relay-v1.bin'), 'current');
+  assert.deepEqual(oldCopies(dir), { files: 2, bytes: 15 });
+  assert.equal(removeOldCopies(dir), true);
+  assert.equal(fs.existsSync(path.join(dir, BEFORE)), false);
+  assert.equal(fs.readFileSync(path.join(dir, 'relay-v1.bin'), 'utf8'), 'current', 'the current profile stays');
+  // A link in its place is refused and its target left alone.
+  const elsewhere = temp();
+  t.after(() => fs.rmSync(elsewhere, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(elsewhere, 'keep.txt'), 'x');
+  fs.symlinkSync(elsewhere, path.join(dir, BEFORE), 'junction');
+  assert.equal(oldCopies(dir), null);
+  assert.throws(() => removeOldCopies(dir), /not a plain folder/);
+  assert.equal(fs.existsSync(path.join(elsewhere, 'keep.txt')), true);
+});

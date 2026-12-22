@@ -243,6 +243,8 @@ function restore(db) {
   if (db.prefs.notifications !== undefined && typeof db.prefs.notifications !== 'boolean') delete db.prefs.notifications;
   if (db.prefs.linkTarget !== undefined && !['ask','gambit','browser'].includes(db.prefs.linkTarget)) delete db.prefs.linkTarget;
   if (db.projectChecks !== undefined && (!db.projectChecks || typeof db.projectChecks !== 'object' || Array.isArray(db.projectChecks))) delete db.projectChecks;
+  // Fingerprints of the MAXWELL.md text the user approved or kept off (0.80).
+  for (const k of ['sharedApproved', 'sharedDeclined']) if (db[k] !== undefined && !/^[a-f0-9]{64}$/.test(db[k])) delete db[k];
   if (db.projectMemory !== undefined) {
     if (!db.projectMemory || typeof db.projectMemory !== 'object' || Array.isArray(db.projectMemory)) delete db.projectMemory;
     else for (const [key, m] of Object.entries(db.projectMemory)) if (!/^[a-f0-9]{64}$/.test(key) || typeof m?.text !== 'string' || m.text.length > 6000) delete db.projectMemory[key];

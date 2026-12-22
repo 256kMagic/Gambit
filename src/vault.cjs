@@ -122,4 +122,30 @@ async function createVault({ storage, dir }) {
   };
 }
 
-module.exports = { createVault, isCurrent, profileFiles, MAGIC, KEY_FILE, BEFORE };
+// The untouched copies made by the 0.76 conversion. They keep chats and keys
+// that were deleted later, so Settings → Diagnostics can remove them (0.80).
+function oldCopies(dir) {
+  const root = path.join(dir, BEFORE);
+  const stat = fs.lstatSync(root, { throwIfNoEntry: false });
+  if (!stat?.isDirectory()) return null;
+  let files = 0, bytes = 0;
+  const walk = folder => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) { files++; bytes += fs.statSync(full).size; }
+    }
+  };
+  walk(root);
+  return { files, bytes };
+}
+function removeOldCopies(dir) {
+  const root = path.join(dir, BEFORE);
+  const stat = fs.lstatSync(root, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw Error('The old profile copies are not a plain folder. Nothing was removed.');
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  return true;
+}
+
+module.exports = { createVault, isCurrent, profileFiles, oldCopies, removeOldCopies, MAGIC, KEY_FILE, BEFORE };

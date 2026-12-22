@@ -478,6 +478,7 @@ function notices() {
   if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Maxwell updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
     (state.updated.items.length?btn('whatsNew','book','What’s new'):'')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
   if(state.updateFailed&&!state.running)html+='<div class="notice warn">'+esc(updateFailText(state.updateFailed.code))+btn('updateNow','sync','Try again')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
+  if(state.shared?.status==='pending')html+='<div class="notice warn">'+icon('note')+esc('MAXWELL.md changed since you last approved it, so assistants do not get it until you review it.')+btn('sharedReview','eye','Review')+'</div>';
   if(state.update&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Maxwell '+state.update.version+' is available.')+btn('updateNow','up','Update now')+btn('updates','','Details')+'</div>';
   $('#notices').innerHTML=html;
 }
@@ -1048,7 +1049,7 @@ function updateFailText(code){
 function preferences() {
   const p=state.prefs, capValue=p.contextCap||64000;
   // Other settings pages sit in a row at the top (0.75): five footer buttons did not fit.
-  modal('Settings',`<p class="maxwellHome">Maxwell folder: <b>${esc(state.maxwellRoot||'Documents\\Maxwell')}</b>. Projects and chats without a project work here, and <b>MAXWELL.md</b> in it is shared context every assistant gets at the start of a conversation. ${btn('maxwellFolder','folder','Open folder','link')} ${btn('maxwellShared','note','Edit MAXWELL.md','link')}</p><div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
+  modal('Settings',`<p class="maxwellHome">Maxwell folder: <b>${esc(state.maxwellRoot||'Documents\\Maxwell')}</b>. Projects and chats without a project work here, and <b>MAXWELL.md</b> in it is shared context every assistant gets at the start of a conversation. ${btn('maxwellFolder','folder','Open folder','link')} ${btn('maxwellShared','note','Edit MAXWELL.md','link')} ${state.shared?.status==='pending'?btn('sharedReview','eye','Review the changed MAXWELL.md','link'):state.shared?.status==='approved'?'<small>In use.</small>':state.shared?.status==='declined'?btn('sharedReview','eye','Kept off · review','link'):''}</p><div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
     <label>Handoff context limit<select id="contextCap">
       <option value="64000" ${capValue===64000?'selected':''}>Standard · 64,000 characters (~16k tokens)</option>
       <option value="128000" ${capValue===128000?'selected':''}>Extended · 128,000 characters (~32k tokens)</option>
@@ -1122,7 +1123,9 @@ async function showDiagnostics() {
   const crashTable=crashes.length?'<h3>Errors and crashes</h3><table class="diagTable"><thead><tr><th>When</th><th>Where</th><th>Error</th><th>Version</th></tr></thead><tbody>'+
     crashes.map(r=>'<tr><td>'+esc(stamp(r.at))+'</td><td>'+esc(({main:'App',promise:'App',renderer:'Window',child:'Helper',unresponsive:'Window'})[r.kind]||r.kind)+'</td><td class="ell" title="'+esc((r.where||[]).join(' ← '))+'">'+esc(r.name+(r.code?' '+r.code:'')+': '+r.message)+'</td><td>'+esc(r.version||'')+'</td></tr>').join('')+'</tbody></table>'+
     '<p>Saved beside your profile with paths, addresses and user names removed. Clear removes them.</p>':'';
-  modal('Local diagnostics','<p>Memory-only session telemetry for troubleshooting. Prompts, replies, API keys, file paths and tool arguments are never recorded.</p>'+table+crashTable,
+  const old=lastDiagnostics.oldCopies;
+  const oldNote=old?'<h3>Old profile copies</h3><p>When Maxwell 0.76 moved your profile to its new key it kept the earlier files, untouched, in <b>Profile before 0.76</b> ('+old.files+' files, '+pictureSize(old.bytes)+'). They still hold chats and keys you deleted since. Remove them once Maxwell has been working well for you.</p>'+btn('oldProfileRemove','trash','Remove old copies','outline'):'';
+  modal('Local diagnostics','<p>Memory-only session telemetry for troubleshooting. Prompts, replies, API keys, file paths and tool arguments are never recorded.</p>'+table+crashTable+oldNote,
     (rows.length||crashes.length?btn('clearDiagnostics','trash','Clear','outline')+btn('copyDiagnostics','copy','Copy summary','outline'):'')+btn('dismiss','','Done','primary'),true);
 }
 function choose() {
@@ -1312,7 +1315,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','maxwellFolder','maxwellShared','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
@@ -1456,8 +1459,23 @@ async function act(op,arg='') {
     case 'branchCreate':case 'branchMerge':case 'branchKeep':case 'branchDiscard':case 'branchDiscardConfirm': return branchUI.act(op);
     case 'spendSave': return spendUI.save();
     case 'diagnostics': return showDiagnostics();
+    case 'oldProfileRemove':
+      return modal('Remove old profile copies?','<p>This removes <b>Profile before 0.76</b>, the copies kept when Maxwell 0.76 converted your profile. Your current profile, chats and keys are not affected. This cannot be undone.</p>',
+        btn('diagnostics','','Cancel','outline')+btn('oldProfileRemoveNow','trash','Remove for good','danger'));
+    case 'oldProfileRemoveNow':
+      await call('oldProfileRemove');say('Old profile copies removed');return showDiagnostics();
     case 'maxwellFolder': await call('maxwellFolder'); return say('Opened the Maxwell folder');
-    case 'maxwellShared': await call('maxwellShared'); return say('Opened MAXWELL.md. Save it, and the next conversations include it.');
+    case 'maxwellShared': await call('maxwellShared'); return say('Opened MAXWELL.md. Save it, then approve it when Maxwell asks, and the next conversations include it.');
+    case 'sharedReview':{
+      // Assistants with Full access can write MAXWELL.md; it is sent only as the user approved it.
+      const sh=state.shared;
+      if(!sh||!sh.hash)return say(sh?.status==='approved'?'MAXWELL.md is approved and in use.':'MAXWELL.md has no shared text yet.');
+      return modal('Review MAXWELL.md','<p>This text goes to every assistant at the start of each conversation, as your own words. Approve it only if you wrote it or agree with it. An assistant with Full access can change this file.</p><pre class="sharedText">'+esc(sh.text)+(sh.clipped?' …':'')+'</pre>',
+        btn('maxwellShared','note','Edit','outline')+btn('sharedOff','close','Keep it off','outline')+btn('sharedUse','check','Use it','primary','',sh.hash));
+    }
+    case 'sharedUse':case 'sharedOff':
+      state=await call('sharedApprove',{hash:state.shared?.hash,use:op==='sharedUse'});closeDialog();notices();
+      return say(op==='sharedUse'?'MAXWELL.md approved. The next conversations include it.':'MAXWELL.md kept off. Maxwell asks again when it changes.');
     // The composer's Swarm button (0.74): the message becomes the swarm's goal, as with /swarm <goal>.
     case 'composeSwarm': {
       const goal=swarmActive()?'':box.value.trim();

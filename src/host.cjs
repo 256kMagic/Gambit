@@ -278,6 +278,18 @@ class Host {
   }
   projectContext() {return workspace.context(this);}
   beforeColabCall(name,key){colabUsage.reserve(this,name,Date.now(),key);}
+  // MAXWELL.md as the window shows it: in use, waiting for review, or kept off.
+  // Re-read only when the file's size or time changes.
+  sharedView() {
+    const file=require('node:path').join(workspace.root(this)||'',instructions.SHARED);
+    const stat=require('node:fs').statSync(file,{throwIfNoEntry:false});
+    const stamp=stat?stat.size+':'+stat.mtimeMs:'';
+    if(this.sharedCache?.stamp!==stamp)this.sharedCache={stamp,state:stat?instructions.sharedState(workspace.root(this)):{hash:'',text:''}};
+    const {hash,text}=this.sharedCache.state;
+    if(!hash)return {status:'empty'};
+    if(hash===this.db.sharedApproved)return {status:'approved'};
+    return {status:hash===this.db.sharedDeclined?'declined':'pending',hash,text:text.slice(0,12000),clipped:text.length>12000};
+  }
   view() {
     const { prefs, threads, secrets } = this.db;
     const active=this.db.active, job=this.jobs.get(active);
@@ -309,7 +321,7 @@ class Host {
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
     // The Create downloads folder's name (0.74): Maxwell, or an existing Gambit folder kept from before.
     const mediaFolder = this.mediaDir ? path.basename(this.mediaDir) : 'Maxwell';
-    return { ...workspace.view(this),version,prefs, configs, mediaFolder, maxwellRoot: workspace.root(this), list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
+    return { ...workspace.view(this),version,prefs, configs, mediaFolder, maxwellRoot: workspace.root(this), shared: this.sharedView(), list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null, updateFailed:this.updateFailed||null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
@@ -379,7 +391,12 @@ class Host {
     // the project instruction file it would not read itself.
     const lead=[];
     // Shared context (0.79): MAXWELL.md in the Maxwell folder, for every assistant.
-    if(!contextOnly&&!report.native?.resume){const common=instructions.shared(workspace.root(this));if(common){lead.push(common);report.shared=true;}}
+    // Sent only as the user approved it: a changed file waits for review (0.80).
+    if(!contextOnly&&!report.native?.resume){
+      const common=instructions.sharedState(workspace.root(this));
+      if(common.lead&&common.hash===this.db.sharedApproved){lead.push(common.lead);report.shared=true;}
+      else if(common.lead)report.sharedPending=true;
+    }
     if(report.projectTools)lead.push(projectTools.NOTE(report.projectTools));
     if(!contextOnly&&chat.folder&&!report.native?.resume){
       const rules=instructions.forChat(this.workFolder(chat)||chat.folder,chat.id,!!report.projectTools);
@@ -886,7 +903,8 @@ class Host {
         } });
       return this.updateView();
     }
-    if (op === 'diagnostics') return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir) };
+    if (op === 'diagnostics') return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir), oldCopies: require('./vault.cjs').oldCopies(this.dir) };
+    if (op === 'oldProfileRemove') { require('./vault.cjs').removeOldCopies(this.dir); return { version, entries: this.diagnostics.list(), crashes: crashLog.list(this.dir), oldCopies: null }; }
     if (op === 'liveChecks') return liveChecks.list(this.dir);
     if (op === 'liveCheckRecord') return liveChecks.record(this.dir, String(data?.check || ''), String(data?.result || ''), String(data?.note || '').slice(0, 300), version);
     if (op === 'liveChecksReport') return liveChecks.report(this.dir, version);
@@ -936,7 +954,7 @@ class Host {
     // keep working. Settings also work during a swarm, plan or media job.
     const waits=['switch','selection','delete','folder','edits','agentOptions','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
-    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
     if (op === 'queue' || op === 'queueClear' || op === 'interrupt') return this.followUp(op, data);
@@ -1193,6 +1211,14 @@ class Host {
           case 'scheduleSave': this.scheduler.save(data); break;
           case 'projectCheck': projectChecks.save(this, chat, data); break;
           case 'inboxRead': for (const t of db.threads) delete t.unread; break;
+          case 'sharedApprove': {
+            // Approve or keep off exactly the MAXWELL.md text the user reviewed.
+            const now=instructions.sharedState(workspace.root(this));
+            check(now.hash&&data.hash===now.hash,'MAXWELL.md changed again. Review it once more.');
+            if(data.use===true){db.sharedApproved=now.hash;delete db.sharedDeclined;}
+            else{db.sharedDeclined=now.hash;if(db.sharedApproved===now.hash)delete db.sharedApproved;}
+            break;
+          }
           case 'linkTarget': check(['ask','gambit','browser'].includes(data.target), 'Choose where links open.'); db.prefs.linkTarget = data.target; break;
           case 'compactClear': check(data.uuid === chat.uuid, 'Chat changed.'); delete chat.summary; break;
           case 'scheduleDelete': this.scheduler.remove(data.task); break;
