@@ -65,7 +65,8 @@ function status(id) {
 }
 function assistantList() {
   // OpenCode is optional: listed once installed, not as a setup prompt.
-  return all.filter((id,n)=>n<4 || id==='opencode'&&state.connections[id]?.available || state.chat.id===id || state.connections[id].saved || state.connections[id].env || state.usage[id].used);
+  // Nyquest and Local model stay listed after Grok and OpenCode shifted them past n < 4.
+  return all.filter((id,n)=>n<4 || id==='nyquest' || id==='local' || id==='opencode'&&state.connections[id]?.available || state.chat.id===id || state.connections[id].saved || state.connections[id].env || state.usage[id].used);
 }
 function pickAlternative() {
   return assistantList().filter(id=>id!==state.chat.id && possible(id) && !state.usage[id].warning && (id!=='local'||state.usage[id].used))
