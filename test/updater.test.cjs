@@ -246,3 +246,20 @@ test('from 0.63.0 a release with all three Setup names uses the Maxwell one', as
   assert.equal(found.name, 'Maxwell-Setup-0.63.0-x64.exe');
   assert.equal(found.version, '0.63.0');
 });
+
+test('a saved former repository moves to the current one once, with its unused folder (0.78)', () => {
+  const { moveFormerRepo, settings, DEFAULT_REPO } = require('../src/updater.cjs');
+  const prefs = { update: { source: 'github', repo: '256kMagic/Gambit', folder: 'C:/x/Gambit/dist/release', auto: true } };
+  assert.equal(moveFormerRepo(prefs), true);
+  assert.deepEqual(prefs.update, { source: 'github', repo: DEFAULT_REPO, auto: true });
+  assert.equal(settings(prefs).repo, 'Nyquest-ai/nyquest-maxwell');
+  assert.equal(moveFormerRepo(prefs), false, 'only once');
+  // A folder in use, another repository or no saved setting stay as they are.
+  const folder = { update: { source: 'folder', repo: '256kmagic/gambit', folder: 'D:/share' } };
+  moveFormerRepo(folder);
+  assert.deepEqual(folder.update, { source: 'folder', repo: DEFAULT_REPO, folder: 'D:/share' });
+  const fork = { update: { source: 'github', repo: 'someone/maxwell-fork' } };
+  assert.equal(moveFormerRepo(fork), false);
+  assert.equal(fork.update.repo, 'someone/maxwell-fork');
+  assert.equal(moveFormerRepo({}), false);
+});

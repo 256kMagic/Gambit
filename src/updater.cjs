@@ -19,6 +19,17 @@ const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const TOKEN = /^(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})$/;
 const MAX_SETUP = 512 * 1024 * 1024;
 const DEFAULT_REPO = 'Nyquest-ai/nyquest-maxwell';
+// Where Maxwell's releases lived before (0.78). GitHub redirects these today, but
+// a redirect stops if someone creates a repository with the old name, so a saved
+// old name moves to the current repository once, with the unused folder it kept.
+const FORMER_REPOS = ['256kmagic/gambit'];
+function moveFormerRepo(prefs) {
+  const u = prefs?.update;
+  if (!u || typeof u.repo !== 'string' || !FORMER_REPOS.includes(u.repo.toLowerCase())) return false;
+  u.repo = DEFAULT_REPO;
+  if (u.source !== 'folder') delete u.folder;
+  return true;
+}
 
 function parse(version) {
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version));
@@ -245,4 +256,4 @@ function copyKind(exe = process.execPath, env = process.env) {
   return installed.includes(path.resolve(exe).toLowerCase()) ? 'installed' : 'portable';
 }
 
-module.exports = { updateResult, copyKind, compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };
+module.exports = { moveFormerRepo, FORMER_REPOS, updateResult, copyKind, compare, checksum, settings, checkSettings, check, download, launchInstaller, versionOf, TOKEN, REPO, DEFAULT_REPO };

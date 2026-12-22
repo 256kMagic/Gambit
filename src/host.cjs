@@ -128,6 +128,7 @@ class Host {
     this.tasks = new RemoteTasks(this);
     this.remote.onMessage = text => this.tasks.message(text);
     // Say once that Maxwell was updated, however it was installed. A new profile is not an update.
+    updater.moveFormerRepo(this.db.prefs);
     const previous = this.db.prefs.lastVersion;
     if (previous !== version) {
       if (previous || this.db.threads.some(t => t.turns.length)) this.updated = { from: previous || '', version };
