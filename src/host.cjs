@@ -113,6 +113,8 @@ class Host {
     // Pictures for each chat's next message. Memory only, never saved.
     this.images = new Map();
     this.exclusive = null;
+    // The running swarm (0.81): { chat, controller, ids, folder }. Only its chat waits.
+    this.swarming = null;
     this.foreground = false;
     this.models = {};
     this.catalogs = {};
@@ -139,14 +141,17 @@ class Host {
     this.save();
     this.remote.listen();
   }
-  // A normal reply belongs to its chat. Planning, media and swarm have
+  // A normal reply and a swarm belong to their chat. Planning and media have
   // their own foreground workflows, independent of other chats' replies.
-  get active() { return this.exclusive || this.jobs.get(this.db.active)?.controller || null; }
+  get active() { return this.exclusive || this.jobs.get(this.db.active)?.controller || (this.swarming?.chat === this.db.active ? this.swarming.controller : null); }
   set active(controller) { this.exclusive = controller; }
-  get workingCount() { return this.jobs.size + Number(!!this.exclusive) + (this.scheduler?.running.size || 0); }
+  get workingCount() { return this.jobs.size + Number(!!this.exclusive) + Number(!!this.swarming) + (this.scheduler?.running.size || 0); }
   get edits(){return workspace.access(this).accessLevel!=='read';}
+  // A chat is busy while it replies or runs a swarm.
+  busy(uuid) { return this.jobs.has(uuid) || this.swarming?.chat === uuid; }
   stopAll() {
     this.exclusive?.abort();
+    this.swarming?.controller.abort();
     for(const job of this.jobs.values())job.controller.abort();
     this.scheduler?.stopAll();
     this.remote?.stopAll();
@@ -295,7 +300,7 @@ class Host {
     const active=this.db.active, job=this.jobs.get(active);
     const list = threads.map(({ uuid, title, updated, id, starred, unread, failure }) => ({
       uuid, title, updated, id, starred, unread:!!unread && uuid!==active, failed:!!failure,
-      running:this.jobs.has(uuid), needsReview:!!this.extensions.reviewFor?.(uuid)
+      running:this.busy(uuid), needsReview:!!this.extensions.reviewFor?.(uuid)
     }));
     const connections = {}, configs={};
     for (const id of providers) {
@@ -818,7 +823,7 @@ class Host {
   async branchCommand(op, data) {
     const chat = current(this.db);
     check(data.uuid === chat.uuid, 'Chat changed.');
-    check(!this.exclusive && !this.lock && !this.jobs.has(chat.uuid), 'Finish or stop the current request first.');
+    check(!this.exclusive && !this.swarming && !this.lock && !this.jobs.has(chat.uuid), 'Finish or stop the current request first.');
     check(chat.folder, 'Choose a project folder first.');
     const busy = root => [...this.jobs.values()].some(j => j.editing && (j.editing.startsWith(path.resolve(root).toLowerCase())));
     return this.runForeground(async () => {
@@ -861,6 +866,7 @@ class Host {
       const uuid=data.uuid??chat.uuid;
       const job=this.jobs.get(uuid);
       if(job && (data.request===undefined||job.request===data.request))job.controller.abort();
+      else if(this.swarming && uuid===this.swarming.chat && data.request===undefined)this.swarming.controller.abort();
       else if(uuid===chat.uuid && data.request===undefined)this.exclusive?.abort();
       return;
     }
@@ -957,12 +963,13 @@ class Host {
     const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
+    check(!(waits.includes(op)&&this.swarming?.chat===chat.uuid), 'This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
     if (op === 'queue' || op === 'queueClear' || op === 'interrupt') return this.followUp(op, data);
     // Per-project memory: read or replace the notes for the open chat's folder.
     if (op === 'projectMemory') { const m = workspace.memory(this.db, chat); check(m.key, 'Choose a project folder first.'); return { text: m.text, name: m.name, updated: m.updated, limit: workspace.MEMORY_LIMIT }; }
     if (op === 'swarmPrefs') { const saved = swarm.savePrefs(this, data); this.save(); return saved; }
     if (op === 'projectMemorySave') { check(data?.uuid === chat.uuid, 'Chat changed.'); workspace.saveMemory(this.db, chat, data.text); this.save(); return this.view(); }
-    if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id),
+    if(['config','login'].includes(op))check(![...this.jobs.values()].some(j=>j.id===id)&&!this.swarming?.ids.includes(id),
       'Wait for replies from '+labels[id]+' before changing this connection.');
     if(op==='checkChat')return require('./chat-check.cjs').checkChat(this,data);
     if (op === 'checkFixText') { const t = current(this.db).turns.at(-1)?.check; check(t && !t.ok, 'The last reply has no failed check.'); return { text: projectChecks.fixPrompt(t) }; }
@@ -1093,7 +1100,8 @@ class Host {
       check(data.file === undefined || (typeof data.file === 'string' && data.file.length <= 1024), 'Invalid file.');
       check(data.hunk === undefined || (Number.isInteger(data.hunk) && data.file !== undefined), 'Invalid change.');
       // Never write while an agent or a team could still be editing this folder.
-      const busy = this.exclusive || [...this.jobs.values()].some(j => j.folder && path.resolve(j.folder).toLowerCase() === path.resolve(cp.folder).toLowerCase());
+      const same = folder => !!folder && path.resolve(folder).toLowerCase() === path.resolve(cp.folder).toLowerCase();
+      const busy = this.exclusive || same(this.swarming?.folder) || [...this.jobs.values()].some(j => same(j.folder));
       check(!busy, 'Wait for the running reply in this folder to finish before undoing changes.');
       if (op === 'checkpointCommit') {
         check(!cp.committed, 'These changes are already committed.');

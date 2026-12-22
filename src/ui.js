@@ -119,7 +119,7 @@ function resize() {
 }
 function saveDraft() {
   clearTimeout(timer);
-  if(!state || (state.running&&(state.exclusive||swarmActive())) || state.chat.draft===box.value) return writing;
+  if(!state || (state.running&&(state.exclusive||swarmHere())) || state.chat.draft===box.value) return writing;
   const data={uuid:state.chat.uuid, text:box.value};
   state.chat.draft=data.text;
   writing=writing.then(()=>call('draft',data)).catch(e=>{if(state.chat.uuid===data.uuid)state.chat.draft=null;say(e.message);});
@@ -300,7 +300,7 @@ function bar(value) {
 function providerRow(id) {
   const u=state.usage[id], active=state.chat.id===id;
   const useQuota=u.peak && (u.peak.usedPercent>=u.ratio || u.ratio<state.prefs.threshold);
-  const parallel=state.running&&!state.exclusive&&!swarmActive();
+  const parallel=state.running&&!state.exclusive;
   return '<div class="provider-block">'+btn('switch','',`<span class="logobg">${logo(id,25)}</span><span class="line"><strong>${metalabel(id)}</strong><small class="${possible(id)?'available':''}">${esc(status(id))}</small></span>
     ${parallel?icon('plus',16):active?icon('check',16):''}<span class="meter">${bar(useQuota?u.peak.usedPercent:u.ratio)}<small class="ell">${esc(useQuota? u.peak.usedPercent+'% · '+u.peak.label:u.used+' / '+u.budget+' today')}</small></span>`,
     'provider '+(active?'on ':'')+(parallel?'parallel ':'')+(u.warning?'hot':''),(parallel?'New chat with ':'Switch to ')+metalabel(id),id)+mini('library','grid','Browse '+metalabel(id)+' tools',id)+'</div>';
@@ -308,7 +308,7 @@ function providerRow(id) {
 function inspector() {
   const {chat:c}=state;
   const rows=assistantList(),ready=rows.filter(id=>state.connections[id].available||c.id===id),setup=rows.length-ready.length;
-  $('#inspector').innerHTML=`<section><div class="sectionhead"><h3>${state.running&&!state.exclusive&&!swarmActive()?'Start another chat':'Assistants'}</h3>${mini('connect','settings','Manage connections')}</div>
+  $('#inspector').innerHTML=`<section><div class="sectionhead"><h3>${state.running&&!state.exclusive?'Start another chat':'Assistants'}</h3>${mini('connect','settings','Manage connections')}</div>
     <div class="providers">${ready.map(providerRow).join('')}
     <div class="provider-block">${btn('openChatGPT','',logo('chatgpt',25)+'<span class="line"><strong>ChatGPT</strong><small>Web app</small></span>','provider website','Open ChatGPT in a separate website session')+mini('library','grid','Browse ChatGPT tools','chatgpt')}</div></div>
     ${setup?btn('connect','plug','Set up '+setup+' more assistant'+(setup===1?'':'s'),'link'):''}
@@ -407,7 +407,7 @@ function accessDialog(c){
 }
 function composer() {
   const c=state.chat, id=c.id, running=state.running;
-  const followUp=running&&!state.exclusive&&!swarmActive();
+  const followUp=running&&!state.exclusive&&!swarmHere();
   box.placeholder=followUp?'Add to this, or change direction…':'Message '+metalabel(id)+'…';
   box.disabled=running&&!followUp;
   drawSelectors();
@@ -470,7 +470,8 @@ function notices() {
       html+=`<div class="notice">${icon('hand')} ${metalabel(c.id)} will catch up on ${n} turn${n===1?'':'s'} when you send.${btn('preview','eye','Review')}</div>`;
     }
   }
-  if(swarmActive())html='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running</span>'+btn('swarm','','View tasks')+'</div>';
+  if(swarmHere())html='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running</span>'+btn('swarm','','View tasks')+'</div>';
+  else if(swarmActive())html+='<div class="notice">'+icon('swarm')+'<span class="swarm-progress">Swarm running in another chat</span>'+btn('swarm','','View tasks')+'</div>';
   if(c.interrupt)html+='<div class="notice">'+icon('hand')+'<span>Stopping '+esc(metalabel(c.id))+'. Your update sends next, with what it had done.</span></div>';
   else if(c.queued)html+='<div class="notice">'+icon('clock')+'<span class="ell">Sends after this reply: '+esc(c.queued.text.replace(/\s+/g,' ').slice(0,140))+'</span>'+btn('queueClear','edit','Edit')+'</div>';
   html+=compareUI.notice();
@@ -1307,7 +1308,8 @@ async function act(op,arg='') {
     draw(r.view);box.value=(box.value.trim()?box.value+'\n\n':'')+r.text;resize();box.focus();
     return saveDraft();
   }
-  const parallel=state.running&&!state.exclusive&&!swarmActive();
+  // A busy chat (a reply or, since 0.81, a swarm) keeps other chats working.
+  const parallel=state.running&&!state.exclusive;
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
@@ -1318,6 +1320,7 @@ async function act(op,arg='') {
     'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
+  if(swarmHere()&&[...waits,'send','confirm','queueSend','interrupt','retry'].includes(op))throw Error('This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
   if(state.running&&!parallel&&!appWide.includes(op))throw Error('Finish or stop the current request first. Settings and themes still work.');
   const c=state.chat, id=c.id;
@@ -1735,7 +1738,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();invoke('library');return;}
   if(e.ctrlKey&&!e.shiftKey&&e.code==='Backquote'){e.preventDefault();invoke('powershell');return;}
   if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'palette':'new');}
-  if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke(state?.running&&!state.exclusive&&!swarmActive()?'queueSend':'send');}
+  if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke(state?.running&&!state.exclusive&&!swarmHere()?'queueSend':'send');}
 });
 box.addEventListener('input',()=>{clearTimeout(timer);resize();timer=setTimeout(saveDraft,600);});
 box.addEventListener('blur',saveDraft);

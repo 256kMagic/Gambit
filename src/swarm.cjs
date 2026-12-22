@@ -249,12 +249,24 @@ function reports(record, limit, includeTasks = false) {
   return sections.map(part => part.heading + part.text).join('\n\n');
 }
 
+// A running team belongs to the chat it started in (0.81), like a reply:
+// only that chat waits, and other chats keep working. It is claimed before
+// the first await so a second swarm cannot start while branches are created.
 async function run(host, input) {
-  check(!host.active && !host.lock, 'Finish or stop the current request first.');
+  check(!host.active && !host.swarming && !host.lock, 'Finish or stop the current request first.');
+  const team = { chat: current(host.db).uuid, controller: new AbortController(), ids: [], folder: '' };
+  host.swarming = team;
+  try { await launch(host, input, team); }
+  finally { if (host.swarming === team) host.swarming = null; }
+  return host.view();
+}
+
+async function launch(host, input, team) {
   const { review, chat, context, space, writing } = prepare(host, input);
   check(input.signature === review.signature, 'The Swarm changed. Preview again before starting.');
   const { goal, project, lead, write, inspect, includeChat, includeFiles, branches } = review;
   const ids = review.workers.map(w => w.id);
+  Object.assign(team, { ids, folder: context.source || '' });
   const db = host.db;
   const uuid = randomUUID();
   const options = new Map(review.workers.map(({id, model, effort}) => [id, {...host.options(id), model, effort}]));
@@ -278,7 +290,7 @@ async function run(host, input) {
     for (const wt of trees.values()) await worktrees.remove(wt, { deleteBranch: true, force: true }).catch(() => {});
     throw error;
   }
-  const controller = new AbortController();
+  const controller = team.controller;
   const members = new Map(ids.map(id => [id, new AbortController()]));
   const record = {
     uuid, chatId:chat.uuid, project:runProject, ...(!project && { store:true, folder:context.source || '' }), source:context.source || '', goal, write, inspect, includeChat, includeFiles, lead, ...(branches && { branches:true }),
@@ -313,8 +325,21 @@ async function run(host, input) {
       if (worker) worker.reportError = record.error;
     }
   }
+  // Other chats keep working during the run, and a failed command restores a
+  // copy of the profile. Put this run's record and usage back before saving.
+  const reserved = [];
+  function attach() {
+    const now = host.db;
+    now.swarms ??= [];
+    const i = now.swarms.findIndex(r => r.uuid === uuid);
+    if (i < 0) now.swarms = pruneSwarms([record, ...now.swarms]); else now.swarms[i] = record;
+    for (const entry of reserved) {
+      const k = now.usage.findIndex(e => e.request === entry.request);
+      if (k < 0) now.usage.push(entry); else now.usage[k] = entry;
+    }
+  }
   function checkpoint() {
-    try { host.save(); }
+    try { attach(); host.save(); }
     catch {
       record.error = 'Could not save Swarm progress. Check your local profile and provider usage.';
       controller.abort();
@@ -386,6 +411,7 @@ async function run(host, input) {
   // profile write must never leave an untracked or automatically replayed send.
   const previous = { swarms:db.swarms, usage:db.usage };
   const entries = record.workers.map(reserve);
+  reserved.push(...entries);
   db.swarms = pruneSwarms([record, ...(db.swarms || [])]);
   db.usage = [...db.usage.filter(e => e.at >= record.started - retention), ...entries];
   try { host.save(); }
@@ -395,7 +421,6 @@ async function run(host, input) {
     throw error;
   }
   active.set(host, { controller, members });
-  host.active = controller;
   try {
     await Promise.all(record.workers.map((w, i) => dispatch(w, review.workers[i].prompt, entries[i])));
     const successful = record.workers.filter(w => w.status === 'done');
@@ -406,10 +431,14 @@ async function run(host, input) {
       if (!controller.signal.aborted && members.has(lead) && !members.get(lead).signal.aborted) {
         record.status = 'synthesizing';
         const entry = reserve(worker);
-        db.usage.push(entry);
+        reserved.push(entry);
         checkpoint();
         if (!controller.signal.aborted) await dispatch(worker, review.leadPrompt + reports(record, space - Math.min(space / 2, changes.length)) + changes, entry);
-        else { db.usage.pop(); worker.status = 'cancelled'; }
+        else {
+          reserved.pop();
+          host.db.usage = host.db.usage.filter(e => e !== entry);
+          worker.status = 'cancelled';
+        }
       } else {
         worker.status = 'cancelled';
         worker.error = 'Skipped because the run or lead stopped before synthesis.';
@@ -434,18 +463,19 @@ async function run(host, input) {
       // Branches waiting for review are normal output, not an unfinished task.
       : !successful.length ? 'failed' : unfinished || record.error ? 'partial' : 'done';
     record.ended = Date.now();
-    if (successful.length) {
-      chat.turns.push({ id:'gambit', swarm:uuid, at:record.started, question:goal, answer });
-      chat.updated = record.ended;
-      if (chat.title === 'New chat') chat.title = goal.replace(/\s+/g, ' ').slice(0, 65).toWellFormed();
+    attach();
+    const target = host.db.threads.find(t => t.uuid === chat.uuid);
+    if (successful.length && target) {
+      target.turns.push({ id:'gambit', swarm:uuid, at:record.started, question:goal, answer });
+      target.updated = record.ended;
+      if (target.title === 'New chat') target.title = goal.replace(/\s+/g, ' ').slice(0, 65).toWellFormed();
+      if (target.uuid !== host.db.active) target.unread = true;
     }
     host.save();
     publish();
   } finally {
     active.delete(host);
-    host.active = null;
   }
-  return host.view();
 }
 
 function branchRecord(host, runId, id) {
@@ -492,7 +522,7 @@ async function branchCheck(host, { runId, worker: id, command }) {
 async function branchMerge(host, { runId, worker: id, message }) {
   const { record, worker } = branchRecord(host, runId, id);
   check(!worker.branch.removed, 'This branch folder was removed.');
-  check(!host.exclusive && ![...host.jobs.values()].some(j => j.editing && j.editing.startsWith(worker.branch.root.toLowerCase())),
+  check(!host.exclusive && !host.swarming && ![...host.jobs.values()].some(j => j.editing && j.editing.startsWith(worker.branch.root.toLowerCase())),
     'Wait for replies editing this project to finish before merging.');
   const result = await worktrees.merge(worker.branch, { message: typeof message === 'string' && message.trim() ? message : 'Swarm: ' + labels[id] + ' · ' + record.goal.slice(0, 80) });
   if (result.merged) { worker.branch.merged = { hash: result.hash, into: result.into, at: Date.now() }; host.save(); }

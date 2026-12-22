@@ -43,7 +43,7 @@ function title(task, id) {
 async function start(host, data) {
   const db = host.db, chat = current(db);
   check(data?.uuid === chat.uuid, 'Chat changed. Open Compare again.');
-  check(!host.exclusive && !host.lock, 'Finish the current request first.');
+  check(!host.exclusive && !host.swarming && !host.lock, 'Finish the current request first.');
   check(chat.folder, 'Choose a project folder first.');
   const task = typeof data.task === 'string' ? data.task.trim() : '';
   check(task && task.length <= 32000 && task.isWellFormed() && !task.includes('\0'), 'Enter a task of up to 32,000 characters.');
@@ -155,7 +155,7 @@ async function keep(host, data) {
   const chosen = list.find(t => t.uuid === data.uuid);
   check(chosen?.worktree, 'Choose a result that still has its branch.');
   check(list.every(t => !host.jobs.has(t.uuid) && !t.pending), 'Wait for every assistant to finish first.');
-  check(!host.exclusive && !host.lock, 'Finish the current request first.');
+  check(!host.exclusive && !host.swarming && !host.lock, 'Finish the current request first.');
   const busy = [...host.jobs.values()].some(j => j.editing && j.editing.startsWith(chosen.worktree.root.toLowerCase()));
   check(!busy, 'Wait for replies editing this project to finish before merging.');
   return host.runForeground(async () => {

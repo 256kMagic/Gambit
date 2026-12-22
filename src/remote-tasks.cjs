@@ -112,7 +112,7 @@ class RemoteTasks {
   }
   async task(text, fresh) {
     const host = this.host;
-    if (host.exclusive) return this.say('Maxwell is running a Swarm, plan or media job. Try again when it finishes.');
+    if (host.exclusive || host.swarming) return this.say('Maxwell is running a Swarm, plan or media job. Try again when it finishes.');
     let chat = fresh ? null : this.chat();
     if (this.busy(chat)) return this.say('Still working on the last task. Send /stop to stop it, or wait for the reply.');
     if (!chat) chat = this.create(text, null);

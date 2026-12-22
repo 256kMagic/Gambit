@@ -146,7 +146,7 @@ test('parallel dispatch isolates writes, waits for everyone, then makes exactly 
   assert.equal(calls.length,3);
   const record = host.view().swarms[0];
   assert.equal(host.view().running,true);
-  await assert.rejects(cmd('switch',{id:'claude'}), /finish or stop/i);
+  await assert.rejects(cmd('switch',{id:'claude'}), /running a swarm/i);
   await assert.rejects(cmd('swarmStart',input), /finish or stop/i);
   for (const [i,job] of calls.entries()) {
     assert.equal(job.prompt,checked.workers[i].prompt);
@@ -203,6 +203,69 @@ test('parallel dispatch isolates writes, waits for everyone, then makes exactly 
   fs.writeFileSync(path.join(folder,'claude.md'),'Changed report');
   await assert.rejects(cmd('swarmPublish',{runId:record.uuid,worker:'claude'}));
   assert(!fs.existsSync(path.join(dir,'Deliverables',record.uuid,'claude')));
+});
+
+test('a running swarm holds only its chat: other chats open and send, and the run survives a profile rollback', async t => {
+  const { host, cmd, calls, controls, start, input, open } = await fixture(t);
+  const hold = Promise.withResolvers();
+  controls.reply = async ({id, prompt}) => {
+    if (prompt.includes('Hello from the other chat')) return {text:'Other chat answer', usage:{input:1, output:1}};
+    await hold.promise;
+    return {text:id + ' answer', usage:{input:2, output:1}};
+  };
+  const swarmChat = host.view().chat.uuid;
+  const pending = start();
+  assert.equal(calls.length,3);
+  assert.equal(host.swarming.chat,swarmChat);
+  assert.deepEqual(host.swarming.ids,['codex','claude','nyquest']);
+  // The swarm's own chat waits for changes, sends and a second swarm.
+  assert.equal(host.view().running,true);
+  for (const op of ['switch','folder','delete']) await assert.rejects(cmd(op,{id:'codex'}), /running a swarm/i);
+  await assert.rejects(cmd('send',{text:'More',signature:host.preview('More').signature}), /finish or stop/i);
+  await assert.rejects(cmd('config',{id:'nyquest',key:'replacement',model:'',budget:2}), /wait for replies/i);
+  // Another chat opens, sends and gets its reply while the team works.
+  let view = await cmd('new');
+  const other = view.chat.uuid;
+  assert.equal(view.running,false);
+  assert.equal(view.list.find(c => c.uuid === swarmChat).running,true);
+  await assert.rejects(cmd('swarmStart',{...input,signature:swarm.preview(host,input).signature}), /finish or stop/i);
+  const text = 'Hello from the other chat';
+  view = await cmd('send',{text,signature:host.preview(text).signature});
+  assert.equal(view.chat.uuid,other);
+  assert.equal(view.chat.turns.at(-1).answer,'Other chat answer');
+  // A failed command restores a copy of the profile; the run must stay attached to it.
+  const live = host.db;
+  await assert.rejects(cmd('open',{uuid:'missing'}));
+  assert.notEqual(host.db,live);
+  // Stop without a chat stops nothing here; this chat has no reply running.
+  await cmd('stop');
+  assert.equal(host.swarming.controller.signal.aborted,false);
+  hold.resolve();
+  view = await pending;
+  assert.equal(host.swarming,null);
+  assert.equal(view.chat.uuid,other);
+  const record = host.db.swarms.find(r => r.chatId === swarmChat);
+  assert.equal(record.status,'done');
+  assert.equal(host.db.usage.filter(e => e.swarm === record.uuid && e.state === 'ok').length,3);
+  const done = host.db.threads.find(c => c.uuid === swarmChat);
+  assert.equal(done.turns.at(-1).swarm,record.uuid);
+  assert.equal(done.unread,true);
+  assert.equal(view.list.find(c => c.uuid === swarmChat).running,false);
+  assert.equal(open().view().swarms[0].status,'done');
+});
+
+test('Stop for the swarm chat stops the team from another chat', async t => {
+  const { host, cmd, calls, controls, start } = await fixture(t);
+  controls.reply = ({signal}) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once:true}));
+  const swarmChat = host.view().chat.uuid;
+  const pending = start();
+  assert.equal(calls.length,3);
+  await cmd('new');
+  await cmd('stop',{uuid:swarmChat});
+  const view = await pending;
+  assert.equal(view.swarms[0].status,'cancelled');
+  assert.equal(host.swarming,null);
+  assert.equal(host.workingCount,0);
 });
 
 test('source inspection is opt-in, read-only stays read-only and all nine providers can work together', async t => {

@@ -117,7 +117,7 @@ class Scheduler {
   // Reasons a run must not start. Skips are recorded, never retried.
   blocked(task, now) {
     const host = this.host;
-    if (host.exclusive) return 'A swarm, plan or media job was running.';
+    if (host.exclusive || host.swarming) return 'A swarm, plan or media job was running.';
     if (agents.includes(task.provider) ? !host.clis[task.provider]?.available || host.sessions[task.provider] === false
       : !host.view().connections[task.provider]?.available) return labels[task.provider] + ' was not connected.';
     if (task.maxCost && this.spentToday(task, now) >= task.maxCost) return 'Today’s cost cap of ' + costs.money(task.maxCost) + ' was reached.';

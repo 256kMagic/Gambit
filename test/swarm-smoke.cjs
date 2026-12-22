@@ -275,6 +275,20 @@ async function smoke() {
   await until(() => latest().workers.some(w => w.id === 'nyquest' && w.status === 'done'), 'one finished worker');
   assert.equal(calls.length, team.length);
   await shot('swarm-running');
+  // 0.81: the running swarm holds only its chat. Another chat works meanwhile,
+  // and coming back shows the swarm chat locked again.
+  const swarmChat = host.view().chat.uuid;
+  await dismiss();
+  await until('state.running && document.querySelector("#message").disabled', 'the swarm chat waits');
+  await click('new');
+  await until('state.chat.uuid!==' + JSON.stringify(swarmChat) + ' && !state.running && !document.querySelector("#message").disabled', 'another chat works during the swarm');
+  assert.match(await run('document.querySelector("#notices").textContent'), /Swarm .*(running in another chat|tasks finished)/);
+  assert.equal(host.view().list.find(c => c.uuid === swarmChat).running, true);
+  await click('open', swarmChat);
+  await until('state.chat.uuid===' + JSON.stringify(swarmChat) + ' && state.running && document.querySelector("#message").disabled', 'back in the swarm chat');
+  await click('swarm');
+  await present('#swarmBoard');
+  console.log('PASS · a running swarm holds only its chat; another chat opens and works');
   for (const job of Object.values(jobs)) job.release();
   await until(() => calls.length === team.length + 1, 'one final synthesis');
   const lead = calls.at(-1);

@@ -3,11 +3,14 @@
 // or two clicks. The per-worker prompts are still built and signed by the main
 // process; the review screen opens when a worker is near its usage limit or
 // the user asks for it. A plan remains a draft until a signed preview starts.
-const { swarmActive, isPlanning, incomingSwarm, swarmAction } = (() => {
-let teamDraft,teamPreview,teamInfo,liveRun,boardRun,launching=false,branchReturn='branches';
+const { swarmActive, swarmHere, isPlanning, incomingSwarm, swarmAction } = (() => {
+let teamDraft,teamPreview,teamInfo,liveRun,boardRun,launching=false,launchChat='',branchReturn='branches';
 const branchRows=new Map();
 const ongoing=run=>!!run&&['queued','running','synthesizing'].includes(run.status);
 const swarmActive=()=>launching||ongoing(liveRun);
+// A swarm belongs to the chat it started in (0.81); other chats keep working.
+const swarmChat=()=>ongoing(liveRun)?liveRun.chatId:launching?launchChat:'';
+const swarmHere=()=>swarmActive()&&!!state&&swarmChat()===state.chat.uuid;
 const PRESETS={ask:'Ask the room',code:'Code on branches',review:'Build + Review',research:'Research'};
 const teamRoles={
   split:[
@@ -431,10 +434,10 @@ function incomingSwarm(run){
   if(settledRuns.has(run.uuid))return;
   const first=!liveRun||liveRun.uuid!==run.uuid;
   liveRun=run;
-  if(first){
+  if(first&&run.chatId===state.chat.uuid){
     state.running=true;
     draw(state);
-  }
+  }else if(first)draw(state);
   if(dlg.open&&((first&&($('#swarmPreview')||$('#team')))||($('#swarmBoard')&&boardRun?.uuid===run.uuid)))board(run);
   const count=run.workers.filter(w=>!ongoing(w)).length;
   const label=$('#swarmBadge');
@@ -446,13 +449,15 @@ async function startTeam(){
   const input=teamPreview;
   for(const go of document.querySelectorAll('#popup [data-do=swarmStart],#popup [data-do=swarmGo]'))go.disabled=true;
   launching=true;
+  launchChat=state.chat.uuid;
   let next,err;
   try {next=await call('swarmStart',input);}
   catch(e){err=e;next=await call('view');}
   finally{launching=false;liveRun=null;}
   if(!err&&next.swarms?.[0])settledRuns.add(next.swarms[0].uuid);
   const open=dlg.open&&($('#swarmBoard')||$('#swarmPreview')||$('#team'));
-  draw(next,true);
+  // In another chat, update without moving the composer or the scroll position.
+  draw(next,next.chat.uuid===launchChat);
   if(err){if(open)await teamConfig();throw err;}
   teamDraft=teamPreview=null;
   const run=next.swarms[0];
@@ -468,7 +473,7 @@ function teamHistory(){
 async function swarmAction(op,arg){
   if(swarmActive()){
     if(op==='swarmStop')return call('swarmStop',{worker:arg});
-    if(op==='swarmCancel')return call('stop');
+    if(op==='swarmCancel')return call('stop',{uuid:swarmChat()});
     if(op==='swarm')return liveRun&&board(liveRun);
     if(!['swarmFolder','swarmCopy'].includes(op))return;
   }
@@ -632,5 +637,5 @@ async function askPlanner(){
   if(error)throw error;
   say('Tasks drafted. Review each assignment before starting.');
 }
-return { swarmActive, isPlanning: () => planningNow, incomingSwarm, swarmAction };
+return { swarmActive, swarmHere, isPlanning: () => planningNow, incomingSwarm, swarmAction };
 })();

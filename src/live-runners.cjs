@@ -19,7 +19,7 @@ const AUTO = {
   opencode: 'Asks OpenCode to write one file in a temporary folder, with your OpenCode sign-in.',
   'mcp-starter': 'Starts the Time starter server (downloads mcp-server-time once with uv) and asks it the time in Tokyo.',
   moonshine: 'Has Windows say a sentence and transcribes it with Moonshine (downloads the 44 MB model once).',
-  'easy-swarm': 'Two signed-in coding assistants each add a file on their own branch of a throwaway repository, then both branches are merged. Runs in a temporary chat that is deleted afterwards. Takes about a minute, and other chats wait until it finishes.'
+  'easy-swarm': 'Two signed-in coding assistants each add a file on their own branch of a throwaway repository, then both branches are merged. Runs in a temporary chat that is deleted afterwards. Takes about a minute; your other chats keep working.'
 };
 const SELF = { update: 'Records itself when Update now reopens Maxwell on a new version.' };
 const WORDS = ['ORANGE', 'PLANET', 'GUITAR', 'WINDOW', 'TURTLE', 'CASTLE', 'ROCKET', 'BRIDGE'];
@@ -144,7 +144,13 @@ const RUNNERS = {
       const input = { goal: 'Automatic Maxwell live check ' + token + '. Each worker adds exactly one small file; change nothing else.', write: true, branches: true, lead: '',
         assignments: team.map(id => ({ id, task: 'Create a file named ' + files[id] + ' in your current folder containing exactly: ' + id + ' ' + token + '\nDo not change any other file, and do not commit.' })) };
       const review = await host.command('swarmPreview', input);
-      await host.command('swarmStart', { ...input, signature: review.signature });
+      const started = host.command('swarmStart', { ...input, signature: review.signature });
+      // The swarm keeps its own chat (0.81), so go back to the user's chat while it works.
+      if (host.swarming?.chat === chat.uuid && host.db.threads.some(t => t.uuid === previous)) {
+        host.db.active = previous;
+        host.push?.('refresh', { uuid: previous });
+      }
+      await started;
       const record = host.db.swarms.find(r => r.goal === input.goal);
       if (!record) return { result: 'fail', note: 'The swarm did not start.' };
       runId = record.uuid;
@@ -163,10 +169,13 @@ const RUNNERS = {
       const record = runId && host.db.swarms.find(r => r.uuid === runId);
       for (const w of record?.workers || []) if (w.branch && !w.branch.removed) await host.command('swarmBranchRemove', { runId, worker: w.id, discard: true, confirm: true }).catch(() => {});
       if (record) host.db.swarms = host.db.swarms.filter(r => r !== record);
-      if (chat && host.db.active === chat.uuid) await host.command('delete', {}).catch(() => {});
-      if (host.db.threads.some(t => t.uuid === previous)) host.db.active = previous;
+      // Leave the user where they are, unless they are looking at the temporary chat.
+      if (chat && host.db.active === chat.uuid) {
+        await host.command('delete', {}).catch(() => {});
+        if (host.db.threads.some(t => t.uuid === previous)) host.db.active = previous;
+      } else if (chat) host.db.threads = host.db.threads.filter(t => t.uuid !== chat.uuid);
       host.save();
-      host.push?.('refresh', { uuid: previous });
+      host.push?.('refresh', { uuid: host.db.active });
       // Windows can hold the folder for a moment after git exits; cleanup never decides the result.
       try { fs.rmSync(repo, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {}
     }

@@ -24,7 +24,7 @@ function setup({auto=true,files=[]}={}){
       requests.push({op,data:structuredClone(data)});
       if(op==='webGenerate'){chat.draft='';throw Error('Stopped after video');}
     }}},
-    setTimeout(){},clearTimeout(){},setInterval(){},isPlanning:()=>false,swarmActive:()=>false,selectedTool:()=> 'other',
+    setTimeout(){},clearTimeout(){},setInterval(){},isPlanning:()=>false,swarmActive:()=>false,swarmHere:()=>false,selectedTool:()=> 'other',
     themeSample:'',applyTheme(){},icon:()=>'',logo:()=>'',libraryIcon:()=>'',
     show(title,main,footer){
       get('#popup').open=true;

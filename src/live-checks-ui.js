@@ -24,7 +24,7 @@ const liveChecksUI=(()=>{
     if(!force&&!(dlg.open&&document.querySelector('#popup .liveChecks')))return;
     open=new Set([...open,...Array.from(document.querySelectorAll('details.liveCheck[open]'),d=>d.dataset.id)]);
     const done=list.filter(c=>c.last?.result==='pass').length, autos=list.filter(c=>c.auto).length;
-    modal('Live checks · '+done+' of '+list.length+' passed','<p>Run does a check for real on this PC, using your own sign-ins and tools, and records the result. <b>Run all</b> does the '+autos+' automatic checks in turn; it sends one small picture to Grok Build and asks OpenCode to write one file in a temporary folder. Easy Swarm takes about a minute, and other chats wait until it finishes. The rest need you. Results are kept on this PC with the Maxwell version; notes have paths, emails and keys removed.</p>'+
+    modal('Live checks · '+done+' of '+list.length+' passed','<p>Run does a check for real on this PC, using your own sign-ins and tools, and records the result. <b>Run all</b> does the '+autos+' automatic checks in turn; it sends one small picture to Grok Build and asks OpenCode to write one file in a temporary folder. Easy Swarm takes about a minute; your other chats keep working. The rest need you. Results are kept on this PC with the Maxwell version; notes have paths, emails and keys removed.</p>'+
       '<div class="liveChecks">'+list.map(card).join('')+'</div>',
       btn('liveChecksAll','sync',busy?'Running…':'Run all','outline')+btn('liveChecksCopy','copy','Copy report','outline')+btn('dismiss','','Done','primary'),true);
     for(const b of document.querySelectorAll('#popup [data-do=liveCheckRun],#popup [data-do=liveChecksAll],#popup [data-do=liveCheck]'))b.disabled=!!busy;
