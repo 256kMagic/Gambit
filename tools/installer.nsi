@@ -36,7 +36,7 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 Michael Simpson"
 !define MUI_ICON "${payload}\Maxwell.ico"
 !define MUI_UNICON "${payload}\Maxwell.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install or update Maxwell ${version}"
-!define MUI_WELCOMEPAGE_TEXT "Close Maxwell first. Setup backs up the previous app before updating and keeps your chats, settings and projects.$\r$\n$\r$\nPrivacy: Maxwell sends no telemetry. It asks GitHub whether a newer release exists when it starts (turn this off in Settings > Updates) and otherwise connects only to the assistants and services you choose.$\r$\n$\r$\n${extra}Choose Install to continue."
+!define MUI_WELCOMEPAGE_TEXT "Close Maxwell first. Setup backs up the previous app before updating and keeps your chats, settings and projects. The integrated terminal is included.$\r$\n$\r$\nPrivacy: Maxwell sends no telemetry. It asks GitHub whether a newer release exists when it starts (turn this off in Settings > Updates) and otherwise connects only to the assistants and services you choose.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 ; Maxwell's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
 ; only the progress page, which closes by itself. Maxwell reopens afterwards.
