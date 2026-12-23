@@ -11,7 +11,7 @@ Include the Maxwell version (**Settings → Updates** shows it), what you did, w
 
 ## Supported versions
 
-Only the latest release on the [Releases page](https://github.com/Nyquest-ai/nyquest-maxwell/releases) gets security fixes. Update from **Settings → Updates**.
+Only the latest release on the [Releases page](https://github.com/Nyquest-ai/maxwell/releases) gets security fixes. Update from **Settings → Updates**.
 
 ## Security model
 

@@ -18,11 +18,12 @@ const preferNew = (a, b) => rank(b) - rank(a);
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const TOKEN = /^(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})$/;
 const MAX_SETUP = 512 * 1024 * 1024;
-const DEFAULT_REPO = 'Nyquest-ai/nyquest-maxwell';
-// Where Maxwell's releases lived before (0.78). GitHub redirects these today, but
+const DEFAULT_REPO = 'Nyquest-ai/maxwell';
+// Where Maxwell's releases lived before: 256kMagic/Gambit (moved in 0.78) and
+// Nyquest-ai/nyquest-maxwell (renamed in 0.82). GitHub redirects these today, but
 // a redirect stops if someone creates a repository with the old name, so a saved
 // old name moves to the current repository once, with the unused folder it kept.
-const FORMER_REPOS = ['256kmagic/gambit'];
+const FORMER_REPOS = ['256kmagic/gambit', 'nyquest-ai/nyquest-maxwell'];
 function moveFormerRepo(prefs) {
   const u = prefs?.update;
   if (!u || typeof u.repo !== 'string' || !FORMER_REPOS.includes(u.repo.toLowerCase())) return false;

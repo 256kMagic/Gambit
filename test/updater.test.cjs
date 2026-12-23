@@ -252,7 +252,7 @@ test('a saved former repository moves to the current one once, with its unused f
   const prefs = { update: { source: 'github', repo: '256kMagic/Gambit', folder: 'C:/x/Gambit/dist/release', auto: true } };
   assert.equal(moveFormerRepo(prefs), true);
   assert.deepEqual(prefs.update, { source: 'github', repo: DEFAULT_REPO, auto: true });
-  assert.equal(settings(prefs).repo, 'Nyquest-ai/nyquest-maxwell');
+  assert.equal(settings(prefs).repo, 'Nyquest-ai/maxwell');
   assert.equal(moveFormerRepo(prefs), false, 'only once');
   // A folder in use, another repository or no saved setting stay as they are.
   const folder = { update: { source: 'folder', repo: '256kmagic/gambit', folder: 'D:/share' } };
@@ -262,4 +262,15 @@ test('a saved former repository moves to the current one once, with its unused f
   assert.equal(moveFormerRepo(fork), false);
   assert.equal(fork.update.repo, 'someone/maxwell-fork');
   assert.equal(moveFormerRepo({}), false);
+});
+
+test('the saved Nyquest-ai/nyquest-maxwell repository moves to Nyquest-ai/maxwell once (0.82)', () => {
+  const { moveFormerRepo, settings, DEFAULT_REPO } = require('../src/updater.cjs');
+  assert.equal(DEFAULT_REPO, 'Nyquest-ai/maxwell');
+  const prefs = { update: { source: 'github', repo: 'Nyquest-ai/nyquest-maxwell', auto: false } };
+  assert.equal(moveFormerRepo(prefs), true);
+  assert.deepEqual(prefs.update, { source: 'github', repo: 'Nyquest-ai/maxwell', auto: false });
+  assert.equal(settings(prefs).repo, 'Nyquest-ai/maxwell');
+  assert.equal(moveFormerRepo(prefs), false, 'only once');
+  assert.equal(settings({}).repo, 'Nyquest-ai/maxwell', 'the default is the new name');
 });

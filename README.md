@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nyquest-ai/nyquest-maxwell/releases/latest"><b>Download for Windows</b></a> ·
+  <a href="https://github.com/Nyquest-ai/maxwell/releases/latest"><b>Download for Windows</b></a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="docs/CHANGELOG.md">What's new</a> ·
   <a href="SECURITY.md">Security</a>
@@ -17,7 +17,7 @@
 
 ![Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Maxwell 0.81.3 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Maxwell 0.82.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
 
 > **Now simply Maxwell.** Gambit became Nyquest Maxwell in 0.48.0 and is Maxwell from 0.63.0. Same app: updating keeps your chats, settings, projects and shortcuts. See [Coming from Gambit or Nyquest Maxwell](#coming-from-gambit-or-nyquest-maxwell).
 
@@ -89,7 +89,7 @@ Six themes, each with its own logo colour, which also shows on the window, the t
 
 ## Install
 
-1. Download `Maxwell-Setup-<version>-x64.exe` and its `.sha256` file from [the latest release](https://github.com/Nyquest-ai/nyquest-maxwell/releases/latest).
+1. Download `Maxwell-Setup-<version>-x64.exe` and its `.sha256` file from [the latest release](https://github.com/Nyquest-ai/maxwell/releases/latest).
 2. Check the download: `Get-FileHash .\Maxwell-Setup-<version>-x64.exe` should match the `.sha256` file.
 3. Run it. Windows SmartScreen may warn because releases are not signed yet. Choose **More info → Run anyway**.
 4. Open **Maxwell** from Start. Under **Connections**, sign in to the assistants you use.

@@ -1,7 +1,7 @@
 MAXWELL FOR WINDOWS   /   SECOND PC TEST
 =================================================
 
-For the v0.81.3 installer, close Maxwell, run Maxwell-Setup-0.81.3-x64.exe,
+For the v0.82.0 installer, close Maxwell, run Maxwell-Setup-0.82.0-x64.exe,
 and open Maxwell from Start. Right-click a reply to copy it, then select
 part of it and right-click Copy. Continue at step 3. The installer includes
 the terminal; bundled media tools are optional and omitted from it.
@@ -46,6 +46,6 @@ Drive notebook support is experimental. Use /colab project to link one
 when ready. Running a cell can consume compute units.
 
 Setup and optional helpers
-https://github.com/Nyquest-ai/nyquest-maxwell/blob/v0.17.3/SETUP.md
+https://github.com/Nyquest-ai/maxwell/blob/v0.17.3/SETUP.md
 Plugins and Google Colab
-https://github.com/Nyquest-ai/nyquest-maxwell/blob/v0.17.3/EXTENSIONS.md
+https://github.com/Nyquest-ai/maxwell/blob/v0.17.3/EXTENSIONS.md
