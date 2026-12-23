@@ -46,3 +46,22 @@ test('the smoke runner lists existing tests and parses --filter and --source', (
   assert.deepEqual(options(['--filter', 'swarm', '--source']), { filter: 'swarm', source: true });
   assert.throws(() => options(['--filter']), /Give a name after --filter/);
 });
+
+test('the code signing policy meets the SignPath Foundation terms, and Setup carries the same file details as Maxwell.exe', () => {
+  const readme = read('README.md');
+  const policy = readme.slice(readme.indexOf('## Code signing policy'), readme.indexOf('\n## ', readme.indexOf('## Code signing policy') + 5));
+  assert.ok(policy.includes('free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)'), 'SignPath attribution');
+  assert.match(policy, /\*\*Committers and reviewers\*\*/);
+  assert.match(policy, /\*\*Approvers\*\*/);
+  assert.match(policy, /multi-factor authentication/);
+  assert.match(policy, /privacy statement/);
+  assert.doesNotMatch(readme, /prototype/i, 'SignPath signs released software');
+  const pkg = JSON.parse(read('package.json'));
+  const nsi = read('tools/installer.nsi');
+  const key = name => new RegExp('VIAddVersionKey /LANG=1033 "' + name + '" "([^"]*)"').exec(nsi)?.[1];
+  assert.equal(key('ProductName'), 'Maxwell');
+  assert.equal(key('CompanyName'), pkg.author);
+  assert.equal(key('LegalCopyright'), pkg.copyright);
+  assert.doesNotMatch(nsi, /256kMagic/);
+  assert.match(nsi, /MUI_WELCOMEPAGE_TEXT "[^"]*no telemetry[^"]*Settings > Updates/, 'Setup shows the update check before installing');
+});

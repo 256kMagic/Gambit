@@ -25,17 +25,18 @@ ManifestDPIAware true
 Name "Maxwell ${version}"
 OutFile "${output}"
 InstallDir "$LOCALAPPDATA\Programs\Maxwell"
-BrandingText "256kMagic   |   Maxwell for Windows"
+BrandingText "Maxwell for Windows"
 VIProductVersion "${version}.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Maxwell"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${version}"
 VIAddVersionKey /LANG=1033 "FileDescription" "Maxwell Setup for Windows x64"
 VIAddVersionKey /LANG=1033 "FileVersion" "${version}"
-VIAddVersionKey /LANG=1033 "LegalCopyright" "256kMagic"
+VIAddVersionKey /LANG=1033 "CompanyName" "Michael Simpson"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 Michael Simpson"
 !define MUI_ICON "${payload}\Maxwell.ico"
 !define MUI_UNICON "${payload}\Maxwell.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install or update Maxwell ${version}"
-!define MUI_WELCOMEPAGE_TEXT "Close Maxwell first. Setup backs up the previous app before updating.$\r$\n$\r$\nChats move to separate encrypted files (schema v2). Review MCP and Antigravity commands inline. CLI runs stop after 15 idle minutes or 2 hours total.$\r$\n$\r$\nFull access lets Antigravity run commands outside the project. The integrated terminal is included. Bundled media tools are optional and not included.$\r$\n$\r$\n${extra}Choose Install to continue."
+!define MUI_WELCOMEPAGE_TEXT "Close Maxwell first. Setup backs up the previous app before updating and keeps your chats, settings and projects.$\r$\n$\r$\nPrivacy: Maxwell sends no telemetry. It asks GitHub whether a newer release exists when it starts (turn this off in Settings > Updates) and otherwise connects only to the assistants and services you choose.$\r$\n$\r$\n${extra}Choose Install to continue."
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 ; Maxwell's "Update now" runs Setup with /UPDATE: no Welcome or Finish page,
 ; only the progress page, which closes by itself. Maxwell reopens afterwards.
@@ -335,7 +336,7 @@ moveReserved:
   ClearErrors
   WriteRegStr HKCU "${key}" "DisplayName" "Maxwell"
   WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
-  WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
+  WriteRegStr HKCU "${key}" "Publisher" "Michael Simpson"
   WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${key}" "AppHash" "${targetExe}"
   WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"
@@ -402,7 +403,7 @@ fresh:
   ClearErrors
   WriteRegStr HKCU "${key}" "DisplayName" "Maxwell"
   WriteRegStr HKCU "${key}" "DisplayVersion" "${version}"
-  WriteRegStr HKCU "${key}" "Publisher" "256kMagic"
+  WriteRegStr HKCU "${key}" "Publisher" "Michael Simpson"
   WriteRegStr HKCU "${key}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${key}" "AppHash" "${targetExe}"
   WriteRegStr HKCU "${key}" "AsarHash" "${targetAsar}"

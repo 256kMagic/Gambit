@@ -1,8 +1,9 @@
 'use strict';
 // Shown once after Maxwell starts a new version. Update with each release.
 module.exports = {
-  version: '0.82.0',
+  version: '0.82.1',
   items: [
+    "Setup's first page now says what Maxwell connects to: no telemetry, and an update check with GitHub when Maxwell starts, which you can turn off in Settings → Updates. Setup and the Installed apps list now name Michael Simpson as publisher.",
     "Maxwell's GitHub repository is now Nyquest-ai/maxwell. Updates come from it directly, and if Settings → Updates had saved the earlier Nyquest-ai/nyquest-maxwell or Gambit repository, Maxwell switches to the new name once. Older links and older copies of Maxwell still reach it through GitHub's redirect.",
     "Each assistant now starts with a daily send budget of 200 instead of 50, so the usage warning appears at 160 sends. Budgets you already saved are kept; change one with the edit button next to the assistant in Usage or Connections.",
     "Nyquest and Local model are always listed in the Assistants sidebar (as well as Ctrl + K and Compare), even before checking a local server. Adding Grok Build and OpenCode had pushed them out of the default list. Auto-fallback still skips Local model until you use it.",

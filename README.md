@@ -17,7 +17,7 @@
 
 ![Maxwell: the home screen, with conversations on the left and assistants on the right](docs/screenshots/home.png)
 
-Maxwell 0.82.0 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. It is still a prototype, and releases are not code-signed yet.
+Maxwell 0.82.1 is a local Windows x64 app, free and open source under the Apache License 2.0. It uses the assistants you already have: the coding CLIs installed on your PC, API keys you add, and the websites you sign in to. Your chats stay on your PC in a profile encrypted by Windows. Each release is built and published from this repository by GitHub Actions; releases are not code-signed yet (see the [code signing policy](#code-signing-policy)).
 
 > **Now simply Maxwell.** Gambit became Nyquest Maxwell in 0.48.0 and is Maxwell from 0.63.0. Same app: updating keeps your chats, settings, projects and shortcuts. See [Coming from Gambit or Nyquest Maxwell](#coming-from-gambit-or-nyquest-maxwell).
 
@@ -144,17 +144,23 @@ The README pictures come from a demo profile, never from your own chats. When a 
 
 ## Code signing policy
 
-Maxwell releases are not code-signed yet, so Windows SmartScreen may warn when you run Setup. Check each download against the `.sha256` file published with it. Signing is planned through the SignPath Foundation's free program for open-source projects; this section will name the certificate once it is approved.
+Maxwell is applying to the SignPath Foundation's free code signing program for open-source projects. Once approved, Windows releases will carry free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until then releases are unsigned, so Windows SmartScreen may warn when you run Setup; check each download against the `.sha256` file published with it.
 
-Every release is built from this repository's source with `npm run build` and `tools/prepare-installer.cjs`. Since 0.70.0 the [release workflow](.github/workflows/release.yml) does this on GitHub Actions from the tagged commit, after every check and UI test, so anyone can see how each installer was made.
+**How releases are built and signed**
+
+- Every release is built from this repository's source by the [release workflow](.github/workflows/release.yml) on a GitHub-hosted Windows runner, from the tagged commit on `main`, after every check and UI test. The workflow, build scripts and installer script are part of the source and change only through reviewed commits.
+- Only Maxwell's own files are signed: `Maxwell.exe` and `Maxwell-Setup-<version>-x64.exe`, both with the product name **Maxwell** and the release version. Third-party open-source components shipped with Maxwell (listed in [NOTICE](NOTICE)) are included as their projects publish them and are not signed under this program.
+- Each release must be approved by an approver before it is signed. Nothing is signed by hand or from a build outside the workflow.
+- Maxwell contains no proprietary components: it is Apache-2.0, and every bundled component uses an OSI-approved license.
 
 **Team roles**
 
-- **Authors** (may change the source without further review): [Michael Simpson (@256kMagic)](https://github.com/256kMagic)
-- **Reviewers** (review changes from anyone else): Michael Simpson
-- **Approvers** (approve each release for signing): Michael Simpson
+- **Committers and reviewers** (change the source and review every change from anyone else, such as pull requests): [Michael Simpson (@256kMagic)](https://github.com/256kMagic)
+- **Approvers** (approve each release for signing): [Michael Simpson (@256kMagic)](https://github.com/256kMagic)
 
-See the [privacy statement](#privacy-statement) and [SECURITY.md](SECURITY.md).
+Everyone on the team must use multi-factor authentication for GitHub and SignPath.
+
+**Privacy and uninstalling:** see the [privacy statement](#privacy-statement). Maxwell sends no telemetry; Setup shows the one automatic connection (the update check) before installing. Remove Maxwell from **Windows Settings → Apps → Installed apps**. Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

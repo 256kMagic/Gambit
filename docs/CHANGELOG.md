@@ -2,6 +2,8 @@
 
 Highlights of each release, newest first. Each release on [GitHub Releases](https://github.com/Nyquest-ai/maxwell/releases) has full notes and the installer. Releases before 0.48.0 were called Gambit, and 0.48.0 to 0.62.0 Nyquest Maxwell.
 
+**New in 0.82.1** — **Ready for code signing.** The README's code signing policy now meets the SignPath Foundation terms: builds only from the tagged commit by the release workflow on a GitHub-hosted runner, approval before each signing, only `Maxwell.exe` and Setup signed (bundled open-source components stay as published), committers, reviewers and approvers, multi-factor sign-in and the privacy statement. Setup's first page now names the startup update check and says there is no telemetry, and Setup's file details and Installed apps publisher match Maxwell.exe (Michael Simpson). The README no longer calls Maxwell a prototype.
+
 **New in 0.82.0** — **The repository is now Nyquest-ai/maxwell.** GitHub renamed `Nyquest-ai/nyquest-maxwell` and redirects the old name, so older copies still find this update. Maxwell now checks the new name directly, and a saved `Nyquest-ai/nyquest-maxwell` (or Gambit) repository under **Settings → Updates** moves to it once, as in 0.78.0.
 
 **New in 0.81.3** — **Default daily send budget is 200.** (0.81.2 was tagged but not published.) Each assistant now starts with a local budget of 200 sends per day instead of 50, so the 80% usage warning appears at 160 sends instead of 40. Budgets you already saved in **Connections** are kept; raise them there if you still see the warning.
