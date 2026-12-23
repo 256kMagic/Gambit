@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const runners = require('../src/live-runners.cjs');
 const live = require('../src/live-checks.cjs');
 
@@ -74,4 +75,25 @@ test('Easy Swarm needs two signed-in coding assistants, and says so without reco
   const r = await runners.run('easy-swarm', { host: h, version: '0.77.0' });
   assert.deepEqual(r, { ran: false, note: 'Easy Swarm needs two signed-in coding assistants; this PC has only Claude.' });
   assert.equal(live.list(h.dir).find(c => c.id === 'easy-swarm').last, null);
+});
+
+test('OpenCode passes even when Windows still holds its folder at cleanup (0.82.2)', async () => {
+  let held = '';
+  const h = { dir: host().dir, clis: { opencode: { available: true } }, options: id => ({ id, model: '' }),
+    cli: { async runCli({ cwd, prompt }) {
+      fs.writeFileSync(path.join(cwd, 'live-check.txt'), /exactly: (\S+)/.exec(prompt)[1]);
+      // Like OpenCode shutting down: a process still running in the folder after the reply ends
+      // makes Windows refuse to delete it for a moment.
+      held = cwd;
+      const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 800)'], { cwd, stdio: 'ignore' });
+      await new Promise(r => child.once('spawn', r));
+      return { text: 'done' };
+    } } };
+  const out = await runners.RUNNERS.opencode({ host: h });
+  assert.equal(out.result, 'pass', out.note);
+  assert.ok(!fs.existsSync(held), 'the folder is removed once released');
+});
+
+test('discard never throws', async () => {
+  await assert.doesNotReject(runners.discard(path.join(os.tmpdir(), 'maxwell-missing-' + Date.now())));
 });

@@ -57,6 +57,10 @@ function sweep({ dir = os.tmpdir(), now = Date.now() } = {}) {
   return removed;
 }
 function temp(name) { return fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-live-' + name + '-')); }
+// Windows can hold a check's folder for a moment after the CLI or server exits (0.82.2: OpenCode
+// passed, then failed on EPERM here). Cleanup never decides the result; sweep removes leftovers.
+// Async on purpose: Node 24's rmSync fails at once on EPERM and ignores maxRetries.
+function discard(dir) { return fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {}); }
 function needCli(host, id, label) {
   if (!host.clis?.[id]?.available) throw Object.assign(Error(label + ' is not installed. Install it from Connections, then run this check again.'), { skip: true });
 }
@@ -83,7 +87,7 @@ const RUNNERS = {
       const text = String(reply?.text || '').trim();
       if (!words(text).includes(word.toLowerCase())) return { result: 'fail', note: 'Grok Build replied "' + text.slice(0, 80) + '" for ' + word + '.' };
       return { result: 'pass', note: 'Grok Build read ' + word + ' from the picture.' };
-    } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+    } finally { await discard(cwd); }
   },
   async opencode({ host, signal }) {
     needCli(host, 'opencode', 'OpenCode');
@@ -96,7 +100,7 @@ const RUNNERS = {
       try { content = fs.readFileSync(path.join(cwd, 'live-check.txt'), 'utf8').trim(); } catch {}
       if (content !== token) return { result: 'fail', note: content ? 'The file held "' + content.slice(0, 60) + '".' : 'OpenCode did not create the file.' };
       return { result: 'pass', note: 'OpenCode created the file with the right content at Project edits.' };
-    } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+    } finally { await discard(cwd); }
   },
   async 'mcp-starter'({ host }) {
     const { resolvePreset } = require('./mcp-presets.cjs');
@@ -116,7 +120,7 @@ const RUNNERS = {
       return { result: 'pass', note: 'The Time starter server connected and answered a tool call.' };
     } finally {
       await client?.close().catch(() => {});
-      fs.rmSync(work, { recursive: true, force: true });
+      await discard(work);
     }
   },
   // Two coding assistants each add one file on their own branch of a throwaway
@@ -176,8 +180,7 @@ const RUNNERS = {
       } else if (chat) host.db.threads = host.db.threads.filter(t => t.uuid !== chat.uuid);
       host.save();
       host.push?.('refresh', { uuid: host.db.active });
-      // Windows can hold the folder for a moment after git exits; cleanup never decides the result.
-      try { fs.rmSync(repo, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {}
+      await discard(repo);
     }
   },
   async moonshine({ host, electron, signal }) {
@@ -193,7 +196,7 @@ const RUNNERS = {
       const hits = want.filter(w => heard.includes(w)).length;
       if (hits < want.length - 2) return { result: 'fail', note: 'Moonshine heard: ' + (text || 'nothing').slice(0, 120) };
       return { result: 'pass', note: 'Moonshine heard "' + text.slice(0, 80) + '".' };
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    } finally { await discard(dir); }
   }
 };
 
@@ -267,4 +270,4 @@ async function run(id, { host, electron, version, record = require('./live-check
   } finally { clearTimeout(timer); running = null; }
 }
 
-module.exports = { AUTO, SELF, RUNNERS, run, sweep, pcm16, words };
+module.exports = { AUTO, SELF, RUNNERS, run, sweep, discard, pcm16, words };
