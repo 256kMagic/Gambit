@@ -144,7 +144,7 @@ The README pictures come from a demo profile, never from your own chats. When a 
 
 ## Code signing policy
 
-Maxwell is applying to the SignPath Foundation's free code signing program for open-source projects. Once approved, Windows releases will carry free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until then releases are unsigned, so Windows SmartScreen may warn when you run Setup; check each download against the `.sha256` file published with it.
+Maxwell has applied to the SignPath Foundation's free code signing program for open-source projects (December 2026). Once approved, Windows releases will carry free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until then releases are unsigned, so Windows SmartScreen may warn when you run Setup; check each download against the `.sha256` file published with it.
 
 **How releases are built and signed**
 
