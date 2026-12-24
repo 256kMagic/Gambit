@@ -52,9 +52,11 @@ Right-click almost anything for what you can do with it. Nothing is sent until y
 | **Your message** | Copy, **Edit and send again**, **Send again to** another assistant, Compare. |
 | **A code block** | Copy, **Save code as file…** (starting in the project folder), **Explain this code**, **Review code with** any assistant. |
 | **A link or a Windows path** | Open the link in Maxwell or your default browser, copy it; show a path in File Explorer or copy it. |
-| **A chat** (tab or Chats list) | Open, Rename, Star, **Continue with** another assistant, Export, Close tab, **Close other tabs**, Delete. |
+| **A chat** (tab or Chats list) | Open, **Attach to this chat**, Rename, Star, **Continue with** another assistant, Export, Close tab, **Close other tabs**, Delete. |
 | **An assistant** (Assistants tab) | New chat with it, Switch this chat to it, its terminal, Assistant options, **What it can do here**, its tools, connection and sign-in, usage. |
 | **An attached file** | Refresh from disk, remove. |
+
+**Attach to this chat** lets the open chat's assistant read another Maxwell chat: it adds that chat's transcript as a file snapshot (its Compact summary and the turns after it, shortened to fit the 40,000-character snapshot limit), marked as data from another conversation. Assistants cannot open other chats on their own; only the chats you attach go along, and you can remove the snapshot like any other.
 
 ### Spelling and Rewrite selection
 

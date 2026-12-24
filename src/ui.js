@@ -1833,6 +1833,7 @@ async function menuDo(key,ctx){
     case 'continue':if(!await openFirst())return;return invoke('switch',arg);
     case 'chat':
       if(arg==='open')return invoke('open',ctx.uuid);
+      if(arg==='attach'){await change('attachChat',{uuid:state.chat.uuid,from:ctx.uuid});return say('Attached. '+metalabel(state.chat.id)+' gets that chat with your next message.');}
       if(arg==='close')return closeTab(ctx.uuid);
       if(arg==='closeOthers'){
         if(ctx.uuid!==state.chat.uuid)await invoke('open',ctx.uuid);

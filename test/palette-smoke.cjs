@@ -214,6 +214,19 @@ async function smoke() {
   assert.match(await run('document.querySelector("#message").value'),/^> /);
   const chatSpec=await run('JSON.stringify(menus.spec(menuTarget(document.querySelector("button[data-do=open][data-arg]")),menuEnv()))');
   assert.ok(chatSpec.includes('Rename…')&&chatSpec.includes('Continue with'));
+  // Attach to this chat: in a new chat, attach this one; its transcript becomes a snapshot.
+  await run('invoke("new")');
+  await until('state.chat.uuid!=='+JSON.stringify(optionsChat));
+  const fresh=await run('state.chat.uuid');
+  const other='document.querySelector("button[data-do=open][data-arg=\'"+'+JSON.stringify(optionsChat)+'+"\']")';
+  await until('!!'+other);
+  assert.ok((await run('JSON.stringify(menus.spec(menuTarget('+other+'),menuEnv()))')).includes('Attach to this chat'));
+  await run('menuDo("chat:attach",menuTarget('+other+'))');
+  await until('state.chat.files.some(f=>f.name.startsWith("Chat · "))');
+  assert.match(host.db.threads.find(t=>t.uuid===fresh).files.find(f=>f.chat===optionsChat).text,/attached by the user[\s\S]*plan it/);
+  await run('invoke("open",'+JSON.stringify(optionsChat)+')');
+  await until('state.chat.uuid==='+JSON.stringify(optionsChat));
+  console.log('PASS · Attach to this chat adds another chat as a snapshot');
   console.log('PASS · right-click menus offer reply and chat actions, and Quote fills the message box');
 
   // 0.85: Rewrite selection asks the chat's assistant once, read only, and replaces only after Replace.

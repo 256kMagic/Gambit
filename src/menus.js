@@ -5,7 +5,8 @@
 // chosen key. ui.js gathers ctx from the clicked element and carries out the key.
 //   ctx.kind  turn     a message or reply (index, part 'question'|'answer'|'stream',
 //                      plus code, link, path and selected when under the pointer)
-//             chat     a chat in the tabs or the Chats list (uuid, tab, current, starred, running)
+//             chat     a chat in the tabs or the Chats list (uuid, tab, current, starred, running);
+//                      Attach to this chat adds another chat's transcript to the open one
 //             assistant  an assistant in the Assistants list (id)
 //             file     a file snapshot chip (uuid)
 //             notice / text   copy only
@@ -61,6 +62,7 @@ const menus=(()=>{
   function chat(ctx,env){
     return [
       ...(ctx.current?[]:[{key:'chat:open',label:'Open'}]),
+      ...(ctx.current?[]:[{key:'chat:attach',label:'Attach to this chat'}]),
       {key:'chat:rename',label:'Rename…'},
       {key:'chat:star',label:ctx.starred?'Unstar':'Star'},
       ...sub('Continue with',pick('continue',env,!!ctx.current)),

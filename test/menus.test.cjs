@@ -43,11 +43,12 @@ test('a question offers copy, edit, send again to another assistant and compare'
 
 test('chats, tabs, assistants and file chips have their own menus', () => {
   const chat = keys(menus.spec({ kind: 'chat', uuid: 'u', current: false, starred: true, tab: true }, env));
-  assert.deepEqual(chat, ['chat:open', 'chat:rename', 'chat:star', 'continue:codex', 'continue:claude', 'continue:grok', 'chat:export', 'chat:close', 'chat:closeOthers', 'chat:delete']);
+  assert.deepEqual(chat, ['chat:open', 'chat:attach', 'chat:rename', 'chat:star', 'continue:codex', 'continue:claude', 'continue:grok', 'chat:export', 'chat:close', 'chat:closeOthers', 'chat:delete']);
   const spec = menus.spec({ kind: 'chat', uuid: 'u', current: true, starred: true, running: true, tab: true }, env);
   assert.equal(spec.find(i => i.key === 'chat:star').label, 'Unstar');
   assert.equal(spec.find(i => i.key === 'chat:delete').enabled, false, 'a running chat cannot be deleted');
   assert.ok(!keys(spec).includes('continue:codex'), 'the open chat is already on its assistant');
+  assert.ok(!keys(spec).includes('chat:attach'), 'a chat cannot attach itself');
   assert.ok(!keys(menus.spec({ kind: 'chat', uuid: 'u', current: true }, env)).includes('chat:close'), 'Close tab only on a tab');
   assert.deepEqual(keys(menus.spec({ kind: 'assistant', id: 'claude', cli: true }, env)),
     ['agent:new', 'agent:switch', 'agent:terminal', 'agent:options', 'agent:abilities', 'agent:tools', 'agent:connection', 'agent:usage']);
