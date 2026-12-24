@@ -72,7 +72,7 @@ async function smoke(){
     await until('state.running');
   }
   await send(a,'Search A');
-  await click('#chats [data-do=open][data-arg="'+b+'"]');
+  await click('#panelChats [data-do=open][data-arg="'+b+'"]');
   await send(b,'Search B');
   waits[0].resolve('private-A');
   await until(q(tab(a))+'?.textContent.includes("Review")');

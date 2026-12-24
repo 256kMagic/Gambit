@@ -83,6 +83,44 @@ async function smoke() {
   await until('document.body.innerText.includes("Here is the plan.")','imported turns shown');
   console.log('PASS · the chat shows its turns and says where it came from');
 
+  // The right panel (0.84): Chats tab with source marks, sorting, filter and switching.
+  await run('localStorage.removeItem("maxwell.panel.v1")');
+  await until('document.querySelector("#inspector.chatsTab #panelChats")','Chats tab is the default');
+  const row=id=>'document.querySelector("#panelChats [data-do=open][data-arg=\\""+'+JSON.stringify(id)+'+"\\"]")';
+  const codexUuid=brought.find(t=>t.id==='codex').uuid;
+  await until(row(uuid)+'&&'+row(codexUuid),'brought-in rows');
+  assert.equal(await run(row(uuid)+'.querySelector(".panel-mark svg.logo.claude")!==null'),true,'Claude Code mark');
+  assert.equal(await run(row(codexUuid)+'.querySelector(".panel-mark svg.logo.codex")!==null'),true,'Codex mark');
+  assert.equal(await run(row(uuid)+'.querySelector(".panel-from")!==null'),true,'brought-in badge');
+  assert.match(await run(row(uuid)+'.innerText'),/From Claude Code/);
+  assert.equal(await run(row(uuid)+'.classList.contains("selected")'),true,'the open chat is marked');
+  await run('act("panelSort","source")');
+  await until('document.querySelector("#panelChats .panelGroup[data-group=\\"Claude Code\\"]")','source groups');
+  const groups=await run('[...document.querySelectorAll("#panelChats .panelGroup")].map(g=>g.dataset.group)');
+  assert.deepEqual(groups.slice().sort(),['Claude Code','Codex','Made in Maxwell']);
+  assert.equal(groups[0],'Made in Maxwell');
+  await run('act("panelFold","source:Codex")');
+  await until('document.querySelector("#panelChats .panelGroup[data-group=Codex] .panelRows").hidden','fold');
+  await run('act("panelFold","source:Codex")');
+  await run('(()=>{const i=document.querySelector("#chatFilter");i.focus();i.value="codex";i.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await until(row(uuid)+'.offsetParent===null&&'+row(codexUuid)+'.offsetParent!==null','filter');
+  assert.equal(await run('document.querySelector("#panelChats .panelGroup[data-group=\\"Claude Code\\"]").hidden'),true);
+  await run(row(codexUuid)+'.click()');
+  await until('state.chat.uuid==='+JSON.stringify(codexUuid),'switch by click');
+  await until(row(codexUuid)+'?.classList.contains("selected")','selected after switch');
+  assert.equal(await run('document.querySelector("#chatFilter").value'),'codex','filter kept across redraws');
+  await run('act("panelTab","assistants")');
+  await until('!document.querySelector("#panelChats")&&document.querySelector("#inspector .providers")','Assistants tab');
+  assert.equal(await run('JSON.parse(localStorage.getItem("maxwell.panel.v1")).tab'),'assistants');
+  await run('document.querySelector("#chats [data-do=showChats]").click()');
+  await until('document.querySelector("#inspector.chatsTab #panelChats")&&document.activeElement.id==="chatFilter"','sidebar All chats');
+  await run('act("panelSort","recent")');
+  await until(row(uuid)+'.offsetParent===null','filter kept after a redraw');
+  await wait(200);
+  web.invalidate();
+  fs.writeFileSync(path.join(root,'dist','preview','chat-panel.png'),(await web.capturePage()).toPNG());
+  console.log('PASS · right panel: Chats tab with source marks, sort by source, fold, filter, switch, Assistants tab');
+
   await web.sendInputEvent({type:'keyDown',keyCode:'K',modifiers:['control']});
   await until('document.querySelector("#palette")');
   await run('(()=>{const i=document.querySelector("#palette");i.value="bring everything";i.dispatchEvent(new Event("input"));})()');

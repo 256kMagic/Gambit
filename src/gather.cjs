@@ -413,6 +413,21 @@ function commit(db, chats) {
   return { added, refreshed };
 }
 
+// Where a chat came from, for the chat list (0.84): the source Bring everything in
+// recorded, and for a web export the site its replies came from. Null when made in Maxwell.
+const WEB_ORIGIN = { openai: ['ChatGPT', 'chatgpt'], claude: ['Claude web', 'claude'], xai: ['Grok web', 'grok'], gemini: ['Gemini', 'gemini'] };
+const CLI_MARK = { 'Claude Code': 'claude', Codex: 'codex', 'Grok Build': 'grok', Antigravity: 'antigravity', OpenCode: 'opencode' };
+function origin(chat) {
+  const g = chat.gathered;
+  if (!g || typeof g.source !== 'string') return null;
+  if (g.source === SOURCES.web) {
+    const turn = chat.turns?.find(t => t.answer && WEB_ORIGIN[t.id]) || chat.turns?.find(t => WEB_ORIGIN[t.id]);
+    const w = turn && WEB_ORIGIN[turn.id];
+    return w ? { source: w[0], mark: w[1] } : { source: 'Web export', mark: chat.id };
+  }
+  return { source: g.source, mark: CLI_MARK[g.source] || chat.id };
+}
+
 // ---- Shortcuts: the other assistants' own app shortcuts and startup entries.
 
 function regRun(args) {
@@ -498,4 +513,4 @@ async function restore(backupRoot, { reg = regRun } = {}) {
   return { back, failed };
 }
 
-module.exports = { scan, view, read, commit, trim, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };
+module.exports = { scan, view, read, commit, trim, origin, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };

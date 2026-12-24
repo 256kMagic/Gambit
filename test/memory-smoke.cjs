@@ -41,6 +41,7 @@ async function smoke() {
     await until('!state.running&&state.chat.turns.length>'+turns);
   };
   await until('typeof state!=="undefined"&&state&&document.querySelector("[data-do=send]")');
+  await run('chatPanel.act("panelTab","assistants");inspector()');
   assert.equal(await run('!!document.querySelector("#inspector [data-do=memory]")'),false,'no memory without a folder');
   await run('invoke("setFolder")');
   await until('state.chat.folder&&document.querySelector("#inspector [data-do=memory]")');

@@ -1,6 +1,6 @@
 # Build Maxwell on Windows
 
-The local v0.83.0 installer brings your other assistants' history into Maxwell with one button, and includes 0.50.0 to 0.82.2. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Maxwell-Setup-0.83.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Nyquest-Maxwell-Setup-0.83.0-x64.exe` and `Gambit-Setup-0.83.0-x64.exe`, the names that Nyquest Maxwell 0.48.0 to 0.62.0 and Gambit 0.47.0 and earlier look for.
+The local v0.84.0 installer puts your chats in a Chats tab at right, marked and sortable by where they came from, and includes 0.50.0 to 0.83.0. From 0.20.0, use **Settings → Updates**; from 0.47.0, **Update now** installs and reopens the app without any Setup pages. Otherwise close the app and run `Maxwell-Setup-0.84.0-x64.exe` to install it or update any installed Gambit from 0.17.2. Releases also carry the same installer as `Nyquest-Maxwell-Setup-0.84.0-x64.exe` and `Gambit-Setup-0.83.0-x64.exe`, the names that Nyquest Maxwell 0.48.0 to 0.62.0 and Gambit 0.47.0 and earlier look for.
 
 For a portable build, extract the entire [Windows test ZIP](https://github.com/Nyquest-ai/maxwell/releases) to a new folder and follow [the second PC checklist](START-HERE.txt). You can run the app without a Node.js installation. Keep the extracted folders together.
 

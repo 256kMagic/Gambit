@@ -19,7 +19,7 @@ Feature availability varies with provider version, region, account and organizat
 ## Get started
 
 1. For a source checkout, follow [Windows setup](../SETUP.md) first. Run `dist\Maxwell\Maxwell.exe` and keep `dist\Maxwell` and `dist\tools` together. Open **Connections** to check the providers you use.
-2. Pick an assistant at right and type a message. Press **Enter** to send or **Shift + Enter** for a line break. Use **Ctrl + N** for a new chat. **Ctrl + K** opens search and commands: chats and the text of their messages, actions, assistants, models, settings and projects. Use the arrow keys and **Enter**; **Esc** closes it.
+2. Pick an assistant in the **Assistants** tab at right and type a message. Press **Enter** to send or **Shift + Enter** for a line break. Use **Ctrl + N** for a new chat. **Ctrl + K** opens search and commands: chats and the text of their messages, actions, assistants, models, settings and projects. Use the arrow keys and **Enter**; **Esc** closes it.
 3. To continue elsewhere, wait for this chat's reply and click a different assistant in the same conversation. The draft, completed replies, project folder, notes and attached text remain in place. The first send across providers opens a review. Check the text, then choose **Send to** the new assistant. Switch back the same way.
 4. To resume existing work, choose **Import chat**. Use an unzipped ChatGPT, Claude or Grok JSON export (Grok's is `prod-grok-backend.json`), Gemini's `My Activity/Gemini Apps/MyActivity.json` from Google Takeout (choose JSON as the activity format), one Codex, Claude Code or Grok Build JSONL session (Grok Build keeps them as `chat_history.jsonl` under `%USERPROFILE%\.grok\sessions`), a JSON message array or UTF-8 TXT or Markdown. Choose a conversation and check the visible text. Importing never sends it. Use the title menu for rename, favorite, Markdown export or deletion.
 
@@ -37,9 +37,13 @@ Choose the assistants and how far back to go, then **Bring in**. Run it again wh
 
 **Launch everything from Maxwell.** **Put away shortcuts** moves the other assistants' own app shortcuts (desktop, Start menu and startup) and their startup entries into `Shortcuts put away` in Maxwell's profile folder, and **Restore shortcuts** puts them back. Nothing is uninstalled: Maxwell runs Claude Code, Codex, Grok Build, OpenCode and Antigravity, so keep them installed. Shortcuts shared by all users need administrator rights, and Microsoft Store apps such as the ChatGPT and Claude desktop apps are unpinned or uninstalled in Windows Settings.
 
+### Chats and Assistants at right
+
+The panel at right has two tabs. **Chats** lists every conversation with the mark of where it came from: the assistant you started it with in Maxwell, or the assistant or website it was [brought in](#bring-everything-into-maxwell) from, with a small download badge. Click a chat to switch to it. Sort by **Recent** (Starred, Today, Last 7 days, Older), **Name**, **Source** or **Project**, fold a group by clicking its heading, and type in **Filter chats** to narrow the list by title, source, assistant or project. **Assistants** holds the assistant list and this chat's shared context (folder, notes, memory, attachments). **All chats** in the sidebar opens the Chats tab, and Maxwell remembers your tab, sort and folded groups.
+
 ## Run multiple chats
 
-Send your first request. While it runs, choose **+** or **Ctrl + N** for a new chat with the same assistant. Choose a provider under **Start another chat** to open a separate conversation with that assistant. Each tab can have one reply in flight. Two tabs can use the same provider at the same time. Account limits, usage and billing still apply to the combined requests.
+Send your first request. While it runs, choose **+** or **Ctrl + N** for a new chat with the same assistant. Choose a provider under **Start another chat** in the **Assistants** tab to open a separate conversation with that assistant. Each tab can have one reply in flight. Two tabs can use the same provider at the same time. Account limits, usage and billing still apply to the combined requests.
 
 | Task | Control |
 | --- | --- |
@@ -50,7 +54,7 @@ Send your first request. While it runs, choose **+** or **Ctrl + N** for a new c
 | Add to a running reply | Type while it works and choose **Send next** or press **Enter**. The message sends when the reply finishes; **Edit** takes it back. If the reply fails, it returns to the message box. |
 | Change direction | Type your update and choose **Stop & send**. Maxwell stops the reply and sends your update with the original request, what the assistant had written so far and any files it changed. |
 | Use Maxwell during a reply | Settings, themes, Telegram, Usage, the Inbox, notes, pictures, attachments and other chats all work. Only switching the running chat's assistant or model, or changing its folder, access or undo history, waits until you stop it or it finishes. |
-| Close a finished tab | Click **×** or press **Ctrl + W**. Reopen it from Conversations or **Ctrl + K**. |
+| Close a finished tab | Click **×** or press **Ctrl + W**. Reopen it from the **Chats** tab or **Ctrl + K**. |
 
 Each conversation keeps its own transcript, notes, attachments, drafts, model choices, agent access and tool selections. A new chat inside a shared project retains its folder and brief. Already dispatched requests keep their original permissions, so avoid assigning overlapping edits to the same files. For a team with separate work folders, use [Swarm](../PROJECTS-AND-SWARMS.md).
 

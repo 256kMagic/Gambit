@@ -262,13 +262,15 @@ function chatList(){
   const grid=$('#chatSwitcher');
   fillOverview(grid).then(()=>grid.querySelector('.selected')?.scrollIntoView({block:'nearest'}));
 }
+// Chats live in the right panel's Chats tab (0.84); the sidebar keeps pins,
+// quick projects and one button that opens that tab.
 function chatHistory(){
-  const list=state.list.slice().sort((a,b)=>Number(b.starred)-Number(a.starred)||b.updated-a.updated);
   const fast=state.quickProjects||[];
   const shortcuts=fast.length?'<div class="eyebrow">Quick access</div>'+fast.map(p=>
     btn('openProjectQuick',p.pinned?'pin':p.web?'globe':'folder','<span class="ell">'+esc(p.name)+'</span>',
       'quickProject','Open project · '+p.name,p.key)).join(''):'';
-  replaceChoices($('#chats'),marks()+shortcuts+'<div class="eyebrow">Conversations</div>'+list.map(t=>chatButton(t,'history')).join(''));
+  replaceChoices($('#chats'),marks()+shortcuts+'<div class="eyebrow">Conversations</div>'+
+    btn('showChats','chat','All chats <small>'+state.list.length+'</small>','showChats','Show your chats in the right panel'));
 }
 // The sidebar shows the everyday places. The rest sit behind More, which
 // stays open or closed as you left it, and Ctrl K finds every one of them.
@@ -309,7 +311,8 @@ function providerRow(id) {
 function inspector() {
   const {chat:c}=state;
   const rows=assistantList(),ready=rows.filter(id=>state.connections[id].available||c.id===id),setup=rows.length-ready.length;
-  $('#inspector').innerHTML=`<section><div class="sectionhead"><h3>${state.running&&!state.exclusive?'Start another chat':'Assistants'}</h3>${mini('connect','settings','Manage connections')}</div>
+  // Two tabs (0.84): Chats, and the assistants with this chat's shared context.
+  chatPanel.render(()=>`<section><div class="sectionhead"><h3>${state.running&&!state.exclusive?'Start another chat':'Assistants'}</h3>${mini('connect','settings','Manage connections')}</div>
     <div class="providers">${ready.map(providerRow).join('')}
     <div class="provider-block">${btn('openChatGPT','',logo('chatgpt',25)+'<span class="line"><strong>ChatGPT</strong><small>Web app</small></span>','provider website','Open ChatGPT in a separate website session')+mini('library','grid','Browse ChatGPT tools','chatgpt')}</div></div>
     ${setup?btn('connect','plug','Set up '+setup+' more assistant'+(setup===1?'':'s'),'link'):''}
@@ -323,7 +326,7 @@ function inspector() {
     ${btn('attach','attach','Attach files <span class="count">'+c.files.length+'</span>')}
     ${c.formatProof&&c.turns.length===1&&c.id==='codex'&&!c.formatBuild?btn('readerBuild','edit','Build reader in a copy','outline'):''}
     ${btn('preview','hand','Preview handoff','outline')}
-    </section>`;
+    </section>`);
 }
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
 // Assistant options (0.50): switches for each coding CLI's own features.
@@ -856,7 +859,7 @@ function chatProgress(next,job,final=false){
   state.colab=next.colab;
   state.connections=next.connections;
   chatTabs();chatHistory();
-  if(!dlg.open&&!webId&&!$('#inspector').contains(document.activeElement)){inspector();notices();}
+  if(!dlg.open&&!webId&&(!$('#inspector').contains(document.activeElement)||document.activeElement.id==='chatFilter')){inspector();notices();}
 }
 async function dispatchChat(op,data){
   const job={op,uuid:data.uuid};
@@ -1269,8 +1272,10 @@ async function act(op,arg='') {
   if(webId==='generation')return geminiControl(op,arg);
   if(op.startsWith('site') || op==='allowSave' || op==='browser' || op==='openChatGPT')
     return browserWorkspace.action(op,arg);
-  if(op==='side'||op==='inspect') {
-    const l=$('#layout');l.classList.toggle(op==='side'?'fold':'hide');
+  if(op==='side'||op==='inspect'||op==='showChats') {
+    const l=$('#layout');
+    if(op==='showChats'){l.classList.remove('hide');chatPanel.act('panelTab','chats');inspector();$('#chatFilter')?.focus();}
+    else l.classList.toggle(op==='side'?'fold':'hide');
     try{localStorage.setItem(layoutKey,JSON.stringify({fold:l.classList.contains('fold'),hide:l.classList.contains('hide')}));}catch{}
     return;
   }
@@ -1319,7 +1324,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','panelTab','panelSort','panelFold','showChats','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(swarmHere()&&[...waits,'send','confirm','queueSend','interrupt','retry'].includes(op))throw Error('This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
@@ -1488,6 +1493,7 @@ async function act(op,arg='') {
       return swarmAction('swarm',goal?{goal}:undefined);
     }
     case 'liveChecks':case 'liveCheck':case 'liveChecksCopy':case 'liveCheckRun':case 'liveChecksAll': return liveChecksUI.act(op,arg);
+    case 'panelTab':case 'panelSort':case 'panelFold': chatPanel.act(op,arg); return inspector();
     case 'gather':case 'gatherScan':case 'gatherGo':case 'gatherImports':case 'gatherShortcuts':case 'gatherShortcutsNow':case 'gatherRestore': return gatherUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
@@ -1829,7 +1835,7 @@ window.relay.onEvent((key,value)=>{
     if(state)call('view').then(n=>{if(state){state.inbox=n.inbox;inboxUI.badge();}}).catch(()=>{});
     const reviewing=key==='extensionReview';
     const row=state?.list.find(t=>t.uuid===value.uuid);
-    if(row&&row.running){row.needsReview=reviewing;chatTabs();chatHistory();}
+    if(row&&row.running){row.needsReview=reviewing;chatTabs();chatHistory();if(chatPanel.tab()==='chats'&&!$('#inspector').contains(document.activeElement))inspector();}
     if(!reviewing)extensionUI.review(key,value);
     if(!state||state.chat.uuid!==value.uuid||state.chat.pending?.request!==value.request)return;
     if(!reviewing){

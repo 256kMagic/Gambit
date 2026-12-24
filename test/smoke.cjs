@@ -171,6 +171,7 @@ async function smoke() {
   assert.equal(await run('document.querySelector("#message").value'),'Draft to preserve');
   await until('document.querySelector(".pickEffort").textContent.includes("High")');
   assert.equal(calls.length,0);
+  await run('chatPanel.act("panelTab","assistants");inspector()');
   await click('notes');await until('document.querySelector("#notes")');
   await input('#notes','Keep a recovery path.');await click('saveNotes');
   await until('!document.querySelector("#popup").open');

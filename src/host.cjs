@@ -335,10 +335,13 @@ class Host {
   view() {
     const { prefs, threads, secrets } = this.db;
     const active=this.db.active, job=this.jobs.get(active);
-    const list = threads.map(({ uuid, title, updated, id, starred, unread, failure }) => ({
+    const { origin } = require('./gather.cjs');
+    const list = threads.map(t => { const { uuid, title, updated, id, starred, unread, failure, folder } = t, from = origin(t); return {
       uuid, title, updated, id, starred, unread:!!unread && uuid!==active, failed:!!failure,
+      // Where it came from and its project folder, for the Chats panel (0.84).
+      source: from?.source || '', mark: from?.mark || id, place: folder ? path.basename(folder) : '',
       running:this.busy(uuid), needsReview:!!this.extensions.reviewFor?.(uuid)
-    }));
+    }; });
     const connections = {}, configs={};
     for (const id of providers) {
       configs[id]=this.config(id);

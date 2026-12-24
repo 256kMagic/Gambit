@@ -78,6 +78,34 @@ header{grid-area:header;display:flex;justify-content:space-between;align-items:c
 .hot .bar i{background:#f19836}
 .hot .meter small{color:var(--warn)}
 #inspector .link{margin-top:9px;width:100%}
+/* The right panel's tabs and Chats list (0.84). */
+.panelTabs{position:sticky;top:0;z-index:2;display:flex;gap:4px;margin:0 -20px;padding:12px 20px 10px;background:var(--well);border-bottom:1px solid var(--line)}
+.panelTabs button{flex:1;justify-content:center;gap:6px;padding:7px 8px;border-radius:9px;color:var(--sub)}
+.panelTabs button.selected{background:var(--hover);color:var(--text);font-weight:650}
+.panelTabs small{opacity:.7;font-weight:500}
+#inspector.chatsTab{display:flex;flex-direction:column;overflow:hidden}
+.panelChats{display:flex;flex-direction:column;min-height:0;flex:1;padding-top:12px}
+#chatFilter{width:100%;margin-bottom:8px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit;font-size:13px}
+#chatFilter:focus{outline:none;border-color:var(--accent)}
+#panelChats [hidden]{display:none!important}
+.panelSorts{display:flex;gap:4px;margin-bottom:8px}
+.panelSorts button{flex:1;justify-content:center;padding:5px 4px;font-size:12px;border-radius:8px;color:var(--sub)}
+.panelSorts button.selected{background:var(--hover);color:var(--text)}
+.panelSorts button .i{display:none}
+#panelChats{flex:1;min-height:0;overflow:auto;margin:0 -8px;padding:0 8px}
+.showChats small{margin-left:auto;opacity:.7}
+#inspector .panelChats{padding:12px 0 10px}
+.panelGroupHead{width:100%;justify-content:flex-start;gap:6px;padding:8px 4px 4px;font-size:12px;font-weight:650;color:var(--sub);text-transform:none}
+.panelGroupHead small{margin-left:auto;opacity:.7}
+.panelGroupHead .logo{max-height:15px}
+.chat-entry.panel-chat{width:100%;padding:6px 8px;border-radius:9px;color:var(--sub)}
+.chat-entry.panel-chat:hover,.chat-entry.panel-chat.selected{color:var(--text);background:var(--hover)}
+.chat-entry.panel-chat .tab-label small{display:block;font-size:11px;opacity:.75}
+.panel-mark{position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px}
+.panel-mark .logo{max-height:20px}
+.panel-from{position:absolute;right:-3px;bottom:-3px;display:grid;place-items:center;width:13px;height:13px;border-radius:50%;background:var(--button);color:white}
+.panelEmpty{color:var(--sub)}
+.panelChats>.link{flex:none}
 .colabCard{border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:4px;margin:10px 0}
 .colabOpen,.colabMeter{width:100%;text-align:left;justify-content:start;padding:8px 10px}
 .colabOpen>span{flex:1;font-weight:650}

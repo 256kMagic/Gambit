@@ -91,6 +91,7 @@ async function run(){
   assert.equal(calls.length,0);
   assert(!await js('document.querySelector(".readerPrompt").innerText.includes("private-name")'));
   await press('cancel');await press('research');await press('launch');
+  await js('chatPanel.act("panelTab","assistants");inspector()');
   await until('document.querySelector("[data-do=readerBuild]")');
   assert.equal(calls.length,1);
   assert.equal(calls[0].formatSearch,true);

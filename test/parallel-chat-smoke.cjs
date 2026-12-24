@@ -164,6 +164,7 @@ async function smoke() {
   ].map(([id,text,partial],n)=>({id,text,partial,status:'Step '+(n+1),answer:'Result for '+text.toLowerCase()+'.'}));
   assert.deepEqual(new Set(jobs.map(j=>j.id)),new Set(providers));
   await until(q('#welcome'));
+  await js('chatPanel.act("panelTab","assistants");inspector()');
   for (const [n,job] of jobs.entries()) {
     phase='launch chat '+(n+1)+' · '+job.id;
     if (n) {

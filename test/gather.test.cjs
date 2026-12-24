@@ -17,6 +17,17 @@ const CODEX = '01a006be-97d5-7fa2-b9e0-d55fbe63599d', CODEX_SUB = '01a006be-97d5
 const GROK = '01a2957c-6ab5-7392-a455-d8c86aa7b08b';
 const AGY = '7404fb7c-ffcb-4f38-9fb7-650c0b77858d', AGY_FILES = '8404fb7c-ffcb-4f38-9fb7-650c0b77858d', AGY_SUB = '9404fb7c-ffcb-4f38-9fb7-650c0b77858d';
 
+test('origin names where a chat came from and which mark to show', () => {
+  assert.equal(gather.origin({ id: 'codex', turns: [] }), null);
+  assert.deepEqual(gather.origin({ id: 'claude', gathered: { source: 'Claude Code' } }), { source: 'Claude Code', mark: 'claude' });
+  assert.deepEqual(gather.origin({ id: 'antigravity', gathered: { source: 'Antigravity' } }), { source: 'Antigravity', mark: 'antigravity' });
+  const web = gather.SOURCES.web;
+  assert.deepEqual(gather.origin({ id: 'codex', gathered: { source: web }, turns: [{ id: 'openai', answer: 'hi' }] }), { source: 'ChatGPT', mark: 'chatgpt' });
+  assert.deepEqual(gather.origin({ id: 'antigravity', gathered: { source: web }, turns: [{ id: 'gemini', answer: 'hi' }] }), { source: 'Gemini', mark: 'gemini' });
+  assert.deepEqual(gather.origin({ id: 'codex', gathered: { source: web }, turns: [{ id: 'codex', answer: 'hi' }] }), { source: 'Web export', mark: 'codex' });
+  assert.equal(gather.origin({ id: 'codex', gathered: { source: 42 } }), null);
+});
+
 const jsonl = rows => rows.map(r => JSON.stringify(r)).join('\n') + '\n';
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 

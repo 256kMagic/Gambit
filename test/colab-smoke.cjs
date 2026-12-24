@@ -106,6 +106,7 @@ async function smoke(){
   }
   phase='open from the inspector without starting the server';
   const connect='#popup [data-do="ext:connect"]',open='#popup [data-do="ext:openColab"]';
+  await js('chatPanel.act("panelTab","assistants");inspector()');
   await click('#inspector .colabOpen');
   await until(q(connect)+' && '+idle);
   await shot('setup');
