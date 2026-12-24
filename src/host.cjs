@@ -10,6 +10,7 @@ const studio = require('./studio.cjs');
 const { parseChats } = require('./import.cjs');
 const colabUsage = require('./colab-usage.cjs');
 const agentOptions = require('./agent-options.cjs');
+const extraFolders = require('./folders.cjs');
 const costs = require('./costs.cjs');
 const crashLog = require('./crash-log.cjs');
 const liveChecks = require('./live-checks.cjs');
@@ -62,7 +63,7 @@ function readText(file, maxBytes) {
   return source;
 }
 function keyFor(chat, p, model, tool) {
-  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id), p.agentOptions || null, ...(p.documents?.length ? [p.documents.map(d => d.name + ':' + d.size)] : [])])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([chat.uuid, chat.id, p.prompt, p.cap, chat.folder, model, p.accessLevel, tool, p.mcp.signature, p.contextOnly, !!p.commandReview, p.projectTools || '', p.native?.resume || '', p.images.map(i => i.id), p.agentOptions || null, ...(p.documents?.length ? [p.documents.map(d => d.name + ':' + d.size)] : []), ...(p.folders?.length ? [p.folders] : [])])).digest('hex');
 }
 // A CLI's own session only stays in step with the Maxwell transcript while
 // the same provider, folder, access, model, notes and snapshots continue it.
@@ -410,12 +411,17 @@ class Host {
       if(Object.keys(o).length)report.agentOptions=o;
       // Codex Cloud (0.53) works in its cloud environment, never in this folder.
       if(o.plan||o.cloud)report.accessLevel='read';
+      // Extra folders (0.85) beside the project, checked again for every message; never for Codex Cloud.
+      const extra=chat.folder&&!o.cloud?extraFolders.usable(chat.folders,chat.folder):[];
+      if(extra.length)report.folders=extra;
     }
     // API assistants work on a linked project through Maxwell's project tools.
     report.projectTools=!agents.includes(chat.id)&&chat.folder&&!contextOnly&&!tool&&this.db.prefs.apiProjectTools!==false?report.accessLevel:'';
     // OpenCode (0.68) asks Maxwell before every command over ACP, so at Project edits it always gets the review card.
     report.commandReview=!contextOnly && !!chat.folder && report.accessLevel==='edit' &&
-      ((reviewAgents.includes(chat.id)||report.projectTools==='edit') && this.db.prefs.reviewCommands===true || chat.id==='opencode');
+      ((reviewAgents.includes(chat.id)||report.projectTools==='edit') && this.db.prefs.reviewCommands===true || chat.id==='opencode') ||
+      // Antigravity at Full access with "Ask before each command" (0.85): approval cards instead of its sandbox.
+      (!contextOnly && !!chat.folder && report.accessLevel==='full' && chat.id==='antigravity' && report.agentOptions?.askCommands===true);
     report.mcp=contextOnly ? { names:[] } : this.extensions.summary();
     report.images=images.summary(this.images.get(chat.uuid)||[]);
     if(documents.length)report.documents=documents.map(({name,size})=>({name,size}));
@@ -520,7 +526,7 @@ class Host {
       // A review sends only the changes, read only, with no tools, skills, pictures or session.
       check(id==='codex'&&!tool&&!contextOnly,'Codex review runs in a Codex chat.');
       Object.assign(p,{prompt:review.prompt,accessLevel:'read',images:[],review:true});
-      for(const k of ['native','agentOptions','skill','commandReview'])delete p[k];
+      for(const k of ['native','agentOptions','skill','commandReview','folders'])delete p[k];
     }
     check(this.view().connections[id].available, 'Open Connections to set up ' + labels[id] + '.');
     const agent = agents.includes(id);
@@ -591,6 +597,7 @@ class Host {
         ...(id==='antigravity'&&accessLevel==='full'&&{question:text.trim()}),
         ...((id==='antigravity'||id==='opencode') && {chatAccess:contextOnly?'context':chat.folder?'project':'empty'}),
         ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
+        ...(agent && p.folders?.length && {folders:p.folders}),
         ...(p.review && {review:true}),
         // 0.55: reasoning summaries (Settings) and PDFs as documents, for API assistants only.
         ...(!agent && this.db.prefs.showReasoning===true && {reasoning:true}),
@@ -999,7 +1006,7 @@ class Host {
     // While the open chat replies, only changes to that reply's chat, folder,
     // access or undo history wait. Settings, themes, other chats and the rest
     // keep working. Settings also work during a swarm, plan or media job.
-    const waits=['switch','selection','delete','folder','edits','agentOptions','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
+    const waits=['switch','selection','delete','folder','chatFolderAdd','chatFolderRemove','edits','agentOptions','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
     const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
@@ -1226,6 +1233,14 @@ class Host {
         if (item == null) return this.view();
         check(!item || path.isAbsolute(item) && !item.startsWith('\\\\'), 'Select a local project folder.');
         staged = { item };
+      } else if (op === 'chatFolderAdd') {
+        // Extra folders (0.85): the user picks each one in a Windows folder dialog.
+        check(agents.includes(chat.id) && data?.uuid === chat.uuid && chat.folder, 'Choose a project folder for this coding chat first.');
+        const item = await this.dialog.directory();
+        if (item == null) return this.view();
+        const why = extraFolders.refusal(item);
+        check(!why, why);
+        staged = { item };
       } else if (op === 'attach') {
         const picked = await this.dialog.files();
         const items = [];
@@ -1357,6 +1372,7 @@ class Host {
             if(typeof data.apiProjectTools==='boolean')db.prefs.apiProjectTools=data.apiProjectTools;
             if(typeof data.showReasoning==='boolean')db.prefs.showReasoning=data.showReasoning;
             if(typeof data.pdfDocuments==='boolean')db.prefs.pdfDocuments=data.pdfDocuments;
+            if(typeof data.spellcheck==='boolean')db.prefs.spellcheck=data.spellcheck;
             if(['windows','moonshine'].includes(data.voiceEngine))db.prefs.voiceEngine=data.voiceEngine;
             if(data.ocrLanguage!==undefined){
               check(data.ocrLanguage===''||Object.hasOwn(require('./ocr-languages.cjs').LANGS,data.ocrLanguage),'Choose an OCR language from the list.');
@@ -1433,6 +1449,14 @@ class Host {
             if(fresh)workspace.inheritAccess(db,chat);
             break;
           }
+          case 'chatFolderAdd':
+            extraFolders.save(chat,[...(chat.folders||[]),staged.item]);
+            break;
+          case 'chatFolderRemove':
+            check(data?.uuid===chat.uuid&&typeof data.folder==='string','Choose a folder to remove.');
+            // Folders deleted from disk since they were added drop out here too.
+            extraFolders.save(chat,(chat.folders||[]).filter(d=>d.toLowerCase()!==data.folder.toLowerCase()&&!extraFolders.refusal(d)));
+            break;
           case 'agentOptions':
             check(agents.includes(chat.id)&&data?.uuid===chat.uuid,'Choose a coding assistant chat first.');
             agentOptions.save(chat,data.options);

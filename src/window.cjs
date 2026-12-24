@@ -4,7 +4,7 @@ const { appearance, colors, resolveTheme } = require('./appearance.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDesktop, webLink } = require('./desktop.cjs');
-const { attachTextMenu, showCopyMenu } = require('./context-menu.cjs');
+const { attachTextMenu, showCopyMenu, applySpelling } = require('./context-menu.cjs');
 function nativeDialogs(win) {
   async function pick(properties, filters, defaultPath) {
     const d = await dialog.showOpenDialog(win,{ properties, filters, defaultPath });
@@ -44,6 +44,7 @@ async function createWindow(host, show = true) {
   const look = appearance(win, theme, show, require('electron'));
   const web = win.webContents;
   attachTextMenu(win, web);
+  applySpelling(web.session, host.db?.prefs);
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
   // Voice input (0.40): Windows dictation on this PC; text comes back as 'voice' events.
@@ -101,6 +102,7 @@ async function createWindow(host, show = true) {
         case 'prefs': {
           const value = await host.command(op,data);
           look.save(value.prefs.theme);
+          applySpelling(web.session, host.db?.prefs);
           return { value };
         }
         case 'desktopApp': await openDesktop(data); break;

@@ -331,25 +331,32 @@ function inspector() {
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
 // Assistant options (0.50): switches for each coding CLI's own features.
 // The host keeps the same list in src/agent-options.cjs and ignores the rest.
-const AGENT_OPTIONS={codex:['web','plan','subagents','cloud'],claude:['web','plan','subagents'],antigravity:['plan'],grok:['web','plan','subagents','memory'],opencode:['plan']};
+const AGENT_OPTIONS={codex:['web','plan','subagents','cloud'],claude:['web','plan','subagents'],antigravity:['plan','askCommands'],grok:['web','plan','subagents','memory'],opencode:['plan']};
 const OPTION_TEXT={
   plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
   web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
   subagents:['Subagents','Let the assistant start helper agents for parts of the task. Needs Project edits, or Full access for Grok Build. Uses more of your plan.'],
   cloud:['Codex Cloud','Run each reply in Codex Cloud on your ChatGPT plan, with its own model, permissions and web access. Changes stay in the cloud environment, not in this folder. Maxwell asks before each send.'],
-  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Maxwell’s project memory works either way.']};
+  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Maxwell’s project memory works either way.'],
+  askCommands:['Ask before each command','At Full access, run each command only after you approve it in Maxwell, instead of inside Antigravity’s sandbox. Approved commands can reach your local network, other PCs and the internet.']};
 function optionsButton(c){
   const keys=AGENT_OPTIONS[c.id];
   if(!keys)return '';
   const on=keys.filter(k=>c.agentOptions?.[k]);
-  const label=on.includes('cloud')?'<span>Cloud</span>':on.includes('plan')?'<span>Plan</span>':on.length?'<b>'+on.length+'</b>':'';
-  return btn('agentOptions','spark',label,'folder branchBtn'+(on.length?' selected':''),'Assistant options'+(on.length?' · '+on.map(k=>OPTION_TEXT[k][0]).join(', '):''));
+  const extra=c.folder?(c.folders||[]).length:0, count=on.length+(extra?1:0);
+  const label=on.includes('cloud')?'<span>Cloud</span>':on.includes('plan')?'<span>Plan</span>':count?'<b>'+count+'</b>':'';
+  const names=[...on.map(k=>OPTION_TEXT[k][0]),...(extra?[extra+' extra folder'+(extra>1?'s':'')]:[])];
+  return btn('agentOptions','spark',label,'folder branchBtn'+(count?' selected':''),'Assistant options'+(names.length?' · '+names.join(', '):''));
 }
 function agentOptionsDialog(c){
   const keys=AGENT_OPTIONS[c.id]||[];
   modal(metalabel(c.id)+' options','<p>Features of '+esc(metalabel(c.id))+' itself, for this chat. None of them goes beyond the chat’s access level.</p>'+
     keys.map(k=>'<label class="toggle"><input type="checkbox" data-option="'+k+'" '+(c.agentOptions?.[k]?'checked':'')+'><span>'+esc(OPTION_TEXT[k][0])+'<small>'+esc(OPTION_TEXT[k][1])+'</small></span></label>').join('')+
-    (keys.includes('cloud')?'<label>Codex Cloud environment · optional<input id="cloudEnv" maxlength="100" spellcheck="false" value="'+esc(c.agentOptions?.cloudEnv||'')+'" placeholder="Leave empty for your default" aria-label="Codex Cloud environment ID"></label>':''),
+    (keys.includes('cloud')?'<label>Codex Cloud environment · optional<input id="cloudEnv" maxlength="100" spellcheck="false" value="'+esc(c.agentOptions?.cloudEnv||'')+'" placeholder="Leave empty for your default" aria-label="Codex Cloud environment ID"></label>':'')+
+    // Extra folders (0.85): other folders this assistant may use beside the project, at the chat's access level.
+    (c.folder?'<h3>Extra folders</h3><p>Folders beside the project that '+esc(metalabel(c.id))+' may also use, at this chat’s access level, such as a second repository. Adding or removing one saves at once.</p>'+
+      (c.folders||[]).map(d=>'<div class="fileRow"><span class="path">'+esc(d)+'</span>'+btn('chatFolderRemove','close','','link','Stop sharing '+d,d)+'</div>').join('')+
+      btn('chatFolderAdd','folder','Add folder…','outline'):''),
     (c.id==='codex'&&c.folder?btn('codexReview','eye','Codex review…','outline')+btn('cloudChanges','import','Cloud changes…','outline'):'')+(c.id==='claude'?btn('claudeCloud','up','Cloud session…','outline'):'')+btn('dismiss','','Cancel','outline')+btn('saveAgentOptions','check','Save','primary','',c.uuid));
 }
 // Claude cloud sessions (0.53): Claude Code sends a message to a cloud session, or starts one on a
@@ -1079,6 +1086,7 @@ function preferences() {
     <p>The reasoning summary stays collapsed under each reply and is never sent to other assistants. OpenAI may ask you to verify your organization first. PDFs as documents can cost more tokens than their text; up to 5 PDFs and 32 MB per message.</p>
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Maxwell approval card instead of granting blanket Full access.</p>
+    <label class="toggle"><input id="spellcheck" type="checkbox" ${p.spellcheck!==false?'checked':''}> Check spelling as you type · right-click an underlined word for suggestions</label>
     <label>Voice input<select id="voiceEngine"><option value="windows" ${p.voiceEngine!=='moonshine'?'selected':''}>Windows dictation · your Windows language</option><option value="moonshine" ${p.voiceEngine==='moonshine'?'selected':''}>Moonshine · offline, English only</option></select></label>
     <label>OCR also reads<select id="ocrLanguage"><option value="">English only</option></select></label>
     <p id="ocrLanguageNote">OCR always reads English. A second language downloads its model once, the first time OCR uses it.</p>
@@ -1320,7 +1328,7 @@ async function act(op,arg='') {
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
-  const waits=['folder','setFolder','clearFolder','edits','saveAccess','saveAgentOptions','runCodexReview','sendClaudeCloud','choose','remove','delete','compactChat','compactClear',
+  const waits=['folder','setFolder','clearFolder','chatFolderAdd','chatFolderRemove','edits','saveAccess','saveAgentOptions','runCodexReview','sendClaudeCloud','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
@@ -1451,7 +1459,7 @@ async function act(op,arg='') {
     }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,spellcheck:$('#spellcheck').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
@@ -1538,6 +1546,10 @@ async function act(op,arg='') {
     case 'clearFolder':return change('folder',{clear:true});
     case 'edits':return accessDialog(c);
     case 'agentOptions':return agentOptionsDialog(c);
+    case 'chatFolderAdd':
+    case 'chatFolderRemove':
+      await change(op,{uuid:c.uuid,...(op==='chatFolderRemove'&&{folder:arg})});
+      return agentOptionsDialog(state.chat);
     case 'codexReview':return codexReviewDialog(c);
     case 'claudeCloud':return claudeCloudDialog(c);
     case 'cloudChanges':return cloudChangesDialog(c);

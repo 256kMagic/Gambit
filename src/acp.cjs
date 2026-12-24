@@ -29,16 +29,19 @@ const PREAMBLE = 'Maxwell access for this reply: you can read, search and edit f
   'Each terminal command asks the user for approval in Maxwell, so run only the commands the request needs. ' +
   'If the user declines a command, do not retry it or work around it; report what could not be checked. ' +
   'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
+// Extra folders (0.85) the user added to the chat widen where files may be accessed.
+const LIMIT = 'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ';
+const limit = extras => extras?.length ? require('./folders.cjs').scope(extras) + ' ' : LIMIT;
 // The access a reply has from its policy (0.60), with command review or Full-access commands (0.68).
-function preamble(policy, review = false) {
-  if (!policy) return PREAMBLE;
+function preamble(policy, review = false, extras = []) {
+  if (!policy) return PREAMBLE.replace(LIMIT, limit(extras));
   const commands = review ? 'Each terminal command asks the user for approval in Maxwell, so run only the commands the request needs. ' +
       'If the user declines a command, do not retry it or work around it; report what could not be checked. '
     : policy.commands ? 'You can run terminal commands inside this project when the request needs them. '
     : 'Terminal commands are not available in this reply, so do not run any; say which commands would be needed instead. ';
   return 'Maxwell access for this reply: ' + (policy.edits ? 'you can read, search and edit files in this project. '
     : policy.reads ? 'you can read and search files in this project, but not edit them. ' : 'answer from the supplied chat context; do not read local files. ') +
-    'Limit local file access to this project; never inspect parent directories, user profiles or global configuration. ' +
+    limit(extras) +
     commands + 'Native MCP tools are not available. Never claim an action you did not perform.\n\n';
 }
 const NO_IMAGES = 'This Antigravity version cannot read pictures. Update Antigravity, switch to Claude, Codex or an API assistant, or remove the pictures.';
@@ -105,13 +108,17 @@ function localFile(value) {
   if (/^\/[A-Za-z]:[\\/]/.test(v)) v = v.slice(1);
   return v;
 }
-function inside(cwd, value) {
+function insideRoot(root, full) {
+  const rel = path.relative(root, full);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  return process.platform !== 'win32' || full.toLowerCase().startsWith(path.resolve(root).toLowerCase());
+}
+// In the project, or in one of the chat's extra folders (0.85). Relative paths are from the project.
+function inside(cwd, value, extras = []) {
   const file = localFile(value);
   if (!file) return false;
   const full = path.resolve(cwd, file);
-  const rel = path.relative(cwd, full);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return false;
-  return process.platform !== 'win32' || full.toLowerCase().startsWith(path.resolve(cwd).toLowerCase());
+  return [cwd, ...extras].some(root => insideRoot(root, full));
 }
 // Every path a tool call names: its locations, and path-like input fields.
 function paths(call) {
@@ -130,7 +137,7 @@ function commandOf(call) {
 }
 // Decide one permission request. approve(command) shows the user's review card; without
 // it (a picture reply without per-command review, 0.60) commands are refused unseen.
-async function decide(params, cwd, approve, policy = { reads: true, edits: true, web: true }) {
+async function decide(params, cwd, approve, policy = { reads: true, edits: true, web: true }, extras = []) {
   const call = params?.toolCall || {};
   const options = Array.isArray(params?.options) ? params.options : [];
   const pick = kinds => options.find(o => kinds.includes(o?.kind) && typeof o.optionId === 'string')?.optionId;
@@ -139,9 +146,9 @@ async function decide(params, cwd, approve, policy = { reads: true, edits: true,
     : reject ? { outcome: { outcome: 'selected', optionId: reject } } : { outcome: { outcome: 'cancelled' } };
   const kind = typeof call.kind === 'string' ? call.kind : 'other';
   const named = paths(call);
-  const contained = named.every(p => inside(cwd, p));
+  const contained = named.every(p => inside(cwd, p, extras));
   if (kind === 'execute') {
-    // A command whose working folder lies outside the project is refused unseen.
+    // A command whose working folder lies outside the project and its extra folders is refused unseen.
     if (!contained) return { ...answer(false), note: 'outside' };
     const { command, reason } = commandOf(call);
     if (typeof approve !== 'function') return policy.commands ? { ...answer(true), command, approved: true, unreviewed: true } : { ...answer(false), command, refused: true };
@@ -160,6 +167,8 @@ async function runAcp(options) {
   const cli = require('./cli.cjs');
   const { findCli, tokens, activityLog, failure, terminate, checkSession } = cli._internal;
   const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand, policy } = options;
+  // Extra folders (0.85), checked again now: existing, not protected, not inside the project.
+  const extras = require('./folders.cjs').usable(options.folders, cwd);
   const id = options.id === 'opencode' ? 'opencode' : 'antigravity', guarded = id === 'opencode';
   const name = id === 'opencode' ? 'OpenCode' : 'Antigravity';
   signal?.throwIfAborted();
@@ -240,7 +249,7 @@ async function runAcp(options) {
         try {
           let decision;
           // ACP: a request pending when the user stops is answered "cancelled".
-          try { decision = await decide(params, cwd, typeof approveCommand === 'function' ? approveCommand : null, policy || undefined); }
+          try { decision = await decide(params, cwd, typeof approveCommand === 'function' ? approveCommand : null, policy || undefined, extras); }
           catch (error) { if (signal?.aborted) return { outcome: { outcome: 'cancelled' } }; throw error; }
           if (decision.refused) refused.push(decision.command);
           else if (decision.command !== undefined && !decision.approved) declined.push(decision.command);
@@ -265,12 +274,14 @@ async function runAcp(options) {
       if (init.protocolVersion !== PROTOCOL) throw Error('This ' + name + ' version speaks a different ACP version. Update ' + name + '.');
       if (images.length && init.agentCapabilities?.promptCapabilities?.image !== true) throw Object.assign(Error(noImages(name)), { code: 'AGY_NO_IMAGES' });
       let opened;
+      // Extra folders go to agents that advertise them; the full list is resent on resume, as ACP requires.
+      const roots = extras.length && init.agentCapabilities?.sessionCapabilities?.additionalDirectories ? { additionalDirectories: extras } : {};
       if (session?.mode === 'resume') {
-        try { opened = await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [] }); }
+        try { opened = await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [], ...roots }); }
         catch (e) { throw Object.assign(Error(name + ' could not find its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
         sessionId = session.id;
       } else {
-        const created = await rpc.request('session/new', { cwd, mcpServers: [] });
+        const created = await rpc.request('session/new', { cwd, mcpServers: [], ...roots });
         if (typeof created.sessionId !== 'string' || !created.sessionId) throw Error(name + ' did not start a session.');
         sessionId = created.sessionId;
         opened = created;
@@ -290,7 +301,7 @@ async function runAcp(options) {
       signal?.throwIfAborted();
       const result = await rpc.request('session/prompt', { sessionId, prompt: [
         ...images.map(({ mime, data }) => ({ type: 'image', mimeType: mime, data })),
-        { type: 'text', text: preamble(policy, typeof approveCommand === 'function') + prompt }] });
+        { type: 'text', text: preamble(policy, typeof approveCommand === 'function', extras) + prompt }] });
       const u = result.usage || {};
       usage = tokens(id, { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cached_input_tokens: u.cachedReadTokens });
       if (signal?.aborted || result.stopReason === 'cancelled') throw new DOMException('Stopped.', 'AbortError');

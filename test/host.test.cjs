@@ -995,3 +995,72 @@ test('MAXWELL.md reaches assistants only as the user approved it: changed text w
   assert.equal(restore(db).sharedApproved, undefined);
 });
 
+
+test('extra folders are picked in a dialog, go to coding assistants with each message, and can be removed (0.85)', async t => {
+  const { cmd, preview, send, calls, dialog, dir } = fixture(t);
+  const extra = fs.mkdtempSync(path.join(__dirname, 'relay-host-extra-'));
+  t.after(() => fs.rmSync(extra, { recursive: true, force: true }));
+  await cmd('scan');
+  await cmd('folder');
+  const uuid = (await cmd('view')).chat.uuid;
+  const directory = dialog.directory;
+  t.after(() => { dialog.directory = directory; });
+  dialog.directory = async () => undefined;
+  assert.equal((await cmd('chatFolderAdd', { uuid })).chat.folders, undefined, 'a cancelled dialog changes nothing');
+  dialog.directory = async () => extra;
+  assert.deepEqual((await cmd('chatFolderAdd', { uuid })).chat.folders, [extra]);
+  await assert.rejects(cmd('chatFolderAdd', { uuid }), /already added/);
+  fs.mkdirSync(path.join(dir, 'sub'));
+  dialog.directory = async () => path.join(dir, 'sub');
+  await assert.rejects(cmd('chatFolderAdd', { uuid }), /already part of the chat’s project/);
+  dialog.directory = async () => process.env.SystemRoot || 'C:\\Windows';
+  if (process.platform === 'win32') await assert.rejects(cmd('chatFolderAdd', { uuid }), /Windows, program or app-settings/);
+  assert.deepEqual((await preview('Deploy')).folders, [extra]);
+  await send('Deploy');
+  assert.deepEqual(calls.at(-1).folders, [extra]);
+  assert.deepEqual((await cmd('chatFolderRemove', { uuid, folder: extra.toUpperCase() })).chat.folders, undefined);
+  assert.equal((await preview('Again')).folders, undefined);
+  await send('Again');
+  assert.equal(calls.at(-1).folders, undefined);
+  await cmd('switch', { id: 'local' });
+  await assert.rejects(cmd('chatFolderAdd', { uuid: (await cmd('view')).chat.uuid }), /coding chat/, 'API chats use project tools instead');
+});
+
+test('a folder deleted since it was added is left out of the message (0.85)', async t => {
+  const { cmd, preview, send, calls, dialog } = fixture(t);
+  const [kept, gone] = [0, 1].map(() => fs.mkdtempSync(path.join(__dirname, 'relay-host-extra-')));
+  t.after(() => { for (const d of [kept, gone]) fs.rmSync(d, { recursive: true, force: true }); });
+  await cmd('scan');
+  await cmd('folder');
+  const uuid = (await cmd('view')).chat.uuid;
+  const directory = dialog.directory;
+  t.after(() => { dialog.directory = directory; });
+  for (const d of [kept, gone]) { dialog.directory = async () => d; await cmd('chatFolderAdd', { uuid }); }
+  assert.deepEqual((await preview('Deploy')).folders, [kept, gone]);
+  fs.rmSync(gone, { recursive: true, force: true });
+  assert.deepEqual((await preview('Deploy')).folders, [kept]);
+  await send('Deploy');
+  assert.deepEqual(calls.at(-1).folders, [kept]);
+  // Removing another folder still works with the stale one in the list, and drops it too.
+  assert.equal((await cmd('chatFolderRemove', { uuid, folder: kept })).chat.folders, undefined);
+});
+
+test('Antigravity at Full access with Ask before each command gets approval cards instead of its sandbox (0.85)', async t => {
+  const { cmd, preview, host } = fixture(t);
+  await cmd('scan');
+  host.clis.antigravity = { available: true };
+  await cmd('switch', { id: 'antigravity' });
+  await cmd('folder');
+  const uuid = (await cmd('view')).chat.uuid;
+  await cmd('edits', { uuid, level: 'full' });
+  assert.equal((await preview('Deploy')).commandReview, false, 'off by default: Full access keeps its sandbox');
+  await cmd('agentOptions', { uuid, options: { askCommands: true } });
+  const packet = await preview('Deploy');
+  assert.equal(packet.commandReview, true);
+  assert.deepEqual(packet.agentOptions, { askCommands: true });
+  await cmd('edits', { uuid, level: 'edit' });
+  assert.equal((await preview('Deploy')).commandReview, false, 'below Full access the option does nothing (Settings decide review there)');
+  await cmd('edits', { uuid, level: 'full' });
+  await cmd('agentOptions', { uuid, options: { plan: true } });
+  assert.equal((await preview('Deploy')).commandReview, false, 'Plan mode runs read only');
+});

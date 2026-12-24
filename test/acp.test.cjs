@@ -253,3 +253,65 @@ test('a picture reply that stops after a refused command still explains itself',
   const reply = await runCli({ id: 'antigravity', prompt: 'Build it', cwd, accessLevel: 'full', allowEdits: true, chatAccess: 'project', images: [picture] });
   assert.equal(reply.text, 'Antigravity stopped after asking to run `npm run build`.\n\n*Maxwell note: commands are off in a reply with pictures unless per-command review is on, so `npm run build` did not run.*');
 });
+
+// 0.85 · Extra folders. The temporary folder sits under AppData, which Maxwell never
+// shares, so for these tests AppData and the profile point elsewhere.
+function extraFolder(t) {
+  const fs = require('node:fs'), os = require('node:os');
+  const saved = Object.fromEntries(['APPDATA', 'LOCALAPPDATA'].map(k => [k, process.env[k]]));
+  process.env.APPDATA = process.env.LOCALAPPDATA = 'Z:\\nowhere-appdata';
+  t.mock.method(os, 'homedir', () => 'Z:\\nowhere-home');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-acp-extra-'));
+  t.after(() => { for (const [k, v] of Object.entries(saved)) if (v == null) delete process.env[k]; else process.env[k] = v; fs.rmSync(dir, { recursive: true, force: true }); });
+  return dir;
+}
+
+test('extra folders count as the project for reads, edits and command folders; elsewhere is still refused', async () => {
+  const extra = path.resolve(cwd, '..', 'extra-repo');
+  const asked = [];
+  const approve = async c => { asked.push(c.command); return true; };
+  const ask = (toolCall, extras = [extra]) => acp.decide({ sessionId: 's', toolCall, options: OPTIONS }, cwd, approve, undefined, extras);
+  const allowed = { outcome: { outcome: 'selected', optionId: 'allow' } }, denied = { outcome: { outcome: 'selected', optionId: 'deny' } };
+  assert.deepEqual(await ask({ kind: 'read', locations: [{ path: path.join(extra, 'local', 'merlin.json') }] }), allowed);
+  assert.deepEqual(await ask({ kind: 'edit', locations: [{ path: path.join(extra, 'manifest') }] }), allowed);
+  assert.deepEqual(await ask({ kind: 'read', locations: [{ path: path.join(extra, 'a') }] }, []), denied, 'without the folder it is outside');
+  assert.deepEqual(await ask({ kind: 'read', locations: [{ path: outside }] }), denied);
+  assert.deepEqual(await ask({ kind: 'read', locations: [{ path: extra + '-sibling\\a' }] }), denied, 'a sibling with the same prefix is outside');
+  const deploy = await ask({ kind: 'execute', title: 'deploy', rawInput: { CommandLine: 'npm run deploy', cwd: extra } });
+  assert.equal(deploy.approved, true);
+  assert.deepEqual(asked, ['npm run deploy']);
+  const away = await ask({ kind: 'execute', title: 'x', rawInput: { CommandLine: 'dir', cwd: outside } });
+  assert.equal(away.note, 'outside');
+  assert.deepEqual(asked, ['npm run deploy'], 'a command elsewhere is refused unseen');
+  assert.equal(acp.inside(cwd, path.join(extra, 'x'), [extra]), true);
+  assert.equal(acp.inside(cwd, path.join(extra, 'x')), false);
+});
+
+test('extra folders reach agents that advertise them, on new and resumed sessions, and the preamble names them', async t => {
+  const extra = extraFolder(t);
+  let prompts = [];
+  const scenario = async prompt => { prompts.push(prompt); return { stopReason: 'end_turn' }; };
+  const send = (log, session) => runCli({ id: 'antigravity', prompt: 'Deploy v0.7.0', cwd, accessLevel: 'full', allowEdits: true, chatAccess: 'project',
+    session, folders: [extra, 'C:\\Windows'], approveCommand: async () => true }).catch(e => e);
+  const log = installAgent(t, async (p, api) => { api.say('ok'); return scenario(p); }, { capabilities: { sessionCapabilities: { additionalDirectories: {} } } });
+  await send(log, { mode: 'new' });
+  assert.deepEqual(log.find(l => l.method === 'session/new').params, { cwd, mcpServers: [], additionalDirectories: [extra] }, 'protected folders never go along');
+  assert.match(prompts[0], /this project and these extra folders the user added/);
+  assert.ok(prompts[0].includes(JSON.stringify(extra)));
+  await send(log, { mode: 'resume', id: '11111111-2222-4333-8444-555555555555' });
+  assert.deepEqual(log.find(l => l.method === 'session/resume').params.additionalDirectories, [extra], 'the full list is resent on resume');
+});
+
+test('an agent that does not advertise extra folders gets none in the session, but Maxwell still allows them', async t => {
+  const extra = extraFolder(t);
+  const log = installAgent(t, async (prompt, api) => {
+    const answer = await api.permission({ toolCallId: 'r1', kind: 'read', title: 'Read', locations: [{ path: path.join(extra, 'a.json') }] });
+    assert.deepEqual(answer, { outcome: { outcome: 'selected', optionId: 'allow' } });
+    api.say('read it');
+    return { stopReason: 'end_turn' };
+  });
+  const reply = await runCli({ id: 'antigravity', prompt: 'Read it', cwd, accessLevel: 'edit', allowEdits: true, chatAccess: 'project',
+    session: { mode: 'new' }, folders: [extra], approveCommand: async () => true });
+  assert.equal(reply.text, 'read it');
+  assert.deepEqual(log.find(l => l.method === 'session/new').params, { cwd, mcpServers: [] });
+});

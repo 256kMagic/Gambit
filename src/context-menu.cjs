@@ -14,9 +14,26 @@ function attachTextMenu(win, web, current = () => true) {
   });
 }
 
-function editingItems({editFlags:flags, isEditable, formControlType, linkURL, selectionText}, web, clipboard, available) {
-  const items = [];
+// Spelling (0.85): Chromium marks the word under the pointer with the Windows
+// spell checker, which works offline and downloads nothing. A suggestion
+// replaces only that word, in the field that was right-clicked.
+const MAX_SUGGESTIONS = 6;
+function spellingItems({misspelledWord:word, dictionarySuggestions}, web, available) {
+  if (typeof word !== 'string' || !word) return [];
+  const items = (Array.isArray(dictionarySuggestions) ? dictionarySuggestions : [])
+    .filter(s => typeof s === 'string' && s).slice(0, MAX_SUGGESTIONS)
+    .map(s => ({label:s, click() { if (available()) web.replaceMisspelling(s); }}));
+  if (!items.length) items.push({label:'No spelling suggestions', enabled:false});
+  items.push({label:'Add to dictionary', click() {
+    if (available()) web.session.addWordToSpellCheckerDictionary(word);
+  }}, {type:'separator'});
+  return items;
+}
+
+function editingItems(params, web, clipboard, available) {
+  const {editFlags:flags, isEditable, formControlType, linkURL, selectionText} = params;
   const password = formControlType === 'input-password';
+  const items = isEditable && !password ? spellingItems(params, web, available) : [];
   function action(label, method, enabled, accelerator) {
     items.push({label, enabled:!!enabled, accelerator, click() {
       if (enabled && available()) web[method]();
@@ -60,4 +77,8 @@ function showCopyMenu(win, keys, Menu) {
     Menu.buildFromTemplate(items).popup({window:win,callback:()=>resolve()});
   });
 }
-module.exports = { attachTextMenu, editingItems, showCopyMenu };
+// Check spelling as you type: Settings, on unless turned off.
+function applySpelling(session, prefs) {
+  session?.setSpellCheckerEnabled?.(prefs?.spellcheck !== false);
+}
+module.exports = { attachTextMenu, editingItems, spellingItems, showCopyMenu, applySpelling };

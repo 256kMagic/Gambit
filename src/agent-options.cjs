@@ -9,14 +9,18 @@
 //   cloud      run each reply in Codex Cloud (0.53), optionally in a saved cloud environment
 //              (cloudEnv). Codex Cloud manages its own permissions, web access and model, and
 //              its changes stay in the cloud, so the run has no local access at all.
+//   askCommands  Antigravity at Full access (0.85): instead of its terminal sandbox, which has
+//              no network, each command waits for the user's approval card in Maxwell (over
+//              ACP), so an approved command can reach the local network and the internet.
+//              It changes how commands are allowed, not what the access level allows.
 // See docs/PLATFORM-PARITY.md for the flags behind each switch.
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
 
-const SWITCHES = ['web', 'plan', 'subagents', 'memory', 'cloud'];
+const SWITCHES = ['web', 'plan', 'subagents', 'memory', 'cloud', 'askCommands'];
 const SUPPORT = {
   codex: ['web', 'plan', 'subagents', 'cloud'],
   claude: ['web', 'plan', 'subagents'],
-  antigravity: ['plan'],
+  antigravity: ['plan', 'askCommands'],
   grok: ['web', 'plan', 'subagents', 'memory'],
   opencode: ['plan']
 };
@@ -58,7 +62,8 @@ function effective(id, options, { edits, full }) {
     plan, edits, full,
     web: !!o.web && !full,
     subagents: !!o.subagents && (id === 'grok' ? full : edits),
-    memory: !!o.memory
+    memory: !!o.memory,
+    ...(id === 'antigravity' && { askCommands: !!o.askCommands && full })
   };
 }
 
