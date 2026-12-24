@@ -835,7 +835,9 @@ function mergeActivity(a, b) {
   return out;
 }
 
-const MISSING_SESSION = /no conversation found|no rollout found|thread\/resume failed|conversation "[^"]*" not found/i;
+// Antigravity's CLI says "trajectory not found" for a conversation made in the
+// desktop app, which keeps its own store (0.84.1).
+const MISSING_SESSION = /no conversation found|no rollout found|thread\/resume failed|conversation "[^"]*" not found|trajectory not found|not found in any store/i;
 const CLAUDE_TOOLS = { Edit: 'edits', MultiEdit: 'edits', Write: 'edits', NotebookEdit: 'edits',
   Read: 'reads', Glob: 'searches', Grep: 'searches', Bash: 'commands', PowerShell: 'commands' };
 

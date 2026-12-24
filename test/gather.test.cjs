@@ -96,6 +96,8 @@ function fixture(t) {
     marks(user, [[0, 'Build'], [5, 'Make']]), Buffer.from(JSON.stringify([[1, 0], [2, 1], [3, 2], [6, Buffer.byteLength('\n\nDone.\n')]])));
   db.close();
   write(path.join(agy, 'brain', AGY, 'dashboard_plan.md'), '# Plan\nBlue tiles.');
+  // Roku Dashboard also ran in the Antigravity CLI, so the CLI can continue it.
+  write(path.join(home, '.gemini', 'antigravity-cli', 'conversations', AGY + '.db'), '');
   write(path.join(agy, 'brain', AGY_FILES, 'review.md'), '# Review\nAll good.');
   write(path.join(agy, 'brain', AGY_FILES, 'review.md.metadata.json'), '{}');
   // OpenCode: its sessions in opencode.db.
@@ -119,6 +121,17 @@ function fixture(t) {
 }
 
 const scanOf = (f, db) => gather.scan({ db, home: f.home, env: {}, temp: f.temp, maxwellRoot: f.maxwellRoot, desktop: path.join(f.home, 'Desktop'), reg: async () => '' });
+
+test('an Antigravity desktop-app conversation sends its transcript instead of resuming', async t => {
+  const f = fixture(t);
+  fs.rmSync(path.join(f.home, '.gemini', 'antigravity-cli'), { recursive: true, force: true });
+  const plan = await scanOf(f, initial());
+  assert.equal(gather.view(plan).sources.find(s => s.id === 'antigravity').resumable, 0);
+  const read = await gather.read(plan, { sources: ['antigravity'] });
+  const agy = read.chats.find(c => c.chat.title === 'Roku Dashboard').chat;
+  assert.equal(agy.turns.length, 2);
+  assert.equal(agy.native, undefined, 'the CLI cannot find desktop-app conversations');
+});
 
 test('a scan finds every assistant, skipping Maxwell, temporary and helper sessions', async t => {
   const f = fixture(t);
@@ -157,6 +170,7 @@ test('reading builds chats in their folders that continue the original session',
   const agy = chats['antigravity:Roku Dashboard'];
   assert.deepEqual(agy.turns.map(x => [x.question, x.answer]), [['Build the dashboard', 'Done.'], ['Make it blue', 'Blue now.']]);
   assert.deepEqual(agy.files.map(x => x.name), ['dashboard_plan.md']);
+  assert.equal(agy.native.session, AGY, 'in the CLI store, so it continues the session');
   const files = chats['antigravity:Home Lab Review'];
   assert.equal(files.turns.length, 0, 'artifacts alone still make a chat');
   assert.deepEqual(files.files.map(x => [x.name, x.text]), [['review.md', '# Review\nAll good.']]);

@@ -35,6 +35,7 @@ const SOURCES = { claude: 'Claude Code', codex: 'Codex', grok: 'Grok Build', ant
 // The chat continues the CLI's own session; OpenCode's IDs are not UUIDs, so it gets the text only.
 const RESUMABLE = new Set(['claude', 'codex', 'grok', 'antigravity']);
 // A web chat continues on the matching assistant Maxwell runs; its turns keep their origin.
+const resumable = item => RESUMABLE.has(item.provider) && item.resume !== false;
 const WEB_CHAT = { openai: 'codex', claude: 'claude', xai: 'grok', gemini: 'antigravity' };
 const APP_NAME = /^(?:ChatGPT|Claude|Codex|Antigravity|Grok|OpenCode|Gemini)\b/i;
 const NOT_OURS = /maxwell|gambit/i;
@@ -60,6 +61,8 @@ function places({ home = os.homedir(), env = process.env } = {}) {
     grok: path.join(env.GROK_HOME || path.join(home, '.grok'), 'sessions'),
     antigravity: path.join(home, '.gemini', 'antigravity', 'conversation_summaries.db'),
     brain: path.join(home, '.gemini', 'antigravity', 'brain'),
+    // The Antigravity CLI that Maxwell runs resumes only conversations in its own store.
+    antigravityCli: path.join(home, '.gemini', 'antigravity-cli', 'conversations'),
     opencode: path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'opencode', 'opencode.db'),
     skills: { 'Claude Code': path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'skills'), Codex: path.join(codex, 'skills'),
       OpenCode: path.join(home, '.config', 'opencode', 'skills'), 'Grok Build': path.join(env.GROK_HOME || path.join(home, '.grok'), 'skills') },
@@ -161,7 +164,7 @@ const sqlTime = value => {
   return Number.isFinite(ms) ? ms : 0;
 };
 
-async function scanAntigravity(file, add) {
+async function scanAntigravity(file, add, cliStore = '') {
   if (!fs.existsSync(file)) return;
   const { db, done } = openDb(file);
   try {
@@ -171,7 +174,10 @@ async function scanAntigravity(file, add) {
       if (r.parent || r.depth > 0) { add({ provider: 'antigravity', id: r.id, skip: 'subagent' }); continue; }
       let cwd = '';
       try { const uri = JSON.parse(r.w || '[]')[0]; if (typeof uri === 'string' && uri.startsWith('file:')) cwd = fileURLToPath(uri); } catch {}
-      add({ provider: 'antigravity', id: r.id, db: file, brain: path.join(path.dirname(file), 'brain', r.id), cwd, title: String(r.title || ''), first: String(r.preview || ''), updated: sqlTime(r.t), size: Number(r.n) || 0 });
+      // Conversations made in the desktop app live only in its store, so the CLI
+      // cannot continue them; those chats send their transcript instead (0.84.1).
+      const resume = !!cliStore && fs.existsSync(path.join(cliStore, r.id + '.db'));
+      add({ provider: 'antigravity', id: r.id, db: file, brain: path.join(path.dirname(file), 'brain', r.id), resume, cwd, title: String(r.title || ''), first: String(r.preview || ''), updated: sqlTime(r.t), size: Number(r.n) || 0 });
     }
   } finally { db.close(); done(); }
 }
@@ -334,7 +340,7 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
   await scanClaude(where.claude, add);
   await scanCodex(where.codex, add);
   await scanGrok(where.grok, add);
-  try { await scanAntigravity(where.antigravity, add); } catch (e) { notes.push('Antigravity: ' + e.message); }
+  try { await scanAntigravity(where.antigravity, add, where.antigravityCli); } catch (e) { notes.push('Antigravity: ' + e.message); }
   try { await scanOpenCode(where.opencode, add); } catch (e) { notes.push('OpenCode: ' + e.message); }
   const imports = path.join(base, 'Imports');
   await scanWeb(imports, add);
@@ -353,7 +359,7 @@ function view(plan) {
   for (const it of plan.items) {
     const s = sources[it.provider] ||= { id: it.provider, label: SOURCES[it.provider], chats: 0, updates: 0, resumable: 0, newest: 0 };
     if (it.replace) s.updates++; else s.chats++;
-    if (RESUMABLE.has(it.provider) && it.cwd && isDir(it.cwd)) s.resumable++;
+    if (resumable(it) && it.cwd && isDir(it.cwd)) s.resumable++;
     s.newest = Math.max(s.newest, it.updated);
   }
   const folders = [...new Set(plan.items.filter(it => it.cwd && isDir(it.cwd)).map(it => path.resolve(it.cwd)))];
@@ -370,7 +376,7 @@ function chatFor(item, turns, omitted, now, files = [], fallback = 'codex') {
   c.files = files;
   c.updated = item.updated || now;
   if (item.cwd && isDir(item.cwd)) c.folder = path.resolve(item.cwd);
-  if (RESUMABLE.has(item.provider) && UUID.test(item.id) && c.folder && turns.at(-1)?.at)
+  if (resumable(item) && UUID.test(item.id) && c.folder && turns.at(-1)?.at)
     c.native = { provider: id, session: item.id, key: '', imported: true, turns: turns.length, at: turns.at(-1).at };
   c.gathered = { source: SOURCES[item.provider], session: item.provider === 'web' ? item.source : item.id, omitted, at: now };
   return c;

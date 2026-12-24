@@ -110,6 +110,10 @@ test('a missing session is reported separately so the caller can rebuild', async
     // The same text from a fresh run is an ordinary failure.
     await assert.rejects(runCli({ id, prompt: 'hi', cwd: process.cwd() }), e => e.code !== 'SESSION_MISSING');
   }
+  // A conversation from the Antigravity desktop app is not in the CLI's store (0.84.1).
+  current = 'antigravity';
+  stderr.antigravity = 'Print mode: SendUserMessage failed: not_found: trajectory not found: ' + ID + ': not found';
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'hi', cwd: process.cwd(), session: { mode: 'resume', id: ID } }), { code: 'SESSION_MISSING' });
 });
 
 test('reviewed tool rounds resume the session and send only the new result', async () => {

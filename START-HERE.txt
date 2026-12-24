@@ -1,7 +1,7 @@
 MAXWELL FOR WINDOWS   /   SECOND PC TEST
 =================================================
 
-For the v0.84.0 installer, close Maxwell, run Maxwell-Setup-0.84.0-x64.exe,
+For the v0.84.1 installer, close Maxwell, run Maxwell-Setup-0.84.1-x64.exe,
 and open Maxwell from Start. Right-click a reply to copy it, then select
 part of it and right-click Copy. Continue at step 3. The installer includes
 the terminal; bundled media tools are optional and omitted from it.
