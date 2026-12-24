@@ -172,3 +172,52 @@ test('undo snapshots work inside a branch folder', async t => {
   assert.equal(read(dir, 'b.txt'), 'bee\n');
   await worktrees.remove(wt, { deleteBranch: true, force: true });
 });
+
+// 0.82.3: the Easy Swarm live check failed with git's "Author identity unknown" on a PC
+// without a global git identity. Hide every identity the way that PC had none.
+function noIdentity(t) {
+  const keys = ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  const empty = path.join(temp(t, 'noglobal'), 'gitconfig');
+  fs.writeFileSync(empty, '');
+  for (const k of keys.slice(0, 5)) delete process.env[k];
+  Object.assign(process.env, { GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1' });
+  t.after(() => { for (const k of keys) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; });
+}
+
+test('a branch commit without a git identity says how to set one', async t => {
+  const { dir, profile } = await setupIdentityRepo(t);
+  noIdentity(t);
+  await git(['config', 'user.useConfigOnly', 'true'], { cwd: dir });
+  const wt = await worktrees.create({ folder: dir, profileDir: profile, title: 'No identity', uuid: 'u-id' });
+  write(wt.path, 'new.txt', 'hi\n');
+  await assert.rejects(worktrees.merge(wt, { message: 'Work' }), error => {
+    assert.equal(error.code, 'GIT_IDENTITY');
+    assert.match(error.message, /git config --global user\.name "Your Name"/);
+    return true;
+  });
+});
+
+test('a repository identity is enough for branch commits and merges (the Easy Swarm live check)', async t => {
+  const { dir, profile } = await setupIdentityRepo(t);
+  noIdentity(t);
+  await git(['config', 'user.useConfigOnly', 'true'], { cwd: dir });
+  await git(['config', 'user.name', 'Maxwell live check'], { cwd: dir });
+  await git(['config', 'user.email', 'live-check@maxwell.invalid'], { cwd: dir });
+  const wt = await worktrees.create({ folder: dir, profileDir: profile, title: 'Repo identity', uuid: 'u-id2' });
+  write(wt.path, 'new.txt', 'hi\n');
+  const merged = await worktrees.merge(wt, { message: 'Work' });
+  assert.equal(merged.merged, true);
+  assert.equal(read(dir, 'new.txt'), 'hi\n');
+});
+
+async function setupIdentityRepo(t) {
+  const dir = temp(t, 'identity');
+  const run = args => git(args, { cwd: dir });
+  await run(['init', '--quiet', '-b', 'main']);
+  await run(['config', 'core.autocrlf', 'false']);
+  write(dir, 'README.md', '# x\n');
+  await run(['add', '-A']);
+  await run(['commit', '--quiet', '-m', 'Start']);
+  return { dir, profile: temp(t, 'identity-profile') };
+}

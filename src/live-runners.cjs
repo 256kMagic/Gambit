@@ -131,8 +131,12 @@ const RUNNERS = {
     const team = ['claude', 'codex', 'grok', 'opencode', 'antigravity'].filter(id => connections[id]?.available && connections[id].signedIn !== false).slice(0, 2);
     if (team.length < 2) throw Object.assign(Error('Easy Swarm needs two signed-in coding assistants; this PC has ' + (team.length ? 'only ' + labels(team[0]) : 'none') + '.'), { skip: true });
     const repo = temp('swarm');
-    const git = (...args) => childProcess.execFileSync('git', ['-c', 'user.name=Maxwell live check', '-c', 'user.email=live-check@maxwell.invalid', ...args], { cwd: repo, windowsHide: true, encoding: 'utf8' });
+    const git = (...args) => childProcess.execFileSync('git', args, { cwd: repo, windowsHide: true, encoding: 'utf8' });
     git('init', '-q', '-b', 'main');
+    // The repository's own identity, not -c: the swarm's branch commits and merges run in it too
+    // (0.82.3: on a PC without a global git identity they failed with "Author identity unknown").
+    git('config', 'user.name', 'Maxwell live check');
+    git('config', 'user.email', 'live-check@maxwell.invalid');
     fs.writeFileSync(path.join(repo, 'README.md'), '# Maxwell live check\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Start');

@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { git } = require('./checkpoints.cjs');
+const { git, gitFailure } = require('./checkpoints.cjs');
 
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 // From 0.63.0 new branches start with maxwell/. Branches made by Gambit and
@@ -90,7 +90,7 @@ async function commitAll(wt, message) {
   const opts = { cwd: wt.path, hooks: true };
   if (!lines(await git(['status', '--porcelain'], opts)).length) return false;
   await git(['add', '--all'], opts);
-  await git(['commit', '--quiet', '-m', message], opts).catch(error => { throw Error('git commit failed: ' + error.message); });
+  await git(['commit', '--quiet', '-m', message], opts).catch(error => { throw gitFailure('commit', error); });
   return true;
 }
 
@@ -155,7 +155,8 @@ async function merge(wt, { message } = {}) {
   await git(['merge', '--no-ff', '--no-edit', '-m', 'Merge ' + wt.branch + ' into ' + into, wt.branch], { cwd: wt.root, hooks: true })
     .catch(async error => {
       await git(['merge', '--abort'], { cwd: wt.root }).catch(() => {});
-      throw Error('git merge failed and was undone: ' + error.message);
+      const failure = gitFailure('merge', error);
+      throw failure.code === 'GIT_IDENTITY' ? failure : Error('git merge failed and was undone: ' + error.message);
     });
   const hash = (await git(['rev-parse', '--short', 'HEAD'], { cwd: wt.root })).trim();
   return { merged: true, committed, into, hash, commits: ahead };

@@ -37,6 +37,15 @@ function git(args, { cwd, gitDir, workTree, env = {}, input, encoding = 'utf8', 
   });
 }
 
+// Commits use the user's git identity. Without one, git's own message names no fix (0.82.3).
+function gitFailure(what, error) {
+  const text = String(error?.message || error);
+  if (/Author identity unknown|Committer identity unknown|unable to auto-detect email|empty ident name|no email was given/i.test(text)) {
+    return Object.assign(Error('Git does not know your name and email yet, so it cannot make the ' + what + '. In a terminal, run git config --global user.name "Your Name" and git config --global user.email "you@example.com", then try again.'), { code: 'GIT_IDENTITY' });
+  }
+  return Error('git ' + what + ' failed: ' + text);
+}
+
 const sha = value => { const v = String(value).trim(); if (!HASH.test(v)) throw Error('Unexpected git output.'); return v; };
 const toPosix = p => p.split(path.sep).join('/');
 
@@ -273,7 +282,7 @@ async function commit(cp, { message, branch } = {}) {
   const list = { ...opts, input: paths.join('\0') + '\0' };
   await git(['add', '--pathspec-from-file=-', '--pathspec-file-nul'], list);
   await git(['commit', '--quiet', '-m', text, '--pathspec-from-file=-', '--pathspec-file-nul'], list)
-    .catch(error => { throw Error('git commit failed: ' + error.message); });
+    .catch(error => { throw gitFailure('commit', error); });
   const [hash, current] = await Promise.all([git(['rev-parse', '--short', 'HEAD'], opts), git(['branch', '--show-current'], opts)]);
   return { hash: hash.trim(), branch: current.trim(), files: paths.length, at: Date.now() };
 }
@@ -324,4 +333,4 @@ function summary(cp) {
   return cp && { files: cp.files.length, added: cp.added, removed: cp.removed };
 }
 
-module.exports = { before, after, diff, revert, commit, summary, locate, git, KEEP_DAYS, BIG_FILE };
+module.exports = { before, after, diff, revert, commit, summary, locate, git, gitFailure, KEEP_DAYS, BIG_FILE };
