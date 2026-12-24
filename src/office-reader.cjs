@@ -47,6 +47,7 @@ function openZip(buffer) {
   let total = 0;
   return {
     has: name => entries.has(name.toLowerCase()),
+    names: () => [...entries.values()].map(e => e.name),
     text(name) {
       const data = this.bytes(name);
       return data && data.toString('utf8').replace(/^\uFEFF/, '');
@@ -346,4 +347,4 @@ function parseDelimited(text, delimiter = ',', maxRows = MAX_ROWS) {
   return { rows, truncated };
 }
 
-module.exports = { readOffice, supports, parseDelimited, FORMATS };
+module.exports = { readOffice, supports, parseDelimited, openZip, FORMATS };

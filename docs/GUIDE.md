@@ -23,6 +23,20 @@ Feature availability varies with provider version, region, account and organizat
 3. To continue elsewhere, wait for this chat's reply and click a different assistant in the same conversation. The draft, completed replies, project folder, notes and attached text remain in place. The first send across providers opens a review. Check the text, then choose **Send to** the new assistant. Switch back the same way.
 4. To resume existing work, choose **Import chat**. Use an unzipped ChatGPT, Claude or Grok JSON export (Grok's is `prod-grok-backend.json`), Gemini's `My Activity/Gemini Apps/MyActivity.json` from Google Takeout (choose JSON as the activity format), one Codex, Claude Code or Grok Build JSONL session (Grok Build keeps them as `chat_history.jsonl` under `%USERPROFILE%\.grok\sessions`), a JSON message array or UTF-8 TXT or Markdown. Choose a conversation and check the visible text. Importing never sends it. Use the title menu for rename, favorite, Markdown export or deletion.
 
+### Bring everything into Maxwell
+
+To move to Maxwell from the assistants you already use, choose **Bring everything in** on a new chat, **Settings → Bring in**, or **Ctrl + K** → *Bring everything into Maxwell*. Maxwell scans this PC and shows what it found before changing anything:
+
+- **Claude Code, Codex, Grok Build, Antigravity and OpenCode history.** Each conversation becomes a chat with that assistant, in the project folder it worked in. Their files are only read, so an assistant working at the time is not disturbed, and their full history stays where it is.
+- **Recent turns, and the whole session.** A chat keeps its last 60 turns, up to about 96,000 characters, with long replies shortened. A notice says how many earlier turns stay in the assistant's own history. Claude Code, Codex, Grok Build and Antigravity chats continue the original session when you send, so the assistant still has everything. OpenCode chats bring their text only.
+- **Antigravity's artifacts.** Its plans, walkthroughs and other Markdown artifacts are attached to the chat as file snapshots.
+- **Web chats.** ChatGPT, Claude, Grok and Gemini keep your history on their sites. Request an export from each, then put the ZIP, or its `conversations.json` (Grok: `prod-grok-backend.json`; Gemini: `My Activity/Gemini Apps/MyActivity.json` from Google Takeout), in **Documents\Maxwell\Imports** and choose **Scan again**. A web chat continues on the matching assistant: ChatGPT on Codex, Claude on Claude, Grok on Grok Build and Gemini on Antigravity.
+- **What is left out:** sessions Maxwell started itself, helper threads inside another session (subagents, Codex reviews), sessions in temporary folders, and sessions with no readable text.
+
+Choose the assistants and how far back to go, then **Bring in**. Run it again whenever you like: it adds only new conversations, updates chats you have not continued in Maxwell, and never brings back a chat you deleted. Skills need no copying: each assistant keeps using its own when Maxwell runs it, and they are listed in **Plugins & MCP**.
+
+**Launch everything from Maxwell.** **Put away shortcuts** moves the other assistants' own app shortcuts (desktop, Start menu and startup) and their startup entries into `Shortcuts put away` in Maxwell's profile folder, and **Restore shortcuts** puts them back. Nothing is uninstalled: Maxwell runs Claude Code, Codex, Grok Build, OpenCode and Antigravity, so keep them installed. Shortcuts shared by all users need administrator rights, and Microsoft Store apps such as the ChatGPT and Claude desktop apps are unpinned or uninstalled in Windows Settings.
+
 ## Run multiple chats
 
 Send your first request. While it runs, choose **+** or **Ctrl + N** for a new chat with the same assistant. Choose a provider under **Start another chat** to open a separate conversation with that assistant. Each tab can have one reply in flight. Two tabs can use the same provider at the same time. Account limits, usage and billing still apply to the combined requests.

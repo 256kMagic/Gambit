@@ -61,6 +61,7 @@ const extra = {
   '0.82.0': 'Updates come from the renamed Nyquest-ai/maxwell repository. ',
   '0.82.1': 'Setup now shows what Maxwell connects to, before installing. ',
   '0.82.2': 'Live checks no longer fail a check that passed. ',
+  '0.83.0': 'Bring every assistant\'s history into Maxwell with one button. ',
   '0.79.0': 'The Maxwell folder, with shared context for every assistant. ',
   '0.78.0': 'Updates come from the current Maxwell repository. ',
   '0.77.0': 'Codex can edit projects again on Windows, and Easy Swarm checks itself. ',

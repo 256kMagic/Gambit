@@ -476,6 +476,7 @@ function notices() {
   if(c.interrupt)html+='<div class="notice">'+icon('hand')+'<span>Stopping '+esc(metalabel(c.id))+'. Your update sends next, with what it had done.</span></div>';
   else if(c.queued)html+='<div class="notice">'+icon('clock')+'<span class="ell">Sends after this reply: '+esc(c.queued.text.replace(/\s+/g,' ').slice(0,140))+'</span>'+btn('queueClear','edit','Edit')+'</div>';
   html+=compareUI.notice();
+  if(!state.running)html+=gatherUI.notice(c);
   if(state.review)html='<div class="notice warn">'+icon('plug')+esc(metalabel(c.id))+' needs approval for a tool call.'+btn('reviewCall','eye','Review call')+'</div>';
   if(state.updated&&!state.running)html+='<div class="notice">'+icon('spark')+esc('Maxwell updated to '+state.updated.version+(state.updated.from?' from '+state.updated.from:'')+'.')+
     (state.updated.items.length?btn('whatsNew','book','What’s new'):'')+btn('dismissUpdated','close','','mini','Dismiss')+'</div>';
@@ -764,7 +765,7 @@ function transcript(jump) {
     stream.dataset.chat='';
     stream.innerHTML=`<div id="welcome">${heroArt()}<h1>What are we working on?</h1>
       <p>Start with <b>${metalabel(c.id)}</b> or switch assistants as you go.</p>
-      <div class="starts">${btn('projects','folders',state.project?esc(state.project.name):'Projects')+btn('swarm','swarm','Start a swarm')+btn('library','grid','Explore tools')}</div></div>`;
+      <div class="starts">${btn('projects','folders',state.project?esc(state.project.name):'Projects')+btn('swarm','swarm','Start a swarm')+btn('library','grid','Explore tools')+btn('gather','import','Bring everything in')}</div></div>`;
     return;
   }
   let wrap=stream.dataset.chat===c.uuid?stream.querySelector(':scope > .messages'):null;
@@ -1051,7 +1052,7 @@ function updateFailText(code){
 function preferences() {
   const p=state.prefs, capValue=p.contextCap||64000;
   // Other settings pages sit in a row at the top (0.75): five footer buttons did not fit.
-  modal('Settings',`<p class="maxwellHome">Maxwell folder: <b>${esc(state.maxwellRoot||'Documents\\Maxwell')}</b>. Projects and chats without a project work here, and <b>MAXWELL.md</b> in it is shared context every assistant gets at the start of a conversation. ${btn('maxwellFolder','folder','Open folder','link')} ${btn('maxwellShared','note','Edit MAXWELL.md','link')} ${state.shared?.status==='pending'?btn('sharedReview','eye','Review the changed MAXWELL.md','link'):state.shared?.status==='approved'?'<small>In use.</small>':state.shared?.status==='declined'?btn('sharedReview','eye','Kept off · review','link'):''}</p><div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
+  modal('Settings',`<p class="maxwellHome">Maxwell folder: <b>${esc(state.maxwellRoot||'Documents\\Maxwell')}</b>. Projects and chats without a project work here, and <b>MAXWELL.md</b> in it is shared context every assistant gets at the start of a conversation. ${btn('maxwellFolder','folder','Open folder','link')} ${btn('maxwellShared','note','Edit MAXWELL.md','link')} ${state.shared?.status==='pending'?btn('sharedReview','eye','Review the changed MAXWELL.md','link'):state.shared?.status==='approved'?'<small>In use.</small>':state.shared?.status==='declined'?btn('sharedReview','eye','Kept off · review','link'):''}</p><div class="settingsPages">${btn('updates','','Updates','outline')+btn('telegram','','Telegram','outline')+btn('liveChecks','','Live checks','outline')+btn('gather','','Bring in','outline','Bring everything into Maxwell')+btn('diagnostics','','Diagnostics','outline')}</div><div class="fields"><label>Appearance<select id="theme">${Object.keys(gambitThemes).map(t=>'<option '+(p.theme===t?'selected':'')+' value="'+t+'">'+gambitThemes[t][0]+'</option>').join('')}</select></label>
     <label>Handoff context limit<select id="contextCap">
       <option value="64000" ${capValue===64000?'selected':''}>Standard · 64,000 characters (~16k tokens)</option>
       <option value="128000" ${capValue===128000?'selected':''}>Extended · 128,000 characters (~32k tokens)</option>
@@ -1318,7 +1319,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(swarmHere()&&[...waits,'send','confirm','queueSend','interrupt','retry'].includes(op))throw Error('This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
@@ -1487,6 +1488,7 @@ async function act(op,arg='') {
       return swarmAction('swarm',goal?{goal}:undefined);
     }
     case 'liveChecks':case 'liveCheck':case 'liveChecksCopy':case 'liveCheckRun':case 'liveChecksAll': return liveChecksUI.act(op,arg);
+    case 'gather':case 'gatherScan':case 'gatherGo':case 'gatherImports':case 'gatherShortcuts':case 'gatherShortcutsNow':case 'gatherRestore': return gatherUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
     case 'ocrLanguagesRemove': await ocrLanguageOptions(true); return say('The downloaded OCR languages were removed.');
@@ -1809,6 +1811,7 @@ try{const l=JSON.parse(localStorage.getItem(layoutKey)||'{}');$('#layout').class
 window.relay.onEvent((key,value)=>{
   if(key==='update'&&state){state.update=value;notices();return;}
   if(key==='schedules'){scheduleUI.update(value);return;}
+  if(key==='gatherProgress'){gatherUI.onProgress(value);return;}
   if(key==='updateProgress'){
     const el=document.getElementById('updProgress'),text='Downloading the update… '+(value.total?Math.floor(100*value.done/value.total)+'% · ':'')+(value.done/1048576).toFixed(1)+' MB';
     if(el)el.textContent=text;else if(updateBusy)say(text);

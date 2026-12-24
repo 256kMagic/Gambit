@@ -207,6 +207,43 @@ class Host {
   save(options) {
     this.store.save(this.db, options);
   }
+  // Bring everything into Maxwell (0.83): scan, then import what the user chose.
+  // Reading happens outside any lock; adding the chats is one short save.
+  async gatherScan({ desktop = '' } = {}) {
+    check(!this.gathering, 'Bring everything in is already running.');
+    const gather = require('./gather.cjs');
+    // Tests point the whole scan at a sandbox home: its history, desktop and no startup entries.
+    const sandbox = this.gatherHome ? { home: this.gatherHome, env: {}, desktop: path.join(this.gatherHome, 'Desktop'), reg: async () => '' } : { desktop };
+    this.gatherPlan = await gather.scan({ db: this.db, profileDir: this.dir, maxwellRoot: workspace.root(this), ...sandbox });
+    return gather.view(this.gatherPlan);
+  }
+  async gatherImport({ sources, days = 0 } = {}) {
+    const gather = require('./gather.cjs');
+    check(this.gatherPlan, 'Scan again before bringing chats in.');
+    check(Array.isArray(sources) && sources.length && sources.every(s => typeof s === 'string' && Object.hasOwn(gather.SOURCES, s)), 'Choose what to bring in.');
+    check([0, 30, 90, 365].includes(days), 'Choose how far back to go.');
+    check(!this.gathering, 'Bring everything in is already running.');
+    this.gathering = true;
+    try {
+      const read = await gather.read(this.gatherPlan, { sources, since: days ? Date.now() - days * 86400000 : 0, fallback: current(this.db).id,
+        onProgress: (done, total) => this.push?.('gatherProgress', { done, total }) });
+      // A chat continued in Maxwell while reading keeps what it has.
+      const chats = read.chats.filter(({ item }) => !item.replace || !this.busy(item.replace));
+      const result = gather.commit(this.db, chats);
+      this.save();
+      this.gatherPlan = null;
+      this.push?.('refresh', { uuid: this.db.active });
+      return { ...result, empty: read.empty, failed: read.failed, failedCount: read.failedCount };
+    } finally { this.gathering = false; }
+  }
+  async gatherShortcuts({ desktop = '' } = {}) {
+    const gather = require('./gather.cjs');
+    const found = this.gatherPlan?.shortcuts || await gather.shortcuts({ desktop });
+    const result = await gather.putAway(found, path.join(this.dir, 'Shortcuts put away'));
+    if (this.gatherPlan) this.gatherPlan.shortcuts = { ...found, user: [], run: [] };
+    return result;
+  }
+  gatherRestore() { return require('./gather.cjs').restore(path.join(this.dir, 'Shortcuts put away')); }
   async refresh() {
     const logs = this.db.prefs.readLogs ? await this.readMeters() : {};
     const meters = this.db.prefs.readLogs ? logs : {};
@@ -387,7 +424,8 @@ class Host {
     if(agents.includes(chat.id)&&this.db.prefs.nativeSessions!==false&&!buildCopy){
       const key=nativeKey(chat,projected.chat,this.agentCwd(chat,contextOnly),report.accessLevel,contextOnly,report.commandReview,this.config(chat.id).model);
       const n=chat.native,last=chat.turns.at(-1);
-      const resume=n?.provider===chat.id&&n.key===key&&n.turns===chat.turns.length&&last?.at===n.at&&last.id===chat.id&&!last.manual;
+      // A chat brought in from a CLI's history (0.83) continues that session once; the reply then sets the usual key.
+      const resume=n?.provider===chat.id&&(n.key===key||n.imported===true)&&n.turns===chat.turns.length&&last?.at===n.at&&last.id===chat.id&&!last.manual;
       report.native={key,resume:resume?n.session:'',...(resume&&n.fork&&{fork:true})};
       // The CLI already holds the conversation. Send only the new request.
       if(resume)Object.assign(report,{prompt:field(input,32000).trim(),compacted:0,skipped:0,bytes:Buffer.byteLength(field(input,32000).trim())});

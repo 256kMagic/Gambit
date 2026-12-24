@@ -40,7 +40,7 @@ async function smoke() {
   await run('act("prefs")');
   await until('document.querySelector("dialog [data-do=liveChecks]")','Live checks button in Settings');
   // 0.75: the other settings pages sit in one row at the top; the footer holds Save settings only.
-  assert.deepEqual(await run('[...document.querySelectorAll("#popup .settingsPages button")].map(b=>b.textContent.trim())'),['Updates','Telegram','Live checks','Diagnostics']);
+  assert.deepEqual(await run('[...document.querySelectorAll("#popup .settingsPages button")].map(b=>b.textContent.trim())'),['Updates','Telegram','Live checks','Bring in','Diagnostics']);
   assert.equal(await run('new Set([...document.querySelectorAll("#popup .settingsPages button")].map(b=>Math.round(b.getBoundingClientRect().top))).size'),1,'one row');
   assert.deepEqual(await run('[...document.querySelectorAll("#popup .dlgfoot button")].map(b=>b.textContent.trim())'),['Save settings']);
   assert.equal(await run('(()=>{const f=document.querySelector("#popup .dlgfoot");return f.scrollWidth<=f.clientWidth})()'),true);

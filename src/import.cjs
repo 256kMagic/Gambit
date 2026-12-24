@@ -261,40 +261,57 @@ function grokLine(row) {
   }
 }
 
-function session(text) {
+// One session file, a line at a time (0.83: Bring everything in streams files of
+// hundreds of megabytes). Tolerant mode is for files another assistant may still be
+// writing: an unreadable or foreign line is skipped instead of failing the file.
+function sessionParser({ tolerant = false } = {}) {
   const messages = [];
-  let previousKind, sessionId, provider;
-  for (const [line] of text.matchAll(/[^\n]+/g)) {
-    if (!line.trim()) continue;
-    const row = parseJson(line);
-    if (!record(row)) unsupported();
-    if (row.type === 'session_meta' && row.payload?.source?.subagent) throw Error('Select the main Codex session.');
-    let message;
-    if ((row.type === 'user' || row.type === 'assistant') && row.message === undefined && 'content' in row) {
-      message = grokLine(row);
-    } else if (row.type === 'user' || row.type === 'assistant') {
-      message = claudeLine(row);
-    } else if (row.type === 'event_msg') {
-      if (row.payload?.type === 'thread_rolled_back') {
-        let count = row.payload.num_turns;
-        if (!Number.isSafeInteger(count) || count < 0) unsupported();
-        while (count && messages.length) if (messages.pop().role === 'user') count--;
-        continue;
+  let previousKind, sessionId, provider, subagent = false;
+  const fail = () => { if (!tolerant) unsupported(); };
+  return {
+    add(line) {
+      if (subagent || !line.trim()) return;
+      let row;
+      try { row = JSON.parse(line); } catch { if (tolerant) return; parseJson(line); }
+      if (!record(row)) return fail();
+      if (row.type === 'session_meta' && row.payload?.source?.subagent) {
+        if (!tolerant) throw Error('Select the main Codex session.');
+        subagent = true;
+        return;
       }
-      message = codexLine(row);
-    }
-    if (!message) continue;
-    if (provider && provider !== message.id) unsupported();
-    provider = message.id;
-    if (row.sessionId && sessionId && row.sessionId !== sessionId) unsupported();
-    sessionId ||= row.sessionId;
-    const kind = row.payload?.type;
-    const last = messages.at(-1);
-    if (kind && kind !== previousKind && last?.role === message.role && last.text === message.text) continue;
-    previousKind = kind;
-    messages.push(message);
-  }
-  return conversation('', messages);
+      let message;
+      if ((row.type === 'user' || row.type === 'assistant') && row.message === undefined && 'content' in row) {
+        message = grokLine(row);
+      } else if (row.type === 'user' || row.type === 'assistant') {
+        message = claudeLine(row);
+      } else if (row.type === 'event_msg') {
+        if (row.payload?.type === 'thread_rolled_back') {
+          let count = row.payload.num_turns;
+          if (!Number.isSafeInteger(count) || count < 0) return fail();
+          while (count && messages.length) if (messages.pop().role === 'user') count--;
+          return;
+        }
+        message = codexLine(row);
+      }
+      if (!message) return;
+      if (provider && provider !== message.id) return fail();
+      provider = message.id;
+      if (row.sessionId && sessionId && row.sessionId !== sessionId) return fail();
+      sessionId ||= row.sessionId;
+      const kind = row.payload?.type;
+      const last = messages.at(-1);
+      if (kind && kind !== previousKind && last?.role === message.role && last.text === message.text) return;
+      previousKind = kind;
+      messages.push(message);
+    },
+    result(title = '') { return subagent ? null : conversation(title, messages); }
+  };
+}
+
+function session(text) {
+  const parser = sessionParser();
+  for (const [line] of text.matchAll(/[^\n]+/g)) parser.add(line);
+  return parser.result();
 }
 
 function parseChats(text, filename = '') {
@@ -314,4 +331,4 @@ function parseChats(text, filename = '') {
   return visibleChats;
 }
 
-module.exports = { parseChats };
+module.exports = { parseChats, sessionParser, conversation, claudeLine, codexLine, grokLine };

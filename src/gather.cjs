@@ -1,0 +1,501 @@
+'use strict';
+// Bring everything into Maxwell (0.83). One button finds the coding assistants'
+// own history on this PC (Claude Code, Codex, Grok Build, Antigravity, OpenCode)
+// and web exports in Documents\Maxwell\Imports, and adds each conversation as a
+// Maxwell chat in its project folder. Files are only read: the other assistants
+// may still be working, and their full history stays where it is. A chat keeps
+// its recent turns; Claude Code, Codex, Grok Build and Antigravity chats continue
+// the original session on the next send, so the assistant still has everything.
+// Sessions Maxwell started itself, and ones in temporary folders, are skipped.
+// Putting shortcuts away moves the other assistants' own app shortcuts and
+// startup entries into a backup that Restore puts back; nothing is uninstalled.
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const readline = require('node:readline');
+const childProcess = require('node:child_process');
+const { createHash, randomUUID } = require('node:crypto');
+const { fileURLToPath } = require('node:url');
+const { thread } = require('./core.cjs');
+const { parseChats, sessionParser, conversation, claudeLine, codexLine, grokLine } = require('./import.cjs');
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// What a chat keeps: Maxwell loads every chat at startup and compares them on save.
+const KEEP_TURNS = 60, KEEP_CHARS = 96_000, QUESTION_CHARS = 4_000, ANSWER_CHARS = 6_000;
+const HEAD = 256 * 1024, META_HEAD = 4 * 1024 * 1024;
+const MAX_EXPORT = 32 * 1024 * 1024, MAX_ZIP = 512 * 1024 * 1024;
+// Antigravity's artifacts (plans, walkthroughs) become file snapshots, within the attach limits.
+const ARTIFACTS = 6, ARTIFACT_CHARS = 40_000;
+const SHORTENED = '\n\n[Shortened in Maxwell. The full text is in the original session.]';
+// Prompts Maxwell (and Gambit before it) sends to a CLI: those sessions are already Maxwell chats.
+// Full access adds the cli.cjs preamble in front of the others.
+const MAXWELL_PROMPT = /^\s*(?:(?:Maxwell|Gambit) access for this reply|Continue the same conversation\. Answer the current request at the end\.|Use project commands and online resources only as needed for the current user request\.)/;
+const SOURCES = { claude: 'Claude Code', codex: 'Codex', grok: 'Grok Build', antigravity: 'Antigravity', opencode: 'OpenCode', web: 'Web exports' };
+// The chat continues the CLI's own session; OpenCode's IDs are not UUIDs, so it gets the text only.
+const RESUMABLE = new Set(['claude', 'codex', 'grok', 'antigravity']);
+// A web chat continues on the matching assistant Maxwell runs; its turns keep their origin.
+const WEB_CHAT = { openai: 'codex', claude: 'claude', xai: 'grok', gemini: 'antigravity' };
+const APP_NAME = /^(?:ChatGPT|Claude|Codex|Antigravity|Grok|OpenCode|Gemini)\b/i;
+const NOT_OURS = /maxwell|gambit/i;
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+
+const lower = p => path.resolve(p).toLowerCase();
+function inside(parent, child) {
+  if (!parent || !child) return false;
+  const rel = path.relative(lower(parent), lower(child));
+  return rel === '' || (!!rel && !rel.startsWith('..') && !path.isAbsolute(rel));
+}
+const json = line => { try { const v = JSON.parse(line); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
+const list = async dir => { try { return await fsp.readdir(dir, { withFileTypes: true }); } catch { return []; } };
+const stat = async file => { try { return await fsp.stat(file); } catch { return null; } };
+const isDir = dir => { try { return fs.statSync(dir).isDirectory(); } catch { return false; } };
+const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 32);
+
+function places({ home = os.homedir(), env = process.env } = {}) {
+  const codex = env.CODEX_HOME || path.join(home, '.codex');
+  return {
+    claude: path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects'),
+    codex: [path.join(codex, 'sessions'), path.join(codex, 'archived_sessions')],
+    grok: path.join(env.GROK_HOME || path.join(home, '.grok'), 'sessions'),
+    antigravity: path.join(home, '.gemini', 'antigravity', 'conversation_summaries.db'),
+    brain: path.join(home, '.gemini', 'antigravity', 'brain'),
+    opencode: path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'opencode', 'opencode.db'),
+    skills: { 'Claude Code': path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'skills'), Codex: path.join(codex, 'skills'),
+      OpenCode: path.join(home, '.config', 'opencode', 'skills'), 'Grok Build': path.join(env.GROK_HOME || path.join(home, '.grok'), 'skills') },
+    instructions: [path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'CLAUDE.md'), path.join(codex, 'AGENTS.md'),
+      path.join(home, '.gemini', 'GEMINI.md'), path.join(home, '.config', 'opencode', 'AGENTS.md'), path.join(env.GROK_HOME || path.join(home, '.grok'), 'AGENTS.md')]
+  };
+}
+
+// The first lines of a file; a line cut off at the end is dropped.
+async function head(file, bytes = HEAD) {
+  const fh = await fsp.open(file, 'r');
+  try {
+    const buffer = Buffer.alloc(bytes);
+    const { bytesRead } = await fh.read(buffer, 0, bytes, 0);
+    const lines = buffer.subarray(0, bytesRead).toString('utf8').split('\n');
+    if (bytesRead === bytes) lines.pop();
+    return lines;
+  } finally { await fh.close(); }
+}
+
+async function walk(dir, depth, test, out = []) {
+  for (const e of await list(dir)) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory() && depth > 0) await walk(full, depth - 1, test, out);
+    else if (e.isFile() && test(e.name)) out.push(full);
+  }
+  return out;
+}
+
+// ---- Finding sessions: cheap, from the start of each file or the summary tables.
+
+async function scanClaude(dir, add) {
+  for (const project of await list(dir)) {
+    if (!project.isDirectory()) continue;
+    for (const f of await list(path.join(dir, project.name))) {
+      const id = f.name.replace(/\.jsonl$/i, '');
+      if (!f.isFile() || id === f.name || !UUID.test(id)) continue;
+      const file = path.join(dir, project.name, f.name), st = await stat(file);
+      if (!st) continue;
+      let cwd = '', first = '';
+      for (const line of await head(file)) {
+        const row = json(line);
+        if (!row) continue;
+        if (!cwd && typeof row.cwd === 'string') cwd = row.cwd;
+        if (!first && row.type === 'user') first = claudeLine(row)?.text || '';
+        if (cwd && first) break;
+      }
+      add({ provider: 'claude', id, file, cwd, first, updated: st.mtimeMs, size: st.size });
+    }
+  }
+}
+
+async function scanCodex(dirs, add) {
+  for (const dir of dirs) {
+    for (const file of await walk(dir, 4, n => /^rollout-.*\.jsonl$/i.test(n))) {
+      const st = await stat(file);
+      if (!st) continue;
+      let lines = await head(file), meta = json(lines[0] || '');
+      if (meta?.type !== 'session_meta') { lines = await head(file, META_HEAD); meta = json(lines[0] || ''); }
+      const p = meta?.type === 'session_meta' ? meta.payload : null;
+      const id = String(p?.id || p?.session_id || '');
+      if (!UUID.test(id)) continue;
+      if (p.source?.subagent) { add({ provider: 'codex', id, skip: 'subagent' }); continue; }
+      let first = '';
+      for (const line of lines) { const row = json(line); const m = row?.type === 'event_msg' && codexLine(row); if (m?.role === 'user') { first = m.text; break; } }
+      add({ provider: 'codex', id, file, cwd: typeof p.cwd === 'string' ? p.cwd : '', first, updated: st.mtimeMs, size: st.size });
+    }
+  }
+}
+
+async function scanGrok(dir, add) {
+  for (const folder of await list(dir)) {
+    if (!folder.isDirectory()) continue;
+    let cwd = '';
+    try { cwd = path.normalize(decodeURIComponent(folder.name)); } catch {}
+    for (const s of await list(path.join(dir, folder.name))) {
+      if (!s.isDirectory() || !UUID.test(s.name)) continue;
+      const file = path.join(dir, folder.name, s.name, 'chat_history.jsonl'), st = await stat(file);
+      if (!st) continue;
+      let first = '';
+      for (const line of await head(file)) { const row = json(line); const m = row && grokLine(row); if (m?.role === 'user') { first = m.text; break; } }
+      add({ provider: 'grok', id: s.name, file, cwd, first, updated: st.mtimeMs, size: st.size });
+    }
+  }
+}
+
+// Read-only in place; if the running app holds it, a copy in a temporary folder.
+function openDb(file) {
+  const { DatabaseSync } = require('node:sqlite');
+  try { return { db: new DatabaseSync(file, { readOnly: true }), done() {} }; }
+  catch {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maxwell-gather-'));
+    for (const suffix of ['', '-wal']) if (fs.existsSync(file + suffix)) fs.copyFileSync(file + suffix, path.join(dir, 'copy.db' + suffix));
+    return { db: new DatabaseSync(path.join(dir, 'copy.db'), { readOnly: true }), done() { fs.rmSync(dir, { recursive: true, force: true }); } };
+  }
+}
+const sqlTime = value => {
+  const ms = Date.parse(String(value || '').replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1'));
+  return Number.isFinite(ms) ? ms : 0;
+};
+
+async function scanAntigravity(file, add) {
+  if (!fs.existsSync(file)) return;
+  const { db, done } = openDb(file);
+  try {
+    const rows = db.prepare("select conversation_id id, title, last_modified_time t, workspace_uris w, step_count n, parent_conversation_id parent, nesting_depth depth, preview from conversation_summaries").all();
+    for (const r of rows) {
+      if (!UUID.test(String(r.id))) continue;
+      if (r.parent || r.depth > 0) { add({ provider: 'antigravity', id: r.id, skip: 'subagent' }); continue; }
+      let cwd = '';
+      try { const uri = JSON.parse(r.w || '[]')[0]; if (typeof uri === 'string' && uri.startsWith('file:')) cwd = fileURLToPath(uri); } catch {}
+      add({ provider: 'antigravity', id: r.id, db: file, brain: path.join(path.dirname(file), 'brain', r.id), cwd, title: String(r.title || ''), first: String(r.preview || ''), updated: sqlTime(r.t), size: Number(r.n) || 0 });
+    }
+  } finally { db.close(); done(); }
+}
+
+async function scanOpenCode(file, add) {
+  if (!fs.existsSync(file)) return;
+  const { db, done } = openDb(file);
+  try {
+    const rows = db.prepare('select id, directory, title, parent_id parent, time_updated t, time_archived archived from session_v2').all();
+    const firstText = db.prepare("select data from session_message where session_id = ? and type = 'user' order by seq limit 1");
+    for (const r of rows) {
+      if (r.parent) { add({ provider: 'opencode', id: r.id, skip: 'subagent' }); continue; }
+      const first = json(firstText.get(r.id)?.data || '')?.text;
+      add({ provider: 'opencode', id: String(r.id), db: file, cwd: path.normalize(String(r.directory || '')), title: String(r.title || ''),
+        first: typeof first === 'string' ? first : '', updated: Number(r.t) || 0, size: Number(r.t) || 0 });
+    }
+  } finally { db.close(); done(); }
+}
+
+// Web exports: ChatGPT, Claude and Grok conversation files and Gemini's Takeout
+// activity, loose or in their ZIP, in Documents\Maxwell\Imports.
+const EXPORT_ENTRY = /(?:^|\/)(?:conversations\.json|prod-grok-backend\.json|Gemini Apps\/MyActivity\.json)$/i;
+async function scanWeb(dir, add) {
+  const files = await walk(dir, 4, n => /\.(json|jsonl|ndjson|md|txt|zip)$/i.test(n));
+  for (const file of files) {
+    const st = await stat(file), rel = path.relative(dir, file);
+    if (!st) continue;
+    const take = (text, name, label) => {
+      let chats;
+      try { chats = parseChats(text, name); } catch (e) { add({ provider: 'web', id: rel, skip: 'unreadable', note: label + ': ' + e.message }); return; }
+      chats.forEach((c, i) => add({ provider: 'web', id: hash(label + '\0' + c.title + '\0' + (c.turns[0]?.at || 0) + '\0' + String(c.turns[0]?.question || '').slice(0, 200)),
+        source: label, index: i, chat: c, cwd: '', title: c.title, first: c.turns[0]?.question || '', updated: c.turns.at(-1)?.at || st.mtimeMs, size: st.size }));
+    };
+    if (/\.zip$/i.test(file)) {
+      if (st.size > MAX_ZIP) { add({ provider: 'web', id: rel, skip: 'too large', note: rel + ' is over 512 MB. Extract it into the Imports folder.' }); continue; }
+      let zip;
+      try { zip = require('./office-reader.cjs').openZip(await fsp.readFile(file)); }
+      catch (e) { add({ provider: 'web', id: rel, skip: 'unreadable', note: rel + ': ' + e.message }); continue; }
+      for (const name of zip.names().filter(n => EXPORT_ENTRY.test(n))) {
+        try { take(zip.text(name), path.basename(name), rel + '/' + name); }
+        catch (e) { add({ provider: 'web', id: rel + '/' + name, skip: 'unreadable', note: rel + '/' + name + ': ' + e.message }); }
+      }
+      continue;
+    }
+    if (st.size > MAX_EXPORT) { add({ provider: 'web', id: rel, skip: 'too large', note: rel + ' is over 32 MB.' }); continue; }
+    take(await fsp.readFile(file, 'utf8'), path.basename(file), rel);
+  }
+}
+
+// ---- Reading a whole session: streamed, a line at a time.
+
+async function readLines(file, add) {
+  const input = fs.createReadStream(file, { encoding: 'utf8', highWaterMark: 1 << 20 });
+  const lines = readline.createInterface({ input, crlfDelay: Infinity });
+  try { for await (const line of lines) add(line); } finally { lines.close(); input.destroy(); }
+}
+
+function antigravityTurns(file, id) {
+  const { db, done } = openDb(file);
+  try {
+    const rows = db.prepare('select user_body u, agent_body a, user_step_byte_offsets uo, agent_step_byte_offsets ao from conversations_fts where conversation_id = ? and chunk_index >= 0 order by chunk_index').all(id);
+    const steps = [];
+    const split = (body, offsets, role) => {
+      const bytes = Buffer.from(String(body || ''), 'utf8');
+      let marks;
+      try { marks = JSON.parse(Buffer.from(offsets || '').toString('utf8') || '[]'); } catch { return; }
+      if (!Array.isArray(marks)) return;
+      marks.forEach(([step, from], i) => {
+        const to = i + 1 < marks.length ? marks[i + 1][1] : bytes.length;
+        if (Number.isInteger(step) && Number.isInteger(from) && Number.isInteger(to) && to >= from)
+          steps.push({ step, role, text: bytes.subarray(from, to).toString('utf8').trim() });
+      });
+    };
+    for (const r of rows) { split(r.u, r.uo, 'user'); split(r.a, r.ao, 'assistant'); }
+    steps.sort((x, y) => x.step - y.step || (x.role === 'user' ? -1 : 1));
+    return conversation('', steps.filter(s => s.text).map(s => ({ role: s.role, text: s.text, id: 'antigravity' })))?.turns || [];
+  } finally { db.close(); done(); }
+}
+
+function openCodeTurns(file, id) {
+  const { db, done } = openDb(file);
+  try {
+    const messages = db.prepare("select id, type, data from session_message where session_id = ? and type in ('user', 'assistant') order by seq").all(id);
+    const parts = db.prepare("select data from session_part where message_id = ? and type = 'text' order by ordinal");
+    const out = [];
+    for (const m of messages) {
+      const data = json(m.data) || {};
+      const text = m.type === 'user' ? String(data.text || '') : parts.all(m.id).map(p => String(json(p.data)?.text || '')).join('\n\n');
+      if (text.trim()) out.push({ role: m.type, text, at: data.time?.created, id: 'opencode' });
+    }
+    return conversation('', out)?.turns || [];
+  } finally { db.close(); done(); }
+}
+
+// The conversation's Markdown artifacts, newest first, as file snapshots.
+async function artifacts(dir) {
+  const files = [];
+  for (const e of await list(dir)) {
+    if (!e.isFile() || !/\.md$/i.test(e.name)) continue;
+    const st = await stat(path.join(dir, e.name));
+    if (st && st.size < 4 * 1024 * 1024) files.push({ name: e.name, file: path.join(dir, e.name), at: st.mtimeMs });
+  }
+  files.sort((a, b) => b.at - a.at);
+  const out = [];
+  let left = ARTIFACT_CHARS;
+  for (const a of files.slice(0, ARTIFACTS)) {
+    if (left < 500) break;
+    let text = (await fsp.readFile(a.file, 'utf8')).trim();
+    if (!text) continue;
+    if (text.length > left) text = text.slice(0, left - SHORTENED.length) + SHORTENED;
+    left -= text.length;
+    out.push({ name: a.name, text, sourcePath: a.file, uuid: randomUUID(), at: Math.round(a.at) });
+  }
+  return out;
+}
+
+async function readTurns(item) {
+  if (item.provider === 'web') return item.chat.turns;
+  if (item.provider === 'antigravity') return antigravityTurns(item.db, item.id);
+  if (item.provider === 'opencode') return openCodeTurns(item.db, item.id);
+  const parser = sessionParser({ tolerant: true });
+  await readLines(item.file, line => parser.add(line));
+  return parser.result()?.turns || [];
+}
+
+function shorten(text, max) { return text.length <= max ? text : text.slice(0, max) + SHORTENED; }
+// The recent turns, each shortened, within KEEP_CHARS; the rest stay in the original session.
+function trim(turns) {
+  const kept = turns.slice(-KEEP_TURNS).map(t => ({ ...t, question: shorten(String(t.question || ''), QUESTION_CHARS), answer: shorten(String(t.answer || ''), ANSWER_CHARS) }));
+  let size = kept.reduce((n, t) => n + t.question.length + t.answer.length, 0);
+  while (kept.length > 1 && size > KEEP_CHARS) { const t = kept.shift(); size -= t.question.length + t.answer.length; }
+  return { turns: kept, omitted: turns.length - kept.length };
+}
+
+// ---- Scan: what would come in, with nothing changed yet.
+
+async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwellRoot = '', desktop = '', reg } = {}) {
+  const where = places({ home, env });
+  const base = maxwellRoot || path.join(home || os.homedir(), 'Documents', 'Maxwell');
+  const known = new Set(), gathered = db.gathered && typeof db.gathered === 'object' ? db.gathered : {};
+  for (const t of db.threads) if (t.native?.session) known.add(String(t.native.session).toLowerCase());
+  const items = [], skipped = { maxwell: 0, temporary: 0, subagent: 0, unreadable: 0, 'too large': 0, unchanged: 0, continued: 0, removed: 0 }, notes = [];
+  const add = item => {
+    if (item.skip) { skipped[item.skip] = (skipped[item.skip] || 0) + 1; if (item.note) notes.push(item.note); return; }
+    const key = item.provider + ':' + item.id;
+    if (item.provider !== 'web' && (known.has(String(item.id).toLowerCase()) && !gathered[key] || MAXWELL_PROMPT.test(item.first || '') ||
+        inside(path.join(base, 'Chats'), item.cwd))) { skipped.maxwell++; return; }
+    if (item.cwd && (inside(temp, item.cwd) || (profileDir && inside(profileDir, item.cwd)))) { skipped.temporary++; return; }
+    const before = gathered[key], chat = before && db.threads.find(t => t.uuid === before.uuid);
+    // You deleted the chat Maxwell made from it: do not bring it back.
+    if (before && !chat) { skipped.removed++; return; }
+    if (chat) {
+      // Any turn added in Maxwell means you continued it here.
+      if (chat.turns.length !== before.turns) { skipped.continued++; return; }
+      if (before.size === item.size && before.mtime === Math.round(item.updated)) { skipped.unchanged++; return; }
+      item.replace = chat.uuid;
+    }
+    items.push({ ...item, key, updated: Math.round(item.updated) || Date.now() });
+  };
+  await scanClaude(where.claude, add);
+  await scanCodex(where.codex, add);
+  await scanGrok(where.grok, add);
+  try { await scanAntigravity(where.antigravity, add); } catch (e) { notes.push('Antigravity: ' + e.message); }
+  try { await scanOpenCode(where.opencode, add); } catch (e) { notes.push('OpenCode: ' + e.message); }
+  const imports = path.join(base, 'Imports');
+  await scanWeb(imports, add);
+  const skills = [];
+  for (const [label, dir] of Object.entries(where.skills)) {
+    const n = (await list(dir)).filter(e => e.isDirectory()).length;
+    if (n) skills.push({ label, count: n, dir });
+  }
+  const instructions = where.instructions.filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
+  return { items, skipped, notes: notes.slice(0, 20), skills, instructions, imports, shortcuts: await shortcuts({ home, env, desktop, reg }) };
+}
+
+// What the window shows: counts per source, folders, skills and shortcuts.
+function view(plan) {
+  const sources = {};
+  for (const it of plan.items) {
+    const s = sources[it.provider] ||= { id: it.provider, label: SOURCES[it.provider], chats: 0, updates: 0, resumable: 0, newest: 0 };
+    if (it.replace) s.updates++; else s.chats++;
+    if (RESUMABLE.has(it.provider) && it.cwd && isDir(it.cwd)) s.resumable++;
+    s.newest = Math.max(s.newest, it.updated);
+  }
+  const folders = [...new Set(plan.items.filter(it => it.cwd && isDir(it.cwd)).map(it => path.resolve(it.cwd)))];
+  return { sources: Object.values(sources), folders: folders.length, folderList: folders.slice(0, 40), skipped: plan.skipped, notes: plan.notes,
+    skills: plan.skills, instructions: plan.instructions, imports: plan.imports, shortcuts: plan.shortcuts };
+}
+
+function chatFor(item, turns, omitted, now, files = [], fallback = 'codex') {
+  const id = item.provider === 'web' ? WEB_CHAT[turns.find(t => t.answer)?.id || turns[0]?.id] || fallback : item.provider;
+  const c = thread(id);
+  for (const t of turns) if (item.provider !== 'web') t.id = id;
+  c.title = String(item.title || turns[0]?.question || '').replace(/\s+/g, ' ').trim().slice(0, 100) || 'Imported chat';
+  c.turns = turns;
+  c.files = files;
+  c.updated = item.updated || now;
+  if (item.cwd && isDir(item.cwd)) c.folder = path.resolve(item.cwd);
+  if (RESUMABLE.has(item.provider) && UUID.test(item.id) && c.folder && turns.at(-1)?.at)
+    c.native = { provider: id, session: item.id, key: '', imported: true, turns: turns.length, at: turns.at(-1).at };
+  c.gathered = { source: SOURCES[item.provider], session: item.provider === 'web' ? item.source : item.id, omitted, at: now };
+  return c;
+}
+
+// Read the chosen sessions and build their chats. Nothing in the profile changes here.
+async function read(plan, { sources, since = 0, onProgress = () => {}, now = Date.now(), fallback = 'codex' } = {}) {
+  const chosen = plan.items.filter(it => sources.includes(it.provider) && it.updated >= since);
+  const chats = [], failed = [];
+  let empty = 0, done = 0;
+  for (const item of chosen) {
+    try {
+      const all = await readTurns(item);
+      for (const t of all) t.at = Number.isFinite(t.at) ? t.at : item.updated;
+      const files = item.brain ? await artifacts(item.brain) : [];
+      if (!all.length && !files.length || all.length && item.provider !== 'web' && MAXWELL_PROMPT.test(all[0].question)) empty++;
+      else {
+        const { turns, omitted } = trim(all);
+        chats.push({ item, chat: chatFor(item, turns, omitted, now, files, fallback) });
+      }
+    } catch (e) { failed.push(SOURCES[item.provider] + ' ' + String(item.id).slice(0, 40) + ': ' + String(e.message).slice(0, 120)); }
+    if (++done % 10 === 0 || done === chosen.length) onProgress(done, chosen.length);
+    if (done % 25 === 0) await new Promise(r => setImmediate(r));
+  }
+  return { chats, empty, failed: failed.slice(0, 20), failedCount: failed.length };
+}
+
+// Add the chats to the profile: new ones after your chats, a refreshed one in place.
+function commit(db, chats) {
+  db.gathered = db.gathered && typeof db.gathered === 'object' && !Array.isArray(db.gathered) ? db.gathered : {};
+  let added = 0, refreshed = 0;
+  for (const { item, chat } of chats) {
+    const at = item.replace ? db.threads.findIndex(t => t.uuid === item.replace) : -1;
+    // Only a chat still exactly as imported is refreshed; one you continued is left alone.
+    if (item.replace && (at < 0 || db.threads[at].turns.length !== db.gathered[item.key]?.turns)) continue;
+    if (at >= 0) { chat.uuid = item.replace; chat.starred = db.threads[at].starred; db.threads[at] = chat; refreshed++; }
+    else { db.threads.push(chat); added++; }
+    db.gathered[item.key] = { uuid: chat.uuid, size: item.size, mtime: item.updated, turns: chat.turns.length };
+  }
+  return { added, refreshed };
+}
+
+// ---- Shortcuts: the other assistants' own app shortcuts and startup entries.
+
+function regRun(args) {
+  return new Promise((resolve, reject) => childProcess.execFile('reg.exe', args, { windowsHide: true, encoding: 'utf8', timeout: 15_000 },
+    (error, stdout, stderr) => error ? reject(Object.assign(Error(String(stderr || error.message).trim().split('\n')[0]), { code: error.code })) : resolve(stdout)));
+}
+
+function shortcutDirs({ home = os.homedir(), env = process.env, desktop = '' } = {}) {
+  const appdata = env.APPDATA || path.join(home, 'AppData', 'Roaming');
+  return {
+    user: [['desktop', desktop || path.join(home, 'Desktop')], ['start', path.join(appdata, 'Microsoft', 'Windows', 'Start Menu', 'Programs')]],
+    shared: [['desktop', path.join(env.PUBLIC || 'C:\\Users\\Public', 'Desktop')], ['start', path.join(env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs')]]
+  };
+}
+
+async function shortcuts({ home, env = process.env, desktop, reg = regRun } = {}) {
+  const dirs = shortcutDirs({ home, env, desktop });
+  const match = name => APP_NAME.test(name) && !NOT_OURS.test(name);
+  const found = async ([area, dir]) => (await walk(dir, area === 'start' ? 3 : 0, n => /\.lnk$/i.test(n) && match(n)))
+    .map(file => ({ kind: 'lnk', area: /\\Startup\\/i.test(file) ? 'startup' : area, path: file, name: path.basename(file, '.lnk') }));
+  const user = (await Promise.all(dirs.user.map(found))).flat();
+  const shared = (await Promise.all(dirs.shared.map(found))).flat();
+  const run = [];
+  if (process.platform === 'win32' || reg !== regRun) {
+    let out = '';
+    try { out = await reg(['query', RUN_KEY]); } catch {}
+    for (const m of out.matchAll(/^ {4}(\S.*?) {4}(REG_SZ|REG_EXPAND_SZ) {4}(.*?)\r?$/gm)) {
+      const [, name, type, value] = m;
+      if ((match(name) || /chatgpt|claude|codex|antigravity|grok|opencode|gemini/i.test(value)) && !NOT_OURS.test(name + value)) run.push({ kind: 'run', name, type, value: value.trim() });
+    }
+  }
+  // Microsoft Store apps have no shortcut file; Windows Settings unpins or uninstalls them.
+  const packages = path.join((env.LOCALAPPDATA || path.join(home || os.homedir(), 'AppData', 'Local')), 'Packages');
+  const store = (await list(packages)).filter(e => e.isDirectory() && /^(?:Claude_|OpenAI\.|Google\.Gemini)/i.test(e.name))
+    .map(e => /^Claude_/i.test(e.name) ? 'Claude' : /^OpenAI\./i.test(e.name) ? 'ChatGPT' : 'Gemini');
+  return { user, shared: shared.map(s => ({ ...s, shared: true })), run, store: [...new Set(store)] };
+}
+
+// Move each shortcut into the backup and remove each startup entry, remembering
+// how to put it back. A shortcut that cannot move is left and reported.
+async function putAway(found, backupRoot, { reg = regRun, now = Date.now() } = {}) {
+  const dir = path.join(backupRoot, new Date(now).toISOString().replace(/[:.]/g, '-'));
+  fs.mkdirSync(dir, { recursive: true });
+  const done = [], failed = [];
+  for (const [i, s] of found.user.entries()) {
+    const to = path.join(dir, i + '-' + path.basename(s.path));
+    try { await fsp.rename(s.path, to); done.push({ kind: 'lnk', from: s.path, to, name: s.name }); }
+    catch (e) {
+      try { await fsp.copyFile(s.path, to); await fsp.unlink(s.path); done.push({ kind: 'lnk', from: s.path, to, name: s.name }); }
+      catch { failed.push(s.name + ': ' + e.code); }
+    }
+  }
+  for (const r of found.run) {
+    try { await reg(['delete', RUN_KEY, '/v', r.name, '/f']); done.push(r); }
+    catch (e) { failed.push(r.name + ': ' + e.message); }
+  }
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ at: now, items: done }, null, 2));
+  return { moved: done.filter(d => d.kind === 'lnk').length, removed: done.filter(d => d.kind === 'run').length, failed, dir };
+}
+
+// Put back everything from the backups not yet restored. A shortcut whose place is taken is left in the backup.
+async function restore(backupRoot, { reg = regRun } = {}) {
+  let back = 0;
+  const failed = [];
+  for (const e of await list(backupRoot)) {
+    const file = path.join(backupRoot, e.name, 'manifest.json');
+    let m;
+    try { m = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    if (m.restored) continue;
+    const left = [];
+    for (const it of m.items || []) {
+      try {
+        if (it.kind === 'lnk') {
+          if (fs.existsSync(it.from)) throw Error('a shortcut is already there');
+          fs.mkdirSync(path.dirname(it.from), { recursive: true });
+          await fsp.rename(it.to, it.from);
+        } else if (it.kind === 'run') await reg(['add', RUN_KEY, '/v', it.name, '/t', it.type === 'REG_EXPAND_SZ' ? 'REG_EXPAND_SZ' : 'REG_SZ', '/d', it.value, '/f']);
+        back++;
+      } catch (err) { left.push(it); failed.push(it.name + ': ' + err.message); }
+    }
+    fs.writeFileSync(file, JSON.stringify({ ...m, items: left, restored: !left.length }, null, 2));
+  }
+  return { back, failed };
+}
+
+module.exports = { scan, view, read, commit, trim, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };

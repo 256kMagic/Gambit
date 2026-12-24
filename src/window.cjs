@@ -104,6 +104,17 @@ async function createWindow(host, show = true) {
           return { value };
         }
         case 'desktopApp': await openDesktop(data); break;
+        // Bring everything into Maxwell (0.83).
+        case 'gatherScan': return { value: await host.gatherScan({ desktop: require('electron').app.getPath('desktop') }) };
+        case 'gatherImport': return { value: await host.gatherImport(data) };
+        case 'gatherShortcuts': return { value: await host.gatherShortcuts({ desktop: require('electron').app.getPath('desktop') }) };
+        case 'gatherRestore': return { value: await host.gatherRestore() };
+        case 'gatherImports': {
+          const dir = require('node:path').join(require('./workspace.cjs').root(host), 'Imports');
+          require('node:fs').mkdirSync(dir, { recursive: true });
+          if (await require('electron').shell.openPath(dir)) throw Error('Windows could not open the Imports folder.');
+          return { value: { dir } };
+        }
         // Local dev servers open in a preview window tied to the chat.
         case 'voiceStart': return { value:host.voice.start() };
         case 'voiceStop': return { value:host.voice.stop() };

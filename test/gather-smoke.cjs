@@ -1,0 +1,114 @@
+'use strict';
+// Desktop exercise for 0.83: Settings → Bring everything in scans a sandbox home
+// (Claude Code and Codex history, an Antigravity desktop shortcut), brings both
+// chats in with their project folder, the chat says where it came from, Ctrl+K
+// finds the window, and Put away / Restore moves the shortcut and back.
+const { app, safeStorage } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const assert = require('node:assert/strict');
+const { setTimeout: wait } = require('node:timers/promises');
+const root = path.resolve(__dirname,'..');
+const profile = fs.mkdtempSync(path.join(os.tmpdir(),'relay-ui-'));
+app.setPath('userData',profile);
+const src = process.argv.includes('--archive')?path.join(root,'dist','Maxwell','resources/app.asar/src'):path.join(root,'src');
+const { Host } = require(path.join(src,'host.cjs'));
+const { createWindow } = require(path.join(src,'window.cjs'));
+const cli = require(path.join(src,'cli.cjs'));
+cli.listModels = async ({id}) => cli.fallbackModels(id);
+cli.runCli = async () => ({ text: 'Done.' });
+
+// The sandbox lives outside the temporary folder, which Bring everything in skips.
+const sandbox = path.join(root,'dist','smoke-gather');
+fs.rmSync(sandbox,{recursive:true,force:true});
+const home = path.join(sandbox,'home'), project = path.join(sandbox,'work','alpha');
+const SESSION = '0b6a3c9e-1f2d-4e5a-8b7c-9d0e1f2a3b4c', CODEX = '01a006be-97d5-7fa2-b9e0-d55fbe63599d';
+const put = (file,text) => { fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(file,text); };
+const jsonl = rows => rows.map(r=>JSON.stringify(r)).join('\n')+'\n';
+fs.mkdirSync(project,{recursive:true});
+put(path.join(home,'.claude','projects','C--work-alpha',SESSION+'.jsonl'),jsonl([
+  {type:'user',message:{role:'user',content:'Plan the alpha release'},cwd:project,sessionId:SESSION,timestamp:'2026-12-01T10:00:00Z'},
+  {type:'assistant',message:{role:'assistant',content:[{type:'text',text:'Here is the plan.'}]},cwd:project,sessionId:SESSION,timestamp:'2026-12-01T10:00:05Z'}]));
+put(path.join(home,'.codex','sessions','2026','12','01','rollout-2026-12-01T10-00-00-'+CODEX+'.jsonl'),jsonl([
+  {timestamp:'2026-12-01T11:00:00Z',type:'session_meta',payload:{id:CODEX,cwd:project,originator:'Codex Desktop'}},
+  {timestamp:'2026-12-01T11:00:01Z',type:'event_msg',payload:{type:'user_message',message:'Fix the build'}},
+  {timestamp:'2026-12-01T11:00:02Z',type:'event_msg',payload:{type:'agent_message',message:'Fixed.'}}]));
+const shortcut = path.join(home,'Desktop','Antigravity.lnk');
+put(shortcut,'lnk');
+
+async function smoke() {
+  const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),projectRoot:path.join(sandbox,'Maxwell')});
+  host.gatherHome=home;
+  await host.scan();
+  const win=await createWindow(host,false);
+  const web=win.webContents, errors=[];
+  web.on('console-message',event=>{if(event.level==='error'){errors.push(event.message);console.log('UI',event.message?.slice(0,170));}});
+  web.setBackgroundThrottling(false);
+  const run=code=>web.executeJavaScript(code);
+  const until=async (code,label)=>{
+    for(let i=0;i<200;i++){if(await run('!!('+code+')'))return;await wait(50);}
+    throw Error('Timed out '+(label||code)+' '+await run('document.body.innerText.slice(-300)'));
+  };
+  await until('typeof state!=="undefined"&&state');
+
+  // The start screen of a new chat has the button too.
+  await until('document.querySelector("#welcome [data-do=gather]")?.textContent.includes("Bring everything in")','start screen button');
+  await run('act("prefs")');
+  await until('document.querySelector("#popup [data-do=gather]")','Bring in button in Settings');
+  await run('document.querySelector("#popup [data-do=gather]").click()');
+  await until('document.querySelector("#popup .gatherSources")','scan result');
+  const text=await run('document.querySelector("#popup").innerText');
+  assert.match(text,/Claude Code · 1 chat\s+1 continues its own session/);
+  assert.match(text,/Codex · 1 chat/);
+  assert.match(text,/1 project folder/);
+  assert.match(text,/Antigravity \(desktop\)/);
+  assert.equal(await run('document.querySelector("#popup [data-do=gatherGo]").textContent.trim()'),'Bring in 2 chats');
+  await wait(200);
+  fs.mkdirSync(path.join(root,'dist','preview'),{recursive:true});
+  fs.writeFileSync(path.join(root,'dist','preview','gather.png'),(await web.capturePage()).toPNG());
+  console.log('PASS · Settings → Bring everything in lists each assistant, folders and shortcuts');
+
+  await run('document.querySelector("#popup [data-do=gatherGo]").click()');
+  await until('document.querySelector("#popup")?.innerText.includes("Brought into Maxwell")','import result');
+  assert.match(await run('document.querySelector("#popup").innerText'),/2 chats added/);
+  const brought=host.db.threads.filter(t=>t.gathered);
+  assert.deepEqual(brought.map(t=>[t.id,t.folder,t.native?.session]).sort(),[['claude',project,SESSION],['codex',project,CODEX]]);
+  console.log('PASS · both chats came in with their project folder and session');
+
+  await run('act("dismiss")');
+  const uuid=brought.find(t=>t.id==='claude').uuid;
+  await run('act("open",'+JSON.stringify(uuid)+')');
+  await until('document.body.innerText.includes("Brought in from Claude Code.")&&document.body.innerText.includes("Sending continues that Claude Code session.")','brought-in notice');
+  await until('document.body.innerText.includes("Here is the plan.")','imported turns shown');
+  console.log('PASS · the chat shows its turns and says where it came from');
+
+  await web.sendInputEvent({type:'keyDown',keyCode:'K',modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await run('(()=>{const i=document.querySelector("#palette");i.value="bring everything";i.dispatchEvent(new Event("input"));})()');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Bring everything into Maxwell")');
+  await web.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+  console.log('PASS · Ctrl+K finds Bring everything into Maxwell');
+
+  // A second scan has nothing new; the shortcut is put away and restored.
+  await run('act("gather")');
+  await until('document.querySelector("#popup")?.innerText.includes("Nothing new to bring in")','second scan');
+  assert.match(await run('document.querySelector("#popup").innerText'),/2 already brought in/);
+  await run('document.querySelector("#popup [data-do=gatherShortcuts]").click()');
+  await until('document.querySelector("#popup [data-do=gatherShortcutsNow]")','confirm');
+  await run('document.querySelector("#popup [data-do=gatherShortcutsNow]").click()');
+  for(let i=0;i<100&&fs.existsSync(shortcut);i++)await wait(50);
+  assert.ok(!fs.existsSync(shortcut),'the shortcut was put away');
+  assert.equal(fs.readdirSync(path.join(profile,'Shortcuts put away')).length,1);
+  await until('document.querySelector("#popup")?.innerText.includes("No other assistant shortcuts to put away")','rescanned');
+  await run('document.querySelector("#popup [data-do=gatherRestore]").click()');
+  for(let i=0;i<100&&!fs.existsSync(shortcut);i++)await wait(50);
+  assert.ok(fs.existsSync(shortcut),'Restore put it back');
+  console.log('PASS · Put away shortcuts and Restore shortcuts');
+
+  assert.deepEqual(errors,[]);
+  console.log('PASS · no renderer errors');
+  win.close();
+  fs.rmSync(sandbox,{recursive:true,force:true});
+}
+app.whenReady().then(smoke).then(()=>app.exit(0)).catch(e=>{console.error(e);app.exit(1);});

@@ -259,7 +259,10 @@ function restore(db) {
     if (n !== undefined && !(n && agents.includes(n.provider) && typeof n.session === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.session) &&
         typeof n.key === 'string' && Number.isInteger(n.turns) && Number.isFinite(n.at))) delete c.native;
+    else if (n?.imported !== undefined && n.imported !== true) delete n.imported;
   }
+  // Sessions brought in from other assistants (0.83), so a second run skips or refreshes them.
+  if (db.gathered !== undefined && (!db.gathered || typeof db.gathered !== 'object' || Array.isArray(db.gathered))) delete db.gathered;
   for (const event of db.usage) if (event.id==='google' && event.state==='pending') event.state='interrupted';
   // Profiles saved before a provider existed get its default settings.
   if (!db.configs || typeof db.configs !== 'object') db.configs = {};

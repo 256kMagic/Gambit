@@ -318,6 +318,9 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .diag-ok{color:var(--good);font-weight:600}
 .diag-error{color:var(--bad);font-weight:600}
 .liveChecks{display:grid;gap:8px}
+.gatherSources{display:grid;gap:6px;margin:10px 0}
+.gatherSource{display:block}
+.gatherSource small{opacity:.75;margin-left:6px}
 details.liveCheck{border:1px solid var(--line);border-radius:10px;padding:0 12px}
 details.liveCheck summary{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer}
 details.liveCheck summary small{color:var(--sub);white-space:nowrap}
