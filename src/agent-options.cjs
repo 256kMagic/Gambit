@@ -13,12 +13,16 @@
 //              no network, each command waits for the user's approval card in Maxwell (over
 //              ACP), so an approved command can reach the local network and the internet.
 //              It changes how commands are allowed, not what the access level allows.
+//   liveSearch Codex (0.85): when web search is on (Web search, or Full access), search the live
+//              web with --web-search live instead of Codex's cached results.
+//   fast       Codex (0.85): the fast service tier (--service-tier fast) for new and forked
+//              threads; it uses the plan's limits faster.
 // See docs/PLATFORM-PARITY.md for the flags behind each switch.
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
 
-const SWITCHES = ['web', 'plan', 'subagents', 'memory', 'cloud', 'askCommands'];
+const SWITCHES = ['web', 'plan', 'subagents', 'memory', 'cloud', 'askCommands', 'liveSearch', 'fast'];
 const SUPPORT = {
-  codex: ['web', 'plan', 'subagents', 'cloud'],
+  codex: ['web', 'liveSearch', 'plan', 'subagents', 'fast', 'cloud'],
   claude: ['web', 'plan', 'subagents'],
   antigravity: ['plan', 'askCommands'],
   grok: ['web', 'plan', 'subagents', 'memory'],
@@ -63,7 +67,8 @@ function effective(id, options, { edits, full }) {
     web: !!o.web && !full,
     subagents: !!o.subagents && (id === 'grok' ? full : edits),
     memory: !!o.memory,
-    ...(id === 'antigravity' && { askCommands: !!o.askCommands && full })
+    ...(id === 'antigravity' && { askCommands: !!o.askCommands && full }),
+    ...(id === 'codex' && { liveSearch: !!o.liveSearch && (full || !!o.web), fast: !!o.fast })
   };
 }
 

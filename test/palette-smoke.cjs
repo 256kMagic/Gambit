@@ -137,11 +137,11 @@ async function smoke() {
   // 0.50: Assistant options from the palette. Plan mode shows on the composer and reaches the run.
   await key('K',{modifiers:['control']});
   await until('document.querySelector("#palette")');
-  await type('plan mode');
+  await type('assistant options');
   await until('document.querySelector(".palRow.selected")?.textContent.includes("Assistant options")');
   await key('Return');
   await until('document.querySelector("[data-option=plan]")');
-  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','plan','subagents','cloud']);
+  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','liveSearch','plan','subagents','fast','cloud']);
   assert.ok(await run('!!document.querySelector("#cloudEnv")'));
   await run('document.querySelector("[data-option=plan]").click()');
   await click('saveAgentOptions');
@@ -185,6 +185,50 @@ async function smoke() {
   await click('saveAgentOptions');
   await until('!document.querySelector("[data-do=agentOptions]")?.textContent.includes("Cloud")');
   console.log('PASS · Codex Cloud shows on the composer and each cloud send is confirmed first');
+
+  // 0.85: each option on its own in Ctrl+K, and What Codex can do here.
+  await key('K',{modifiers:['control']});
+  await until('document.querySelector("#palette")');
+  await type('turn on live web search');
+  await until('document.querySelector(".palRow.selected")?.textContent.includes("Turn on Live web search")');
+  await key('Return');
+  await until('state.chat.agentOptions?.liveSearch===true');
+  assert.deepEqual(host.db.threads.find(t=>t.uuid===optionsChat).agentOptions,{liveSearch:true});
+  assert.match(await run('document.querySelector("[data-do=agentOptions]").title'),/On: Live web search/);
+  await run('invoke("abilities","codex")');
+  await until('document.querySelector("table.abilities")');
+  assert.match(await run('document.querySelector("table.abilities").textContent'),/Live web search\s*On/);
+  assert.match(await run('document.querySelector("table.abilities").textContent'),/Rewrite your message/);
+  await click('dismiss');
+  await run('invoke("optionToggle","liveSearch")');
+  await until('!state.chat.agentOptions?.liveSearch');
+  console.log('PASS · Ctrl+K turns one assistant option on and off, and What Codex can do here shows it');
+
+  // 0.85: right-click menus. What a reply offers, and Quote and Ask carried out (no native menu in this test).
+  const answer='document.querySelector("article[id^=turn-] .answer")';
+  const spec=await run('JSON.stringify(menus.spec(menuTarget('+answer+'),menuEnv()))');
+  for(const label of ['Copy reply','Quote in message','Retry with','Compare assistants on this question','Branch from here','Save reply as file…','Read aloud'])
+    assert.ok(spec.includes(label),label);
+  await run('document.querySelector("#message").value="";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  await run('menuDo("quote:reply",menuTarget('+answer+'))');
+  assert.match(await run('document.querySelector("#message").value'),/^> /);
+  const chatSpec=await run('JSON.stringify(menus.spec(menuTarget(document.querySelector("button[data-do=open][data-arg]")),menuEnv()))');
+  assert.ok(chatSpec.includes('Rename…')&&chatSpec.includes('Continue with'));
+  console.log('PASS · right-click menus offer reply and chat actions, and Quote fills the message box');
+
+  // 0.85: Rewrite selection asks the chat's assistant once, read only, and replaces only after Replace.
+  seen=null;cli.runCli=async o=>{seen=o;return {text:'The text is fine.'};};
+  await run('const b=document.querySelector("#message");b.value="Keep this. teh txt is fien";b.setSelectionRange(11,b.value.length);b.dispatchEvent(new Event("input"))');
+  await run('rewriteSelection("grammar")');
+  await until('document.querySelector("#rewriteText")?.value==="The text is fine."');
+  assert.equal(seen.accessLevel,'read');
+  assert.match(seen.prompt,/teh txt is fien/);
+  assert.equal(await run('document.querySelector("#message").value'),'Keep this. teh txt is fien','nothing replaced yet');
+  await click('rewriteReplace');
+  await until('document.querySelector("#message").value==="Keep this. The text is fine."');
+  cli.runCli=before;
+  await run('document.querySelector("#message").value="";document.querySelector("#message").dispatchEvent(new Event("input"))');
+  console.log('PASS · Rewrite selection shows the rewrite and replaces only the selected text');
 
   // 0.61: Codex Cloud changes are listed first, then applied as a turn with a snapshot.
   if(!await run('!!state.chat.folder')){

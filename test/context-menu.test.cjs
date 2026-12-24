@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {editingItems, showCopyMenu, applySpelling} = require('../src/context-menu.cjs');
+const {editingItems, showCopyMenu, applySpelling, rewriteItems, showMenu, menuTemplate, REWRITES} = require('../src/context-menu.cjs');
 
 function menu(params, editFlags) {
   const calls = [];
@@ -98,4 +98,50 @@ test('Check spelling as you type is on unless the setting turns it off',()=>{
   assert.deepEqual(states,[true,true,true,false]);
   assert.doesNotThrow(()=>applySpelling(undefined,{spellcheck:false}));
   assert.doesNotThrow(()=>applySpelling({},{}));
+});
+
+// 0.85 · Right-click menus everywhere and Rewrite selection.
+test('menus keep only valid keys and labels, nest submenus and tidy separators',()=>{
+  const picked=[];
+  const items=menuTemplate([{type:'separator'},{key:'copy:reply',label:'Copy reply'},{key:'bad key!',label:'Nope'},{key:'x',label:''},
+    {type:'separator'},{type:'separator'},{label:'Ask',submenu:[{key:'ask:claude',label:'Claude'},{label:'Deep',submenu:[{label:'Deeper',submenu:[{key:'too:deep',label:'Too deep'}]}]}]},
+    {label:'Empty',submenu:[]},{key:'pin',label:'Pin',enabled:false},{key:'tick',label:'Tick',checked:true},{type:'separator'}],key=>picked.push(key));
+  assert.deepEqual(items.map(i=>i.type==='separator'?'-':i.label),['Copy reply','-','Ask','Pin','Tick']);
+  assert.deepEqual(items[2].submenu.map(i=>i.label),['Claude'],'three levels at most');
+  assert.equal(items[3].enabled,false);
+  assert.equal(items[4].type,'checkbox');
+  items[2].submenu[0].click();
+  assert.deepEqual(picked,['ask:claude']);
+  assert.equal(menuTemplate([{key:'a'.repeat(121),label:'Long'}],()=>{}).length,0);
+  assert.equal(menuTemplate(Array.from({length:200},(_,i)=>({key:'k'+i,label:'L'+i})),()=>{}).length,80);
+  assert.deepEqual(menuTemplate('nope',()=>{}),[]);
+});
+
+test('a menu returns the chosen key, or nothing when dismissed',async()=>{
+  let choose='';
+  const Menu={buildFromTemplate(items){return {popup({callback}){
+    const item=items.flatMap(i=>i.submenu||[i]).find(i=>i.label===choose);
+    if(item)item.click();
+    callback();
+  }};}};
+  const spec=[{key:'copy:reply',label:'Copy reply'},{label:'Retry with',submenu:[{key:'retry:grok',label:'Grok'}]}];
+  assert.equal(await showMenu({},spec,Menu),undefined);
+  choose='Grok';
+  assert.equal(await showMenu({},spec,Menu),'retry:grok');
+  assert.equal(await showMenu({},[],Menu),undefined);
+});
+
+test('Rewrite selection appears only for selected text in an editable field, and sends only the style',()=>{
+  const sent=[];let active=true;
+  const send=(name,value)=>sent.push([name,value]);
+  assert.deepEqual(rewriteItems({isEditable:true,selectionText:'  '},send,()=>active),[]);
+  assert.deepEqual(rewriteItems({isEditable:false,selectionText:'hello'},send,()=>active),[]);
+  assert.deepEqual(rewriteItems({isEditable:true,formControlType:'input-password',selectionText:'secret'},send,()=>active),[]);
+  const [menu]=rewriteItems({isEditable:true,selectionText:'teh text'},send,()=>active);
+  assert.equal(menu.label,'Rewrite selection');
+  assert.deepEqual(menu.submenu.map(i=>i.label),REWRITES.map(r=>r[1]));
+  menu.submenu[1].click();
+  active=false;
+  menu.submenu[0].click();
+  assert.deepEqual(sent,[['menuRewrite','shorter']]);
 });

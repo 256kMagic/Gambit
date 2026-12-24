@@ -87,3 +87,20 @@ test('Antigravity: plan mode uses its own plan mode', () => {
   assert.equal(value(run('antigravity', {}, 'edit').args, '--mode'), 'accept-edits');
   assert.equal(value(run('antigravity', { plan: true }, 'edit').args, '--mode'), 'plan');
 });
+
+test('Codex (0.85): live web search when search is on, and the fast tier for new threads and forks', () => {
+  assert.deepEqual(options.normalize('codex', { liveSearch: true, fast: true }), { liveSearch: true, fast: true });
+  assert.deepEqual(options.normalize('claude', { liveSearch: true, fast: true }), {}, 'Codex only');
+  assert.equal(options.effective('codex', { liveSearch: true }, { edits: false, full: false }).liveSearch, false, 'needs web search on');
+  const live = run('codex', { web: true, liveSearch: true });
+  assert.ok(!live.args.includes('--search'));
+  assert.equal(value(live.args, '--web-search'), 'live');
+  assert.ok(live.args.indexOf('--web-search') > live.args.indexOf('exec'), 'an exec flag');
+  assert.equal(value(run('codex', { liveSearch: true }, 'full').args, '--web-search'), 'live');
+  assert.ok(run('codex', { web: true }).args.includes('--search'), 'cached search stays the default');
+  assert.equal(value(run('codex', { fast: true }).args, '--service-tier'), 'fast');
+  assert.ok(!run('codex', { fast: true }, 'read', { session: { mode: 'resume', id: '019a0000-0000-7000-8000-000000000000' } }).args.includes('--service-tier'), 'resume keeps the thread tier');
+  assert.equal(value(run('codex', { fast: true }, 'read', { session: { mode: 'resume', id: '019a0000-0000-7000-8000-000000000000', fork: true } }).args, '--service-tier'), 'fast');
+  assert.ok(!run('codex', { fast: true, liveSearch: true, web: true, cloud: true }).args.includes('--service-tier'), 'never in Codex Cloud');
+  assert.ok(!run('codex', { fast: true, liveSearch: true, web: true, cloud: true }).args.includes('--web-search'));
+});

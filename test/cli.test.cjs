@@ -950,3 +950,26 @@ test('Codex on Windows gets its sandbox mode from the user config, otherwise une
   mode({ platform: 'win32', env: { CODEX_HOME: 'C:\\codex-home' }, read: f => { read = f; return ''; } });
   assert.match(read, /codex-home[\\/]config\.toml$/);
 });
+
+test('reasoning (0.85, Settings) comes back from Codex summaries and Claude thinking, only when asked for', async t => {
+  const calls = installMock(t, (child, call) => child.stdin.on('finish', () => {
+    if (call.args.includes('exec')) {
+      child.send({ type: 'item.completed', item: { type: 'reasoning', text: 'Check 7 × 13.' } });
+      child.send({ type: 'item.completed', item: { type: 'agent_message', text: 'Not prime.' } });
+      child.send({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
+    } else {
+      child.send({ type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'Two plus two.' }, { type: 'text', text: '4' }] } });
+      child.send({ type: 'assistant', parent_tool_use_id: 'sub', message: { content: [{ type: 'thinking', thinking: 'subagent' }] } });
+      child.send({ type: 'result', subtype: 'success', is_error: false, result: '4', usage: { input_tokens: 1, output_tokens: 1 } });
+    }
+    child.finish();
+  }));
+  const codex = await runCli({ id: 'codex', prompt: 'p', cwd, reasoning: true });
+  assert.equal(codex.reasoning, 'Check 7 × 13.');
+  assert.equal(calls[0].args[calls[0].args.indexOf('--reasoning-summary') + 1], 'auto');
+  const claude = await runCli({ id: 'claude', prompt: 'p', cwd, reasoning: true });
+  assert.equal(claude.reasoning, 'Two plus two.', 'never a subagent’s thinking');
+  const off = await runCli({ id: 'codex', prompt: 'p', cwd });
+  assert.equal(off.reasoning, undefined);
+  assert.ok(!calls[2].args.includes('--reasoning-summary'));
+});

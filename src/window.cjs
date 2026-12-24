@@ -4,7 +4,7 @@ const { appearance, colors, resolveTheme } = require('./appearance.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDesktop, webLink } = require('./desktop.cjs');
-const { attachTextMenu, showCopyMenu, applySpelling } = require('./context-menu.cjs');
+const { attachTextMenu, rewriteItems, showMenu, showCopyMenu, applySpelling } = require('./context-menu.cjs');
 function nativeDialogs(win) {
   async function pick(properties, filters, defaultPath) {
     const d = await dialog.showOpenDialog(win,{ properties, filters, defaultPath });
@@ -43,7 +43,8 @@ async function createWindow(host, show = true) {
   });
   const look = appearance(win, theme, show, require('electron'));
   const web = win.webContents;
-  attachTextMenu(win, web);
+  attachTextMenu(win, web, () => true, (params, available) =>
+    rewriteItems(params, (name, value) => web.send('event', name, value), available));
   applySpelling(web.session, host.db?.prefs);
   host.dialog ||= nativeDialogs(win);
   require('./file-window.cjs').attachFiles(win,host);
@@ -180,6 +181,28 @@ async function createWindow(host, show = true) {
           break;
         }
         case 'copyMenu': return { value:await showCopyMenu(win,data,Menu) };
+        // Right-click menus (0.85): labels and keys in, the chosen key out.
+        case 'menu': return { value:await showMenu(win,data,Menu) };
+        // Save a reply or code block where the user chooses; the dialog starts in the chat's project.
+        case 'saveText': {
+          const text=typeof data?.text==='string'?data.text:'';
+          if(!text||text.length>5_000_000)throw Error('Nothing to save.');
+          const name=String(data.name||'reply.md').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,120)||'reply.md';
+          const folder=require('./core.cjs').current(host.db)?.folder;
+          const start=folder&&fs.existsSync(folder)?path.join(folder,name):path.join(app.getPath('documents'),name);
+          const result=await dialog.showSaveDialog(win,{title:'Save as',defaultPath:start});
+          if(result.canceled||!result.filePath)return { value:'' };
+          fs.writeFileSync(result.filePath,text);
+          return { value:result.filePath };
+        }
+        // A file path shown in a reply: only an existing absolute path opens in Explorer.
+        case 'showInFolder': {
+          const target=typeof data==='string'?data.trim().replace(/^["'`]|["'`]$/g,''):'';
+          if(!path.isAbsolute(target)||!fs.existsSync(target))throw Error('That file or folder is not on this PC.');
+          require('electron').shell.showItemInFolder(target);
+          break;
+        }
+        case 'openExternal': await require('electron').shell.openExternal(webLink(data)); break;
         case 'copy': if (typeof data === 'string') clipboard.writeText(data); break;
         default: return { value:await host.command(op, data) };
       }

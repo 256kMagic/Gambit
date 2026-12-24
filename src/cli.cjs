@@ -424,6 +424,17 @@ function extraDirs(id, native, writable = true) {
   return writable ? require('./folders.cjs').args(id, native.folders) : [];
 }
 
+// Codex exec flags (0.85) that follow the subcommand: live web search (instead of --search),
+// the fast service tier (new threads and forks only) and reasoning summaries.
+function codexSearch(full, native) {
+  return (full || native.web) && !native.liveSearch ? ['--search'] : [];
+}
+function codexExtras(native, full, resume, fork) {
+  return [...((full || native.web) && native.liveSearch ? ['--web-search', 'live'] : []),
+    ...(native.fast && (!resume || fork) ? ['--service-tier', 'fast'] : []),
+    ...(native.reasoning ? ['--reasoning-summary', 'auto'] : [])];
+}
+
 // native: the Assistant options in effect for this run (agent-options.cjs effective()).
 const NO_CLOUD_IMAGES = 'Codex Cloud takes text only from Maxwell. Remove the pictures, or turn off Codex Cloud in Assistant options.';
 function invocation(id, prompt, model, edits, effort, chatAccess, full, question, session, images = [], imageFiles = [], native = {}) {
@@ -467,13 +478,14 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
     };
     // exec resume has no --sandbox or --color. The top-level sandbox applies.
     if (resume) return {
-      args: [...(full || native.web ? ['--search'] : []), ...extraDirs('codex', native, edits), '-a', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only',
-        'exec', fork ? 'fork' : 'resume', '--json', '--ignore-user-config', ...winbox, '--skip-git-repo-check',
+      args: [...codexSearch(full, native), ...extraDirs('codex', native, edits), '-a', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only',
+        'exec', fork ? 'fork' : 'resume', '--json', '--ignore-user-config', ...winbox, '--skip-git-repo-check', ...codexExtras(native, full, true, fork),
         ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []), ...choice, ...pictures, resume, '-'],
       input: prompt
     };
     return {
-      args: [...(full || native.web ? ['--search'] : []), ...extraDirs('codex', native, edits), '-a', 'never', 'exec', '--json', ...(native.subagents ? ['--subagents'] : []), ...(session ? [] : ['--ephemeral']), '--ignore-user-config', ...winbox, '--skip-git-repo-check',
+      args: [...codexSearch(full, native), ...extraDirs('codex', native, edits), '-a', 'never', 'exec', '--json', ...(native.subagents ? ['--subagents'] : []), ...(session ? [] : ['--ephemeral']), '--ignore-user-config', ...winbox, '--skip-git-repo-check',
+        ...codexExtras(native, full, false, false),
         ...(full ? ['-c', 'sandbox_workspace_write.network_access=true'] : []),
         '--color', 'never', '--sandbox', edits ? 'workspace-write' : 'read-only', ...choice, ...pictures, '-'],
       input: prompt
@@ -897,7 +909,7 @@ function acpAccess({ allowEdits, chatAccess, accessLevel, agentOptions, prompt }
     policy: { reads: project, edits: native.edits, web: chatAccess !== 'context', ...(id === 'opencode' && { commands: native.full }) } };
 }
 
-async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, onDelta, onStatus, formatSearch=false, chatAccess, accessLevel, question, session, bridge, agentOptions, review, folders }, images, imageFiles = []) {
+async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, onDelta, onStatus, formatSearch=false, chatAccess, accessLevel, question, session, bridge, agentOptions, review, folders, reasoning }, images, imageFiles = []) {
   // Legacy callers (e.g. swarm workers) may opt into edits, never full access.
   let edits = allowEdits === true && (chatAccess === undefined || chatAccess === 'project') &&
     (accessLevel === undefined || accessLevel === 'edit' || accessLevel === 'full');
@@ -910,6 +922,10 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
   // Extra folders (0.85): only beside a project, checked again now, and never for Codex Cloud or Codex review.
   native.folders = (chatAccess === undefined || chatAccess === 'project') && !native.cloud && !native.review
     ? require('./folders.cjs').usable(folders, cwd) : [];
+  // Reasoning shown (0.85, Settings): Codex reasoning summaries and Claude's thinking, kept apart from the reply.
+  native.reasoning = reasoning === true && (id === 'codex' || id === 'claude') && !native.cloud && !native.review;
+  let thought = '';
+  const think = value => { if (native.reasoning && typeof value === 'string' && value.trim() && thought.length < 40000) thought += (thought ? '\n\n' : '') + value.trim(); };
   if (native.plan) prompt = require('./agent-options.cjs').PLAN_NOTE + '\n\n' + prompt;
   // Maxwell's reviewed tools arrive as the "maxwell" MCP server for this run only (bridge-host.cjs).
   const bridged = bridge && (id === 'codex' || id === 'claude') && !native.cloud;
@@ -940,6 +956,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
       if (e.type === 'item.completed' && e.item?.type === 'file_change' && Array.isArray(e.item.changes)) {
         e.item.changes.slice(0, 500).forEach((c, i) => log.add('edits', c?.path, String(e.item.id) + ':' + i));
       }
+      if (e.type === 'item.completed' && e.item?.type === 'reasoning') think(e.item.text);
       if (e.type === 'item.completed' && e.item?.type === 'agent_message' && typeof e.item.text === 'string') {
         text = e.item.text;
         emit((streamed ? '\n\n' : '') + text);
@@ -980,6 +997,9 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
         }
       }
       if (e.parent_tool_use_id) return progress;
+      if (id === 'claude' && e.type === 'assistant' && Array.isArray(e.message?.content)) {
+        for (const block of e.message.content.slice(0, 200)) if (block?.type === 'thinking') think(block.thinking);
+      }
       if ((e.type === 'system' && e.subtype === 'init') || e.type === 'result') reportSession(e.session_id);
       // Claude can resolve an alias, remap an older ID or change models
       // mid-turn. Preserve the main assistant's actual version in history.
@@ -1072,7 +1092,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
         }
       }
       if (!streamed) emit(text);
-      return { text, ...stats, ...(replyModel && { model: replyModel }), ...(session && sessionId && { session: sessionId }) };
+      return { text, ...stats, ...(replyModel && { model: replyModel }), ...(session && sessionId && { session: sessionId }), ...(thought && { reasoning: thought.slice(0, 40000) }) };
     }
   }).catch(error => {
     // Stops and timeouts can follow real edits. Report them with the failure.

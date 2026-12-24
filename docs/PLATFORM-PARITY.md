@@ -2,7 +2,7 @@
 
 Maxwell runs other companies' assistants. This plan lists what each platform offers on its own, what Maxwell does with it today, and the phase that closes each gap. Each phase is one release, with its own tests, and ships only after `npm run verify` passes.
 
-**Sources, checked 2026-12-20.** The help output of the CLIs installed on the development PC: Codex CLI 0.179.0, Claude Code 2.1.353, Antigravity CLI 1.6.1 and Grok Build 1.0.116. Also the [Codex changelog](https://learn.chatgpt.com/docs/changelog), the [Claude Code changelog](https://code.claude.com/docs/en/changelog), the [Antigravity CLI README](https://github.com/google-antigravity/antigravity-cli), the [Grok Build README](https://github.com/xai-org/grok-build) and the [Nyquest API guide](https://docs.nyquest.ai/developer-api/openai-compatibility). Flags change often. Maxwell checks each CLI's `--help` before it uses an optional flag, and leaves an option off when the installed version lacks it.
+**Sources, checked 2026-12-20; see the [third pass](#third-pass-checked-2026-12-24-for-0850) for 2026-12-24.** The help output of the CLIs installed on the development PC: Codex CLI 0.179.0, Claude Code 2.1.353, Antigravity CLI 1.6.1 and Grok Build 1.0.116. Also the [Codex changelog](https://learn.chatgpt.com/docs/changelog), the [Claude Code changelog](https://code.claude.com/docs/en/changelog), the [Antigravity CLI README](https://github.com/google-antigravity/antigravity-cli), the [Grok Build README](https://github.com/xai-org/grok-build) and the [Nyquest API guide](https://docs.nyquest.ai/developer-api/openai-compatibility). Flags change often. Maxwell checks each CLI's `--help` before it uses an optional flag, and leaves an option off when the installed version lacks it.
 
 **Status key.** **Have**: works in Maxwell today. **Waiting**: the platform does not offer it to other apps yet; the row says what Maxwell will use when it does. **Browser**: use the platform's own website in a Maxwell browser tab. **Out**: deliberately not integrated, with the reason.
 
@@ -107,3 +107,27 @@ All five phases shipped in 0.57.0 to 0.61.0. What is still not integrated, each 
 - **Live checks to run** (no paid or account-changing calls in the automated tests): the Gemini API with each tool, Claude web fetch, Grok X Search and code execution, Antigravity pictures on the PC with Antigravity, and Bring Codex Cloud changes here on a real task, which also confirms whether a Codex Cloud chat's session ID is accepted as a task ID.
 
 Code signing through the SignPath Foundation stays a separate track. It ships in whichever release follows its approval.
+
+## Third pass (checked 2026-12-24, for 0.85.0)
+
+**Sources.** The `--help` of the CLIs Maxwell runs on the development PC: Codex 0.180.0-alpha.5.1 (from the Codex desktop app; the npm `codex` on PATH is older and Maxwell prefers the desktop one), Claude Code 2.1.355 (bundled with Claude Desktop), Antigravity CLI 1.6.4, Grok Build 1.0.116 and OpenCode 2.6.5. Two tiny live prompts checked the output formats: one to Claude Code (Haiku) and two to Codex, each in an empty folder with no tools.
+
+| Feature | Codex | Claude Code | Antigravity | Grok Build | OpenCode | Maxwell today |
+|---|---|---|---|---|---|---|
+| Extra folders beside the project | `--add-dir` | `--add-dir` | `--add-dir` | `--add-dir` | ACP `additionalDirectories` | Have (0.85): **Extra folders** in Assistant options, at the chat's access level; Codex writes there only at Project edits or above; drive roots, the user folder, Windows, Program Files, ProgramData and AppData refused; Antigravity over ACP also gets `additionalDirectories` |
+| Commands with network after approval | `-a` (refused headless) | `--permission-prompts` | ACP permission requests | ACP (runs some commands unasked) | ACP | Have (0.85): Antigravity **Ask before each command** at Full access, over ACP instead of its network-less sandbox. Codex and Claude keep Maxwell's command tool; Grok Build stays out as before |
+| Web search mode | `--web-search disabled\|cached\|indexed\|live` | n/a | n/a | n/a | n/a | Have (0.85): **Live web search** option; cached (`--search`) stays the default |
+| Service tier | `--service-tier fast\|flex` | n/a | n/a | n/a | n/a | Have (0.85): **Fast replies** for new threads and forks (the flag applies only there). Flex: out, slower with no saving on a subscription |
+| Reasoning shown | `--reasoning-summary`, `reasoning` items | `thinking` blocks | n/a | `thinking` events (not shown yet) | `--thinking` (run only) | Have (0.85): Settings → Show a summary of the reasoning covers Codex and Claude Code. Live check: both test prompts answered without reasoning, so the Codex `reasoning` item format is from its JSON schema, and a prompt that makes it think is still to be checked |
+| Follow-up suggestions | n/a | `--prompt-suggestions` | n/a | n/a | n/a | Waiting: Claude Code 2.1.355 sent no `prompt_suggestion` message in print mode in the live check |
+| Fallback model | n/a | `--fallback-model` | n/a | n/a | n/a | Out: Maxwell's own **Continue on another assistant** already moves a reply to another model or assistant when one is busy or at its limit |
+| Extra rules or instructions | n/a | `--append-system-prompt` | n/a | `--rules` | n/a | Out: pinned notes, project memory and MAXWELL.md already reach every assistant, so a per-CLI rule would split the same instructions in two |
+| Custom agents | profiles (`-p`) | `--agent`, `--agents` | `--agent` | `--agent`, `--agents` | `--agent` | Out for now: Maxwell starts Codex with `--ignore-user-config` and Claude with `--restricted` for predictable access, which also leave out the user's agent files; OpenCode's plan agent is Plan mode |
+| Max turns | n/a | n/a | n/a | `--max-turns` | n/a | Out: Stop and the 2-hour ceiling cover a runaway reply for every assistant |
+| Effort levels | Have | Have | Have | Have | `provider/model#variant` | Waiting: `opencode models` 2.6.5 does not list the variants, so Maxwell cannot offer a menu |
+| Memory | `--read-memories` | auto memory | n/a | Have | n/a | Out: Maxwell's project memory works for every assistant |
+| Resume with a code snapshot | n/a | `--from-pr` | n/a | `--restore-code` | n/a | Out: Maxwell's branches and Undo snapshots cover this for every assistant |
+
+**Rechecked and still waiting:** Antigravity remote agents and Grok Build plan usage were not rechecked in this pass, because the check sends a prompt; they stay as recorded above.
+
+**Maxwell's own features on every assistant (0.85).** Right-click a reply to ask, retry or compare it with another assistant, or a selection to explain or check it with one; right-click selected text in the message box to rewrite it; right-click an assistant for **What it can do here**, a table of this page's features for that assistant and where each one is.

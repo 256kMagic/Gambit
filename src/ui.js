@@ -331,22 +331,59 @@ function inspector() {
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
 // Assistant options (0.50): switches for each coding CLI's own features.
 // The host keeps the same list in src/agent-options.cjs and ignores the rest.
-const AGENT_OPTIONS={codex:['web','plan','subagents','cloud'],claude:['web','plan','subagents'],antigravity:['plan','askCommands'],grok:['web','plan','subagents','memory'],opencode:['plan']};
+const AGENT_OPTIONS={codex:['web','liveSearch','plan','subagents','fast','cloud'],claude:['web','plan','subagents'],antigravity:['plan','askCommands'],grok:['web','plan','subagents','memory'],opencode:['plan']};
 const OPTION_TEXT={
   plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
   web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
   subagents:['Subagents','Let the assistant start helper agents for parts of the task. Needs Project edits, or Full access for Grok Build. Uses more of your plan.'],
   cloud:['Codex Cloud','Run each reply in Codex Cloud on your ChatGPT plan, with its own model, permissions and web access. Changes stay in the cloud environment, not in this folder. Maxwell asks before each send.'],
   memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Maxwell’s project memory works either way.'],
+  liveSearch:['Live web search','When web search is on (Web search, or Full access), search the live web for fresh pages instead of Codex’s cached results.'],
+  fast:['Fast replies','Use Codex’s fast service tier for new threads. Replies come sooner and use your plan’s limits faster.'],
   askCommands:['Ask before each command','At Full access, run each command only after you approve it in Maxwell, instead of inside Antigravity’s sandbox. Approved commands can reach your local network, other PCs and the internet.']};
 function optionsButton(c){
   const keys=AGENT_OPTIONS[c.id];
   if(!keys)return '';
   const on=keys.filter(k=>c.agentOptions?.[k]);
   const extra=c.folder?(c.folders||[]).length:0, count=on.length+(extra?1:0);
-  const label=on.includes('cloud')?'<span>Cloud</span>':on.includes('plan')?'<span>Plan</span>':count?'<b>'+count+'</b>':'';
+  const label=on.includes('cloud')?'<span>Cloud</span>':on.includes('plan')?'<span>Plan</span>':count?'<span>Options</span><b>'+count+'</b>':'<span>Options</span>';
   const names=[...on.map(k=>OPTION_TEXT[k][0]),...(extra?[extra+' extra folder'+(extra>1?'s':'')]:[])];
-  return btn('agentOptions','spark',label,'folder branchBtn'+(count?' selected':''),'Assistant options'+(names.length?' · '+names.join(', '):''));
+  return btn('agentOptions','spark',label,'folder branchBtn'+(count?' selected':''),'Assistant options: '+keys.map(k=>OPTION_TEXT[k][0]).join(', ')+', extra folders'+(names.length?' · On: '+names.join(', '):''));
+}
+// What an assistant can do here (0.85): every native feature Maxwell uses for it,
+// whether it is on in this chat, and where to find it. From docs/PLATFORM-PARITY.md.
+const ABILITY_WHERE={
+  web:'Assistant options',liveSearch:'Assistant options',plan:'Assistant options',subagents:'Assistant options',
+  fast:'Assistant options',cloud:'Assistant options',memory:'Assistant options',askCommands:'Assistant options · Full access'};
+const ABILITIES={
+  codex:[['Codex review','Codex review in Assistant options, or Ctrl + K'],['Bring Codex Cloud changes here','Assistant options → Cloud changes'],
+    ['Reasoning summaries','Settings → Show a summary of the reasoning'],['Continue its own session, and branch it','Right-click a reply → Branch from here']],
+  claude:[['Claude cloud session','Assistant options → Cloud session'],['Thinking shown under the reply','Settings → Show a summary of the reasoning'],
+    ['Continue its own session, and branch it','Right-click a reply → Branch from here']],
+  antigravity:[['Pictures','Attach pictures; they go over ACP'],['Reads web pages','At every access level'],['Per-command approval at Project edits','Access → Review commands']],
+  grok:[['Effort levels from its own model list','Effort picker above the message box'],['Continue its own session, and branch it','Right-click a reply → Branch from here']],
+  opencode:[['Asks before every command','Approval cards at Project edits']]
+};
+const ABILITIES_COMMON=[['Project access: Read only, Project edits or Full access','The shield button under the message box'],
+  ['Extra folders beside the project','Assistant options → Extra folders'],['Plugins, skills and MCP tools','Plugins & MCP · Ctrl + Shift + M'],
+  ['Its own terminal, for anything interactive','Terminal button at the right of the message box'],['Work on a git branch','Branch button under the message box'],
+  ['Undo a reply’s file changes','Undo under the reply']];
+const ABILITIES_API=[['Web search, code execution and pictures where the provider offers them','Tool library · Ctrl + J'],
+  ['Reads and edits a linked project through Maxwell’s project tools','Choose a project folder'],['Reasoning summaries','Settings → Show a summary of the reasoning']];
+const ABILITIES_ALL=[['Ask, retry or compare with another assistant','Right-click a reply'],['Rewrite your message: grammar, shorter, clearer, formal, translate','Select text in the message box, right-click → Rewrite selection'],
+  ['Spelling suggestions','Right-click an underlined word'],['Swarm: give one message to a team','Swarm button · Ctrl + G']];
+function abilities(id){
+  const c=state.chat,mine=c.id===id,keys=AGENT_OPTIONS[id]||[];
+  const row=(name,status,where)=>'<tr><td>'+esc(name)+'</td><td>'+status+'</td><td>'+esc(where)+'</td></tr>';
+  const status=k=>!mine?'<small>Per chat</small>':c.agentOptions?.[k]?'<b>On</b>':'Off';
+  const rows=[...keys.map(k=>row(OPTION_TEXT[k][0],status(k),ABILITY_WHERE[k])),
+    ...(ABILITIES[id]||[]).map(([n,w])=>row(n,'Ready',w)),
+    ...(agents.includes(id)?ABILITIES_COMMON:ABILITIES_API).map(([n,w])=>row(n,'Ready',w)),
+    ...ABILITIES_ALL.map(([n,w])=>row(n,'Ready',w))];
+  modal('What '+esc(metalabel(id))+' can do here','<p>Features of '+esc(metalabel(id))+' that Maxwell uses, and Maxwell’s own features that work with it. '+
+    (mine?'On and Off are for this chat.':'Open a chat with it to change its options.')+' Features waiting on the assistant itself are listed in the Guide.</p>'+
+    '<table class="abilities"><thead><tr><th>Feature</th><th>Here</th><th>Where</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>',
+    (mine&&keys.length?btn('agentOptions','spark','Assistant options','outline'):'')+btn('dismiss','','Done','primary'),true);
 }
 function agentOptionsDialog(c){
   const keys=AGENT_OPTIONS[c.id]||[];
@@ -434,18 +471,18 @@ function composer() {
     (state.previews||[]).map(p=>'<span class="chip-group">'+btn('previewReload','sync','','chip-refresh','Reload the preview of '+p.host)+
       btn('previewShot','image','<span class="ell">Screenshot · '+esc(p.host)+'</span>','chip','Attach a screenshot of the preview to your next message')+'</span>').join('')+
     (c.images||[]).map(i=>btn('imageRemove','image','<span class="ell">'+esc(i.name)+'</span><small>'+pictureSize(i.size)+'</small>'+icon('close',13),'chip','Remove picture '+i.name,i.id)).join('');
-  $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts')+
+  $('#tools').innerHTML=mini('attach','attach','Open files and attach reviewed excerpts · Ctrl + O')+
     btn('voice','mic','','mini'+(voice.on?' listening':''),voice.on?'Stop voice input · Ctrl + Shift + Space':'Voice input · Ctrl + Shift + Space. Speech is recognized on this PC and never saved. Windows voice typing (Win + H) also works.')+
     mini('imagePick','image','Attach pictures. You can also paste or drop them into the message.')+
-    mini('composeSwarm','swarm',swarmActive()?'View the running swarm':'Swarm · give this message to a team of assistants · Ctrl + G')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools',id)+
-    btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id),id)+
+    mini('composeSwarm','swarm',swarmActive()?'View the running swarm':'Swarm · give this message to a team of assistants · Ctrl + G')+btn('library','grid','<span>Tools</span>','toolOpen','Open '+metalabel(id)+' tools · Ctrl + J',id)+
+    btn('extensions','box',state.mcp?.names.length?'<b>'+state.mcp.names.length+'</b>':'','extOpen'+(state.mcp?.names.length?' selected':''),'Plugins & MCP for '+metalabel(id)+' · Ctrl + Shift + M',id)+
     (projectCapable(id)?btn('folder','folder',(state.project?esc(state.project.name):c.folder?esc(leaf(c.folder)):'Project')+
       (state.folderEmpty?' (empty)':''),'folder',state.folderEmpty?'Empty folder. Choose the folder containing your code to edit it. '+c.folder:c.folder||'Choose a local project'):'')+
     (projectCapable(id)&&c.folder?btn('worktree','branch',c.worktree?'<span class="ell">'+esc(c.worktree.branch.replace(/^(?:maxwell|gambit)\//,''))+'</span>':'','folder branchBtn'+(c.worktree?' selected':''),c.worktree?'Working on branch '+c.worktree.branch+' · Merge, keep or discard':'Work on a branch · give this chat its own copy of the repository'):'')+
     (projectCapable(id)&&c.folder&&!c.worktree?btn('compareNew','compare','','folder branchBtn','Compare · send one task to two or three assistants, each on its own branch'):'')+
     (projectCapable(id)?btn('edits',state.edits?'edit':'shield',accessLabel[state.accessLevel]||'Read only','permission','Change agent access · '+(accessLabel[state.accessLevel]||'Read only')):'')+
     optionsButton(c)+
-    '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open interactive CLI'):'')+
+    '<span class="grow"></span>'+(agents.includes(id)?mini('terminal','terminal','Open '+metalabel(id)+' in a terminal, for anything interactive. Ctrl + ` opens PowerShell'):'')+
     (followUp?btn('queueSend','clock','<span>Send next</span>','followUp','Send after this reply finishes · Enter')+btn('interrupt','hand','<span>Stop &amp; send</span>','followUp','Stop this reply and send your update with what it has done so far'):'')+
     (running?btn('stop','stop','','send stop','Stop reply'):btn('send','up','','send primary','Send message'));
   notices();
@@ -1081,7 +1118,7 @@ function preferences() {
     <p>Media requests use your Google account in Maxwell. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
     <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude, Antigravity and API assistants request project commands, approved one at a time in chat (Project edits mode)</label>
     <label class="toggle"><input id="apiProjectTools" type="checkbox" ${p.apiProjectTools!==false?'checked':''}> Give API assistants project tools for the chat’s linked folder</label>
-    <label class="toggle"><input id="showReasoning" type="checkbox" ${p.showReasoning===true?'checked':''}> Show a summary of the reasoning under OpenAI, Claude, Grok and Gemini API replies</label>
+    <label class="toggle"><input id="showReasoning" type="checkbox" ${p.showReasoning===true?'checked':''}> Show a summary of the reasoning under replies: OpenAI, Claude, Grok and Gemini API, Codex and Claude Code</label>
     <label class="toggle"><input id="pdfDocuments" type="checkbox" ${p.pdfDocuments===true?'checked':''}> Send attached PDFs to OpenAI and Claude as documents, so they see pages, tables and pictures</label>
     <p>The reasoning summary stays collapsed under each reply and is never sent to other assistants. OpenAI may ask you to verify your organization first. PDFs as documents can cost more tokens than their text; up to 5 PDFs and 32 MB per message.</p>
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
@@ -1328,7 +1365,7 @@ async function act(op,arg='') {
   // Only actions that change the running reply's chat, folder, access or undo
   // history wait. Settings and the rest also work during a swarm or plan.
   // Choosing another assistant while this chat replies opens a new chat on it (see 'switch').
-  const waits=['folder','setFolder','clearFolder','chatFolderAdd','chatFolderRemove','edits','saveAccess','saveAgentOptions','runCodexReview','sendClaudeCloud','choose','remove','delete','compactChat','compactClear',
+  const waits=['optionToggle','folder','setFolder','clearFolder','chatFolderAdd','chatFolderRemove','edits','saveAccess','saveAgentOptions','runCodexReview','sendClaudeCloud','choose','remove','delete','compactChat','compactClear',
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
@@ -1640,7 +1677,15 @@ async function act(op,arg='') {
     case 'preview':return preview();
     case 'retryContext':return preview(true,true);
     case 'copyPrompt':await call('copy',pendingPreview.prompt);say('Copied to clipboard');break;
+    case 'abilities':return abilities(arg||c.id);
+    case 'optionToggle':{
+      if(!(AGENT_OPTIONS[c.id]||[]).includes(arg))return;
+      const on=!c.agentOptions?.[arg];
+      await change('agentOptions',{uuid:c.uuid,options:{[arg]:on}});
+      return say(OPTION_TEXT[arg][0]+(on?' on':' off')+' for this chat');
+    }
     case 'copyReply':await call('copy',c.turns[Number(arg)].answer);say('Reply copied');break;
+    case 'rewriteStop':case 'rewriteCopy':case 'rewriteReplace':return rewriteFinish(op);
     case 'manual':
       modal('Paste a reply from '+metalabel(id),'<p>Record work done outside the shared chat. Both fields will be included in future handoffs.</p><label>Your request<textarea id="manualQ" rows="3" maxlength="32000">'+esc(box.value)+'</textarea></label><label>Assistant reply<textarea id="manualA" autofocus rows="8" maxlength="100000"></textarea></label>',
         btn('record','check','Add to conversation','primary'),true);
@@ -1680,39 +1725,190 @@ function codeBlockText(target) {
   return target.closest('.code-block')?.querySelector('pre')?.textContent;
 }
 
-document.addEventListener('contextmenu',async e=>{
-  const target=e.target;
-  // Let Chromium's edit flags drive the native menu in fields and for selections.
-  if (e.defaultPrevented || !window.getSelection()?.isCollapsed || target.isContentEditable ||
-      target.closest('input,textarea,select,button')) return;
-  const values={};
-  const code=codeBlockText(target);
-  if(code) values.code=code;
-  const link=target.closest('a');
-  if(link && /^https?:$/.test(link.protocol)) values.link=link.href;
+// Right-click menus (0.85): messages, replies, code, links, paths, chats,
+// assistants and file chips. menus.js says what each offers; the main process
+// shows it and returns the chosen key. Text fields keep the native menu, with
+// spelling and Rewrite selection.
+function menuTarget(target){
+  if(target.isContentEditable||target.closest('input,textarea,select'))return null;
+  const sel=window.getSelection(),selected=sel&&!sel.isCollapsed?sel.toString().trim():'';
+  const chatButton=target.closest('button[data-do="open"][data-arg]');
+  if(chatButton&&!selected){
+    const uuid=chatButton.dataset.arg,row=state.list.find(t=>t.uuid===uuid);
+    if(row)return {kind:'chat',uuid,tab:!!chatButton.closest('.chat-tab'),current:uuid===state.chat.uuid,starred:!!row.starred,running:!!row.running};
+  }
+  const agent=target.closest('.provider-block button[data-do="switch"][data-arg]');
+  if(agent&&all.includes(agent.dataset.arg))return {kind:'assistant',id:agent.dataset.arg,cli:agents.includes(agent.dataset.arg)};
+  const chip=target.closest('button[data-do="detach"][data-arg]');
+  if(chip)return {kind:'file',uuid:chip.dataset.arg,live:!!chip.closest('.chip-group')?.querySelector('[data-do="refreshSnapshot"]')};
+  if(target.closest('button')&&!target.closest('.code-block'))return null;
+  const code=codeBlockText(target)||'';
+  const link=target.closest('a'),href=link&&/^https?:$/.test(link.protocol)?link.href:'';
+  const path=menus.windowsPath(target.closest('code,.path')?.textContent)||menus.windowsPath(selected);
   const block=target.closest('.question,.answer,#streaming,.notice');
-  if(block?.matches('.question')) values.message=block.textContent;
-  else if(block?.matches('.notice')){
+  if(block?.matches('.notice')&&!selected){
     const clone=block.cloneNode(true);
     clone.querySelectorAll('button,svg').forEach(el=>el.remove());
-    values.notice=clone.textContent.trim();
-  }else if(block){
-    const article=block.closest('article[id^="turn-"]');
-    const reply=block.id==='streaming'?state.stream:
-      (article && state.chat.turns[Number(article.id.slice(5))]?.answer);
-    values.reply=reply || block.innerText;
-  }else if(!code){
-    const text=target.closest('pre,.path,.paper,#toast')?.textContent;
-    if(text) values.text=text;
+    return {kind:'notice',text:clone.textContent.trim()};
   }
-  const keys=Object.keys(values).filter(key=>values[key]);
-  if(!keys.length)return;
+  if(block&&!block.matches('.notice')){
+    const article=block.closest('article[id^="turn-"]'),index=article?Number(article.id.slice(5)):-1;
+    const t=state.chat.turns[index];
+    const part=block.id==='streaming'?'stream':block.matches('.question')?'question':'answer';
+    const reply=part==='stream'?state.stream:t?.answer;
+    if(part!=='stream'&&!t)return null;
+    // A selection must be inside this message to count.
+    const inside=selected&&sel.rangeCount&&block.contains(sel.getRangeAt(0).commonAncestorContainer)?selected:'';
+    return {kind:'turn',index,part,code,link:href,path,selected:inside,
+      reply:reply||block.innerText,plain:block.innerText,question:t?.question||''};
+  }
+  if(selected)return null;
+  const text=target.closest('pre,.path,.paper,#toast')?.textContent;
+  if(code)return {kind:'turn',part:'none',code,link:href,path};
+  return text?{kind:'text',text,path:menus.windowsPath(text)}:null;
+}
+function menuEnv(){
+  const ids=assistantList().filter(id=>possible(id)||id===state.chat.id);
+  return {assistants:ids.map(id=>({id,label:metalabel(id)})),current:state.chat.id,
+    busy:!!state.running,speaking:!!window.speechSynthesis?.speaking};
+}
+// Add text to the message box after anything already typed. Nothing is sent.
+async function addToBox(text){
+  if(box.disabled)throw Error('Wait for this chat to finish first.');
+  box.value=(box.value.trim()?box.value.replace(/\s+$/,'')+'\n\n':'')+text;
+  resize();await saveDraft();box.focus();box.setSelectionRange(box.value.length,box.value.length);
+}
+// Ask, explain, check or review with another assistant: switch this chat to it
+// (or, while this chat replies, open a new chat with it) and put the request in the box.
+async function askWith(id,text){
+  if(id!==state.chat.id){
+    if(!possible(id))return setup(id);
+    await invoke('switch',id);
+    if(state.chat.id!==id)return;
+  }
+  await addToBox(text);
+  say('Check the message, then send it to '+metalabel(id)+'.');
+}
+async function retryWith(index,id){
+  await invoke('retry',String(index));
+  if(id&&id!==state.chat.id)await invoke('switch',id);
+  say('The question is in a new branch of this chat. Check it, then send.');
+}
+function readAloud(text){
+  const speech=window.speechSynthesis;
+  if(!speech)throw Error('Read aloud is not available on this PC.');
+  if(speech.speaking){speech.cancel();return say('Stopped reading');}
+  const plain=String(text||'').replace(/```[\s\S]*?```/g,' (code) ').replace(/[#*_`>|]/g,' ').slice(0,30000);
+  speech.speak(new SpeechSynthesisUtterance(plain));
+  say('Reading aloud with the Windows voice. Right-click again to stop.');
+}
+async function menuDo(key,ctx){
+  const [what,arg]=menus.parse(key),p=menus.prompts;
+  const copy=async(text,done='Copied')=>{await call('copy',text);say(done);};
+  const save=async(text,name)=>{const file=await call('saveText',{text,name});if(file)say('Saved '+file);};
+  const openFirst=async()=>{if(ctx.uuid!==state.chat.uuid)await invoke('open',ctx.uuid);return state.chat.uuid===ctx.uuid;};
+  const sel=ctx.selected;
+  switch(what){
+    case 'copy':{
+      const text={selection:sel,code:ctx.code,link:ctx.link,path:ctx.path,reply:ctx.reply,plain:ctx.plain,message:ctx.question||ctx.plain,notice:ctx.text,text:ctx.text}[arg];
+      return text&&copy(text,arg==='reply'?'Reply copied':'Copied');
+    }
+    case 'quote':return addToBox(menus.quote(arg==='selection'?sel:ctx.reply,4000)+'\n\n');
+    case 'ask':return askWith(arg,p.ask(metalabel(state.chat.id),sel||ctx.reply));
+    case 'explain':return arg==='code'?askWith(state.chat.id,p.explainCode(ctx.code)):askWith(arg,p.explain(sel));
+    case 'verify':return askWith(arg,p.verify(sel));
+    case 'review':return askWith(arg,p.review(ctx.code));
+    case 'search':return call('openLink','https://www.google.com/search?q='+encodeURIComponent(sel.slice(0,300)));
+    case 'notes':return notes(sel);
+    case 'memory':return projectMemory(arg==='selection'?sel:ctx.reply.slice(0,1500));
+    case 'save':return arg==='code'?save(ctx.code,'snippet.txt'):save(ctx.reply,(state.chat.title||'reply').replace(/\s+/g,'-').slice(0,60)+'-reply-'+(ctx.index+1)+'.md');
+    case 'link':return arg==='browser'?call('openExternal',ctx.link):call('openLink',ctx.link);
+    case 'path':return call('showInFolder',ctx.path);
+    case 'retry':return retryWith(ctx.index,arg);
+    case 'edit':return addToBox(ctx.question);
+    case 'compare':return compareUI.open(ctx.question);
+    case 'branch':return invoke('branch',String(ctx.index));
+    case 'pin':return notes(ctx.reply);
+    case 'speak':return readAloud(ctx.reply);
+    case 'continue':if(!await openFirst())return;return invoke('switch',arg);
+    case 'chat':
+      if(arg==='open')return invoke('open',ctx.uuid);
+      if(arg==='close')return closeTab(ctx.uuid);
+      if(arg==='closeOthers'){
+        if(ctx.uuid!==state.chat.uuid)await invoke('open',ctx.uuid);
+        const keep=new Set(state.list.filter(t=>t.running).map(t=>t.uuid));
+        openTabs=openTabs.filter(u=>u===ctx.uuid||keep.has(u));
+        return chatTabs(true);
+      }
+      if(!await openFirst())return;
+      return invoke({rename:'menu',star:'star',export:'export',delete:'delete'}[arg]);
+    case 'agent':{
+      const id=ctx.id;
+      if(arg==='new')return change('new',{id},true);
+      if(arg==='switch')return invoke('switch',id);
+      if(arg==='terminal')return state.connections[id].available?window.openTerminal(id):setup(id);
+      if(arg==='options')return invoke('agentOptions');
+      if(arg==='abilities')return abilities(id);
+      if(arg==='tools')return invoke('library',id);
+      if(arg==='connection')return setup(id);
+      if(arg==='usage')return usage();
+      return;
+    }
+    case 'file':return invoke(arg==='refresh'?'refreshSnapshot':'detach',ctx.uuid);
+  }
+}
+document.addEventListener('contextmenu',async e=>{
+  if(e.defaultPrevented||!state)return;
+  const ctx=menuTarget(e.target);
+  if(!ctx)return;
+  const spec=menus.spec(ctx,menuEnv());
+  if(!spec.length)return;
   e.preventDefault();
-  try {
-    const key=await call('copyMenu',keys);
-    if(keys.includes(key)){await call('copy',values[key]);say('Copied');}
-  } catch(error){say(error.message);}
+  try{
+    const key=await call('menu',spec);
+    if(key)await menuDo(key,ctx);
+  }catch(error){say(error.message);}
 });
+
+// Rewrite selection (0.85), from the message box's own right-click menu.
+let rewriting=null;
+async function rewriteSelection(style){
+  if(!state)return;
+  if(rewriting&&!rewriting.result)return say('A rewrite is already running.');
+  const start=box.selectionStart,end=box.selectionEnd,text=box.value.slice(start,end);
+  if(!text.trim())return say('Select some text in the message box first.');
+  if(state.running)return say('Finish or stop this reply first, then rewrite.');
+  const by=state.chat.id;
+  if(!possible(by))return setup(by);
+  const job=rewriting={start,end,text,uuid:state.chat.uuid,result:''};
+  modal('Rewrite with '+esc(metalabel(by)),'<p>'+esc(metalabel(by))+' is rewriting the selected text. It counts as one send in Usage, and nothing goes into the chat.</p>',
+    btn('rewriteStop','stop','Stop','outline'));
+  try{
+    await saveDraft();
+    const r=await call('rewrite',{style,text});
+    if(rewriting!==job)return;
+    job.result=r.text;
+    modal('Rewrite with '+esc(metalabel(by)),'<label class="field">Rewritten · edit it if you like<textarea id="rewriteText" rows="8" autofocus>'+esc(r.text)+'</textarea></label>'+
+      '<details><summary>Your text</summary><p class="paper">'+esc(text)+'</p></details>',
+      btn('rewriteCopy','copy','Copy','outline')+btn('rewriteReplace','check','Replace selection','primary'));
+  }catch(error){
+    if(rewriting===job){rewriting=null;closeDialog();}
+    say(error.message);
+  }
+}
+async function rewriteFinish(op){
+  const job=rewriting;rewriting=null;
+  if(op==='rewriteStop'){await call('stop',{uuid:state.chat.uuid}).catch(()=>{});closeDialog();return say('Rewrite stopped');}
+  const text=$('#rewriteText')?.value??job?.result??'';
+  closeDialog();
+  if(!job||!text)return;
+  if(op==='rewriteCopy'){await call('copy',text);return say('Copied');}
+  // Replace the same text where it was, or where it moved to; otherwise copy it.
+  let at=box.value.slice(job.start,job.end)===job.text?job.start:box.value.indexOf(job.text);
+  if(state.chat.uuid!==job.uuid||at<0){await call('copy',text);return say('The message changed, so the rewrite was copied instead.');}
+  box.setRangeText(text,at,at+job.text.length,'end');
+  resize();await saveDraft();box.focus();say('Replaced');
+}
 
 document.addEventListener('click',e=>{
   const link=e.target.closest('.answer a');
@@ -1827,6 +2023,7 @@ document.addEventListener('drop',e=>{
 const layoutKey='gambit.layout.v1';
 try{const l=JSON.parse(localStorage.getItem(layoutKey)||'{}');$('#layout').classList.toggle('fold',l.fold===true);$('#layout').classList.toggle('hide',l.hide===true);}catch{}
 window.relay.onEvent((key,value)=>{
+  if(key==='menuRewrite'){rewriteSelection(value).catch(err=>say(err.message));return;}
   if(key==='update'&&state){state.update=value;notices();return;}
   if(key==='schedules'){scheduleUI.update(value);return;}
   if(key==='gatherProgress'){gatherUI.onProgress(value);return;}

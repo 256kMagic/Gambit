@@ -41,6 +41,27 @@ Choose the assistants and how far back to go, then **Bring in**. Run it again wh
 
 The panel at right has two tabs. **Chats** lists every conversation with the mark of where it came from: the assistant you started it with in Maxwell, or the assistant or website it was [brought in](#bring-everything-into-maxwell) from, with a small download badge. Click a chat to switch to it. Sort by **Recent** (Starred, Today, Last 7 days, Older), **Name**, **Source** or **Project**, fold a group by clicking its heading, and type in **Filter chats** to narrow the list by title, source, assistant or project. **Assistants** holds the assistant list and this chat's shared context (folder, notes, memory, attachments). **All chats** in the sidebar opens the Chats tab, and Maxwell remembers your tab, sort and folded groups.
 
+### Right-click menus
+
+Right-click almost anything for what you can do with it. Nothing is sent until you press Send: items that ask an assistant put the request in the message box for you to check.
+
+| Right-click | What you can do |
+|---|---|
+| **A reply** | Copy it as Markdown or plain text, **Quote in message**, **Ask another assistant about this** (the chat switches to that assistant, or a new chat opens with it while this one replies), **Retry with** any assistant (a new branch of the chat with your question ready to send), **Compare assistants on this question**, **Branch from here**, **Pin to notes**, **Remember for project**, **Save reply as file…**, and **Read aloud** with the Windows voice (right-click again to stop). |
+| **Text you selected in a reply** | Copy, Quote, **Explain with** or **Check with** any assistant, **Search the web**, add it to pinned notes or project memory. |
+| **Your message** | Copy, **Edit and send again**, **Send again to** another assistant, Compare. |
+| **A code block** | Copy, **Save code as file…** (starting in the project folder), **Explain this code**, **Review code with** any assistant. |
+| **A link or a Windows path** | Open the link in Maxwell or your default browser, copy it; show a path in File Explorer or copy it. |
+| **A chat** (tab or Chats list) | Open, Rename, Star, **Continue with** another assistant, Export, Close tab, **Close other tabs**, Delete. |
+| **An assistant** (Assistants tab) | New chat with it, Switch this chat to it, its terminal, Assistant options, **What it can do here**, its tools, connection and sign-in, usage. |
+| **An attached file** | Refresh from disk, remove. |
+
+### Spelling and Rewrite selection
+
+Maxwell underlines misspelled words in the message box and other text fields with the Windows spell checker, which works offline. Right-click an underlined word for up to six suggestions or **Add to dictionary**. Turn it off in **Settings → Check spelling as you type**.
+
+Select text in the message box and right-click → **Rewrite selection** to fix spelling and grammar, make it shorter, clearer, more formal or friendlier, or translate it to English. The chat's assistant rewrites it in one read-only request, which counts as one send in Usage and never goes into the chat. You see the result, can edit it, and choose **Replace selection** or **Copy**.
+
 ## Run multiple chats
 
 Send your first request. While it runs, choose **+** or **Ctrl + N** for a new chat with the same assistant. Choose a provider under **Start another chat** in the **Assistants** tab to open a separate conversation with that assistant. Each tab can have one reply in flight. Two tabs can use the same provider at the same time. Account limits, usage and billing still apply to the combined requests.
@@ -124,13 +145,16 @@ With **Full access**, Codex gets search and network access in its workspace-writ
 
 ### Assistant options
 
-The ✦ button beside the access level holds switches for features of the coding assistant itself, saved for the chat. You can also find them with **Ctrl + K** → *Assistant options*. None of them goes beyond the chat's access level.
+The ✦ **Options** button beside the access level holds switches for features of the coding assistant itself, saved for the chat, and the chat's extra folders. Its tooltip names every option and which are on. In **Ctrl + K**, type an option's name to turn it on or off directly (*Codex · Turn on Live web search*), or *What Codex can do here* for a table of every feature Maxwell uses for that assistant, whether it is on, and where to find it; right-clicking an assistant shows the same. None of the options goes beyond the chat's access level.
 
 | Option | Assistants | What it does |
 |---|---|---|
 | **Plan mode** | Codex, Claude Code, Antigravity, Grok Build, OpenCode | The assistant investigates and replies with a numbered plan. Nothing is edited and no commands run, whatever the access level; Antigravity uses its own plan mode and OpenCode its plan agent. The button shows **Plan** while it is on. Turn it off and say *go* to carry the plan out. |
 | **Web search** | Codex, Claude Code, Grok Build | Web search and page reads at Read only and Project edits. Full access always has them. Codex searches without opening its sandbox to the network. |
 | **Subagents** | Codex, Claude Code, Grok Build | The assistant may start helper agents for parts of the task. Needs Project edits; Grok Build needs Full access. Uses more of your plan. |
+| **Live web search** | Codex | When web search is on (the Web search option, or Full access), Codex searches the live web for fresh pages (`--web-search live`) instead of its cached results. |
+| **Fast replies** | Codex | Codex's fast service tier (`--service-tier fast`) for new threads and branches. Replies come sooner and use your plan's limits faster. |
+| **Ask before each command** | Antigravity | At Full access, each command Antigravity wants to run waits for your approval card in Maxwell, over ACP, instead of running in its own sandbox, which has no network. An approved command can reach your local network, other PCs and the internet. Plan mode turns it off. |
 | **Grok memory** | Grok Build | Grok Build keeps and recalls its own notes across sessions on this PC. Maxwell's project memory works either way. |
 | **Codex Cloud** | Codex | Each reply runs in Codex Cloud on your ChatGPT plan, in your default cloud environment or the environment ID you enter. Codex Cloud picks its own model, permissions and web access, and its changes stay in the cloud until you bring them here. Maxwell shows the handoff and asks before every send. Pictures are not sent. To bring a task's changes into the project (0.61), choose **Cloud changes…** in the options or **Bring Codex Cloud changes here** in Ctrl + K, and enter the task ID or its chatgpt.com/codex/tasks link. Maxwell gets the diff with `codex cloud diff`, lists the files, and applies them only when you choose **Apply**, as a new turn with **Undo**. It refuses changes to files outside the project or inside `.git`, symbolic links and submodules, and a diff that no longer fits leaves the folder untouched. |
 
@@ -139,6 +163,10 @@ The ✦ button beside the access level holds switches for features of the coding
 **Claude cloud sessions.** In a Claude Code chat, choose **Cloud session…** in the options, or **Ctrl + K** → *Claude cloud session*. Enter a cloud session ID or its claude.ai/code link and a message, and Claude Code sends it to that session; Claude works there on your Claude plan, and you follow it at claude.ai/code. The chat keeps links to your recent sessions. With a self-hosted environment ID (`ccpool_…`) instead, Claude Code starts a new session there from the project's GitHub repository. Claude Code starts other new cloud sessions only in its own terminal. To bring cloud work to this PC, run `claude --teleport` with the session ID in the project folder.
 
 **Antigravity asks before each command.** With **Project edits** and *Let Antigravity run its own commands* in the access dialog, Antigravity works through the Agent Client Protocol (ACP). Every terminal command it wants to run waits for your **Approve** or **Deny** on the usual approval card, which Telegram can answer too, and Antigravity runs only the commands you approve. Maxwell answers its other requests from the chat's access: file reads and edits inside the project go ahead, while anything outside the project and Antigravity's own MCP tools are refused. Nothing is allowed "always", so every command is asked about. If you deny a command, the reply says so. Grok Build's ACP runs some commands without asking, such as creating folders, so Grok Build keeps its fixed access rules. OpenCode works the same way as Antigravity at Project edits, always with the approval card, and runs project commands without a card at Full access.
+
+**Extra folders.** A coding chat works in its project folder. To let it use other folders too, such as a second repository or a folder of settings, open **Options** and choose **Add folder…** under *Extra folders*, or **Ctrl + K** → *Add an extra folder*. The assistant may use them at the chat's access level, and Maxwell names them in each request. Codex, Claude Code, Antigravity and Grok Build get them natively (`--add-dir`; Codex can write there only at Project edits or above), and Antigravity and OpenCode over ACP. Maxwell refuses a whole drive, your whole user folder, Windows, Program Files, ProgramData and AppData, and checks each folder again on every message; a folder deleted since drops out. Anything in an extra folder, including files that hold tokens or keys, is readable by the assistant, so add only folders you trust it with.
+
+**Reasoning shown.** With **Settings → Show a summary of the reasoning** on, Codex's reasoning summaries and Claude Code's thinking appear collapsed above the reply, as for the API assistants. They are never handed to another assistant.
 
 **Branch keeps the session.** In a project chat with Codex, Claude Code or Grok Build, **Branch** on the latest reply continues a copy of the assistant's own session, so it keeps its full context without the conversation being sent again. A branch from an earlier reply starts a new session from the transcript.
 

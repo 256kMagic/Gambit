@@ -510,3 +510,8 @@ pre.codeFile code{font:inherit;white-space:inherit}
 .cloudFiles{max-height:16rem;overflow:auto;margin:.4rem 0;padding-left:1.2rem}
 .cloudFiles li{margin:.15rem 0;overflow-wrap:anywhere}
 .cloudFiles small{opacity:.75}
+/* What an assistant can do here (0.85) */
+.abilities{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.abilities th{text-align:left;font-weight:600;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.abilities td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.abilities td:nth-child(2){white-space:nowrap}

@@ -24,6 +24,10 @@ const paletteUI=(()=>{
     ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
     ...(c.folder?[['memory','book','Project memory','remember notes facts conventions folder']]:[]),
     ...(agents.includes(c.id)?[['agentOptions','spark','Assistant options','plan mode web search subagents memory']]:[]),
+    // Each assistant option on its own (0.85), and what the assistant can do here.
+    ...(AGENT_OPTIONS[c.id]||[]).map(k=>['optionToggle','spark',metalabel(c.id)+' · '+(c.agentOptions?.[k]?'Turn off ':'Turn on ')+OPTION_TEXT[k][0],'assistant option '+k+' '+OPTION_TEXT[k][1],k]),
+    ['abilities','info','What '+metalabel(c.id)+' can do here','features abilities help native options where find',c.id],
+    ...(agents.includes(c.id)&&c.folder?[['chatFolderAdd','folder','Add an extra folder','another repository folder add-dir second project']]:[]),
     ...(c.id==='codex'&&c.folder?[['codexReview','eye','Codex review','review changes diff commit branch findings']]:[]),
     ...(c.id==='codex'&&c.folder?[['cloudChanges','import','Bring Codex Cloud changes here','cloud task diff apply pull changes']]:[]),
     ...(c.id==='claude'?[['claudeCloud','up','Claude cloud session','cloud remote send environment teleport']]:[]),

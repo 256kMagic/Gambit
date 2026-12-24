@@ -599,8 +599,8 @@ class Host {
         ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
         ...(agent && p.folders?.length && {folders:p.folders}),
         ...(p.review && {review:true}),
-        // 0.55: reasoning summaries (Settings) and PDFs as documents, for API assistants only.
-        ...(!agent && this.db.prefs.showReasoning===true && {reasoning:true}),
+        // 0.55: reasoning summaries (Settings), and since 0.85 Codex and Claude Code too; PDFs as documents for API assistants only.
+        ...((!agent||id==='codex'||id==='claude') && this.db.prefs.showReasoning===true && {reasoning:true}),
         ...(!agent && p.documents?.length && {documents:this.readDocuments(chat,tool,contextOnly,p.documents)}),
         ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume,...(p.native.fork&&{fork:true})}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
@@ -1022,6 +1022,7 @@ class Host {
     if(op==='checkChat')return require('./chat-check.cjs').checkChat(this,data);
     if (op === 'checkFixText') { const t = current(this.db).turns.at(-1)?.check; check(t && !t.ok, 'The last reply has no failed check.'); return { text: projectChecks.fixPrompt(t) }; }
     if (op === 'compactChat') { await require('./compact.cjs').compact(this, data); return this.view(); }
+    if (op === 'rewrite') return require('./rewrite.cjs').rewrite(this, data);
     if (op === 'planPreview')return require('./planning.cjs').preview(this,data);
     if (op === 'planTasks')return require('./planning.cjs').plan(this,data);
     if (op === 'swarmPreview') return swarm.preview(this,data);
