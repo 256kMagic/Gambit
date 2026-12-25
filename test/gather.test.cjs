@@ -307,3 +307,74 @@ test('shortcuts go to a backup and come back, startup entries too; Maxwell and s
   assert.deepEqual(calls.at(-1), ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'Claude', '/t', 'REG_SZ', '/d', 'C:\\Apps\\Claude.exe --startup', '/f']);
   assert.deepEqual(await gather.restore(backup, { reg }), { back: 0, failed: [] }, 'restoring twice changes nothing');
 });
+
+// 0.86 · Clean up: chats whose original is gone or archived, offered for deletion.
+test('Clean up lists chats whose original is gone or archived, only for histories that were read, and never web exports', async t => {
+  const f = fixture(t);
+  const db = initial();
+  const all = ['claude', 'codex', 'grok', 'antigravity', 'opencode', 'web'];
+  gather.commit(db, (await gather.read(await scanOf(f, db), { sources: all })).chats);
+  let plan = await scanOf(f, db);
+  assert.deepEqual(plan.cleanup, [], 'nothing is stale right after bringing in');
+  // Deleted in Claude Code; archived in Codex (moved to archived_sessions) and in OpenCode.
+  fs.rmSync(f.claudeFile);
+  const codexFile = fs.readdirSync(path.join(f.home, '.codex', 'sessions', '2026', '12', '01')).find(n => n.includes(CODEX));
+  fs.mkdirSync(path.join(f.home, '.codex', 'archived_sessions'), { recursive: true });
+  fs.renameSync(path.join(f.home, '.codex', 'sessions', '2026', '12', '01', codexFile), path.join(f.home, '.codex', 'archived_sessions', codexFile));
+  const { DatabaseSync } = require('node:sqlite');
+  const oc = new DatabaseSync(path.join(f.home, '.local', 'share', 'opencode', 'opencode.db'));
+  oc.prepare('update session_v2 set time_archived = 1 where id = ?').run('ses_main');
+  oc.close();
+  // Grok's whole history folder is gone (not readable), and the web export was moved away.
+  fs.rmSync(path.join(f.home, '.grok'), { recursive: true, force: true });
+  fs.rmSync(path.join(f.maxwellRoot, 'Imports'), { recursive: true, force: true });
+  // The Claude chat was continued in Maxwell.
+  const claude = db.threads.find(c => c.native?.session === CLAUDE);
+  claude.turns.push({ question: 'More', answer: 'Sure', id: 'claude', at: Date.now() });
+  plan = await scanOf(f, db);
+  const by = Object.fromEntries(plan.cleanup.map(c => [c.source, c]));
+  assert.deepEqual(Object.keys(by).sort(), ['Claude Code', 'Codex', 'OpenCode']);
+  assert.deepEqual([by['Claude Code'].reason, by['Claude Code'].continued], ['gone', true]);
+  assert.deepEqual([by.Codex.reason, by.Codex.continued], ['archived', false]);
+  assert.equal(by.OpenCode.reason, 'archived');
+  assert.equal(plan.cleanup.at(-1).source, 'Claude Code', 'continued chats come last');
+  assert.deepEqual(plan.unread, ['Grok Build'], 'an unreadable history is never taken as deleted');
+  assert.deepEqual(gather.view(plan).cleanup.map(c => Object.keys(c).sort().join()), Array(3).fill('continued,reason,source,title,updated,uuid'));
+  assert.equal(plan.items.find(i => i.provider === 'codex' || i.provider === 'opencode'), undefined, 'archived sessions are not brought in again');
+  // Delete two; one offered chat is running and stays; unknown IDs are ignored.
+  const result = gather.clean(db, plan, [by.Codex.uuid, by.OpenCode.uuid, by['Claude Code'].uuid, 'not-offered'], { busy: uuid => uuid === by['Claude Code'].uuid });
+  assert.equal(result.removed, 2);
+  assert.match(result.kept[0], /running/);
+  assert.ok(!db.threads.some(c => c.uuid === by.Codex.uuid || c.uuid === by.OpenCode.uuid));
+  assert.ok(db.threads.some(c => c.uuid === db.active));
+  assert.deepEqual(plan.cleanup.map(c => c.source), ['Claude Code']);
+  plan = await scanOf(f, db);
+  assert.equal(plan.cleanup.some(c => c.source === 'Codex'), false, 'deleted chats are not offered again');
+  assert.equal(plan.skipped.removed + plan.skipped.archived >= 1, true);
+});
+
+test('a new archived session is left out, and Clean up through the host saves and needs a scan', async t => {
+  const f = fixture(t);
+  const day = path.join(f.home, '.codex', 'sessions', '2026', '12', '01');
+  const archive = path.join(f.home, '.codex', 'archived_sessions');
+  fs.mkdirSync(archive, { recursive: true });
+  for (const n of fs.readdirSync(day).filter(n => n.includes(CODEX))) fs.renameSync(path.join(day, n), path.join(archive, n));
+  const host = makeHost(t, async () => ({ text: 'ok' }));
+  await host.command('scan');
+  host.gatherPlan = await scanOf(f, host.db);
+  assert.equal(host.gatherPlan.items.some(i => i.provider === 'codex'), false);
+  assert.equal(host.gatherPlan.skipped.archived, 1);
+  await host.gatherImport({ sources: ['claude'] });
+  fs.rmSync(f.claudeFile);
+  assert.throws(() => host.gatherCleanup({ uuids: ['x'] }), /Scan again/);
+  host.gatherPlan = await scanOf(f, host.db);
+  const [gone] = host.gatherPlan.cleanup;
+  assert.equal(gone.reason, 'gone');
+  assert.throws(() => host.gatherCleanup({ uuids: [] }), /Choose the chats/);
+  host.db.active = gone.uuid;
+  const r = host.gatherCleanup({ uuids: [gone.uuid] });
+  assert.equal(r.removed, 1);
+  assert.deepEqual(r.view.cleanup, []);
+  assert.notEqual(host.db.active, gone.uuid);
+  assert.ok(host.db.gathered['claude:' + CLAUDE], 'the record stays, so it is never brought back');
+});

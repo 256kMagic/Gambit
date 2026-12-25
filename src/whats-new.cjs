@@ -1,8 +1,9 @@
 'use strict';
 // Shown once after Maxwell starts a new version. Update with each release.
 module.exports = {
-  version: '0.85.0',
+  version: '0.86.0',
   items: [
+    "Bring in can clean up. When conversations you brought in earlier have since been deleted from Claude Code, Codex, Grok Build, Antigravity or OpenCode, or archived in Codex or OpenCode, a scan lists their chats under Clean up. Tick the ones to delete (Select all leaves out chats you continued in Maxwell) and confirm; they are removed from Maxwell only and never brought back. Sessions you archived are no longer brought in.",
     "Right-click menus everywhere. Right-click a reply to quote it, ask another assistant about it, retry it or compare it with another assistant, branch, pin, save it as a file or read it aloud; selected text to explain or check it with any assistant or search the web; a code block to save, explain or review it; a chat to attach it to the open one (so its assistant can read it), rename, star, continue with another assistant, export or close other tabs; an assistant for a new chat, its terminal and what it can do here. Nothing is sent until you press Send.",
     "Spelling and Rewrite: right-click an underlined word for suggestions or Add to dictionary (Windows spell checker, offline; Settings → Check spelling as you type). Select text in the message box and right-click → Rewrite selection to fix grammar, make it shorter, clearer, more formal or friendlier, or translate it to English, then Replace or Copy.",
     "Work beyond the project without leaving Maxwell. Assistant options → Extra folders lets a coding chat use other folders, such as a second repository, at the chat's access level. Antigravity at Full access can Ask before each command: each command waits for your approval card instead of running in its sandbox, so approved commands can reach your network and GitHub.",
@@ -10,6 +11,5 @@ module.exports = {
     "Antigravity chats brought in from the Antigravity desktop app now send. The Antigravity CLI that Maxwell runs cannot open the desktop app's conversations and answered \"trajectory not found\"; Maxwell now sends the chat's turns in a new session instead. Chats you already brought in are fixed on their next send.",
     "Chats now live at right. The right panel has two tabs: Chats lists every conversation with the mark of where it came from (the assistant you used in Maxwell, or Claude Code, Codex, Grok Build, Antigravity, OpenCode, ChatGPT, Claude, Grok or Gemini for chats you brought in), sorted by Recent, Name, Source or Project, with a filter; click one to switch. Assistants holds the assistant list and shared context as before. All chats in the sidebar opens the Chats tab.",
     "Bring everything into Maxwell: one button (Settings → Bring in, the new-chat screen or Ctrl + K) finds your Claude Code, Codex, Grok Build, Antigravity and OpenCode history on this PC, and web exports you put in Documents\\Maxwell\\Imports, and adds each conversation as a chat in its project folder. Claude Code, Codex, Grok Build and Antigravity chats continue their original session when you send. It can also put the other assistants' own app shortcuts away, with Restore to bring them back.",
-    "Swarms, branch merges and Commit now say how to set your git name and email when git does not know them, instead of git's own error.",
   ]
 };

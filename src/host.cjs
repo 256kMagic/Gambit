@@ -237,6 +237,17 @@ class Host {
       return { ...result, empty: read.empty, failed: read.failed, failedCount: read.failedCount };
     } finally { this.gathering = false; }
   }
+  // Clean up (0.86): delete the brought-in chats the user ticked, only from the last scan's list.
+  gatherCleanup({ uuids } = {}) {
+    const gather = require('./gather.cjs');
+    check(this.gatherPlan, 'Scan again before cleaning up.');
+    check(Array.isArray(uuids) && uuids.length && uuids.length <= 5000 && uuids.every(u => typeof u === 'string'), 'Choose the chats to delete.');
+    check(!this.gathering, 'Bring everything in is already running.');
+    check(!this.lock, 'Finish the current action first.');
+    const result = gather.clean(this.db, this.gatherPlan, uuids, { busy: uuid => this.busy(uuid) });
+    if (result.removed) { this.save(); this.push?.('refresh', { uuid: this.db.active }); }
+    return { ...result, view: gather.view(this.gatherPlan) };
+  }
   async gatherShortcuts({ desktop = '' } = {}) {
     const gather = require('./gather.cjs');
     const found = this.gatherPlan?.shortcuts || await gather.shortcuts({ desktop });

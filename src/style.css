@@ -515,3 +515,6 @@ pre.codeFile code{font:inherit;white-space:inherit}
 .abilities th{text-align:left;font-weight:600;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
 .abilities td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .abilities td:nth-child(2){white-space:nowrap}
+/* Bring in → Clean up (0.86) */
+.gatherCleanup{max-height:280px;overflow:auto;padding-right:6px}
+.gatherCleanup h4{margin:8px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}

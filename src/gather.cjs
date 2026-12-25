@@ -9,6 +9,10 @@
 // Sessions Maxwell started itself, and ones in temporary folders, are skipped.
 // Putting shortcuts away moves the other assistants' own app shortcuts and
 // startup entries into a backup that Restore puts back; nothing is uninstalled.
+// Clean up (0.86): a scan also lists chats it brought in earlier whose original
+// is gone from the assistant's history, or archived there, for the user to
+// delete from Maxwell. Only assistants whose history was read count, and web
+// exports never do (removing an export file is not deleting the chat).
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
@@ -94,13 +98,15 @@ async function walk(dir, depth, test, out = []) {
 
 // ---- Finding sessions: cheap, from the start of each file or the summary tables.
 
-async function scanClaude(dir, add) {
+async function scanClaude(dir, add, seen = () => {}) {
   for (const project of await list(dir)) {
     if (!project.isDirectory()) continue;
     for (const f of await list(path.join(dir, project.name))) {
       const id = f.name.replace(/\.jsonl$/i, '');
       if (!f.isFile() || id === f.name || !UUID.test(id)) continue;
-      const file = path.join(dir, project.name, f.name), st = await stat(file);
+      const file = path.join(dir, project.name, f.name);
+      seen('claude:' + id);
+      const st = await stat(file);
       if (!st) continue;
       let cwd = '', first = '';
       for (const line of await head(file)) {
@@ -115,9 +121,14 @@ async function scanClaude(dir, add) {
   }
 }
 
-async function scanCodex(dirs, add) {
+async function scanCodex(dirs, add, seen = () => {}) {
   for (const dir of dirs) {
+    // Codex moves an archived thread to archived_sessions.
+    const archived = path.basename(dir).toLowerCase() === 'archived_sessions';
     for (const file of await walk(dir, 4, n => /^rollout-.*\.jsonl$/i.test(n))) {
+      // Seen by its file name too, so a session whose start cannot be read is never taken as deleted.
+      const named = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i.exec(file)?.[1];
+      if (named) seen('codex:' + named);
       const st = await stat(file);
       if (!st) continue;
       let lines = await head(file), meta = json(lines[0] || '');
@@ -128,18 +139,19 @@ async function scanCodex(dirs, add) {
       if (p.source?.subagent) { add({ provider: 'codex', id, skip: 'subagent' }); continue; }
       let first = '';
       for (const line of lines) { const row = json(line); const m = row?.type === 'event_msg' && codexLine(row); if (m?.role === 'user') { first = m.text; break; } }
-      add({ provider: 'codex', id, file, cwd: typeof p.cwd === 'string' ? p.cwd : '', first, updated: st.mtimeMs, size: st.size });
+      add({ provider: 'codex', id, file, cwd: typeof p.cwd === 'string' ? p.cwd : '', first, updated: st.mtimeMs, size: st.size, ...(archived && { archived: true }) });
     }
   }
 }
 
-async function scanGrok(dir, add) {
+async function scanGrok(dir, add, seen = () => {}) {
   for (const folder of await list(dir)) {
     if (!folder.isDirectory()) continue;
     let cwd = '';
     try { cwd = path.normalize(decodeURIComponent(folder.name)); } catch {}
     for (const s of await list(path.join(dir, folder.name))) {
       if (!s.isDirectory() || !UUID.test(s.name)) continue;
+      seen('grok:' + s.name);
       const file = path.join(dir, folder.name, s.name, 'chat_history.jsonl'), st = await stat(file);
       if (!st) continue;
       let first = '';
@@ -192,7 +204,7 @@ async function scanOpenCode(file, add) {
       if (r.parent) { add({ provider: 'opencode', id: r.id, skip: 'subagent' }); continue; }
       const first = json(firstText.get(r.id)?.data || '')?.text;
       add({ provider: 'opencode', id: String(r.id), db: file, cwd: path.normalize(String(r.directory || '')), title: String(r.title || ''),
-        first: typeof first === 'string' ? first : '', updated: Number(r.t) || 0, size: Number(r.t) || 0 });
+        first: typeof first === 'string' ? first : '', updated: Number(r.t) || 0, size: Number(r.t) || 0, ...(r.archived && { archived: true }) });
     }
   } finally { db.close(); done(); }
 }
@@ -319,8 +331,10 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
   const base = maxwellRoot || path.join(home || os.homedir(), 'Documents', 'Maxwell');
   const known = new Set(), gathered = db.gathered && typeof db.gathered === 'object' ? db.gathered : {};
   for (const t of db.threads) if (t.native?.session) known.add(String(t.native.session).toLowerCase());
-  const items = [], skipped = { maxwell: 0, temporary: 0, subagent: 0, unreadable: 0, 'too large': 0, unchanged: 0, continued: 0, removed: 0 }, notes = [];
+  const items = [], skipped = { maxwell: 0, temporary: 0, subagent: 0, unreadable: 0, 'too large': 0, unchanged: 0, continued: 0, removed: 0, archived: 0 }, notes = [];
+  const seenKeys = new Set(), seen = key => seenKeys.add(key), archivedKeys = new Set();
   const add = item => {
+    if (item.provider !== 'web' && item.id) seen(item.provider + ':' + item.id);
     if (item.skip) { skipped[item.skip] = (skipped[item.skip] || 0) + 1; if (item.note) notes.push(item.note); return; }
     const key = item.provider + ':' + item.id;
     if (item.provider !== 'web' && (known.has(String(item.id).toLowerCase()) && !gathered[key] || MAXWELL_PROMPT.test(item.first || '') ||
@@ -329,6 +343,8 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
     const before = gathered[key], chat = before && db.threads.find(t => t.uuid === before.uuid);
     // You deleted the chat Maxwell made from it: do not bring it back.
     if (before && !chat) { skipped.removed++; return; }
+    // Archived in Codex or OpenCode: not brought in, and an earlier copy is offered in Clean up.
+    if (item.archived) { if (chat) archivedKeys.add(key); else skipped.archived++; return; }
     if (chat) {
       // Any turn added in Maxwell means you continued it here.
       if (chat.turns.length !== before.turns) { skipped.continued++; return; }
@@ -337,11 +353,16 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
     }
     items.push({ ...item, key, updated: Math.round(item.updated) || Date.now() });
   };
-  await scanClaude(where.claude, add);
-  await scanCodex(where.codex, add);
-  await scanGrok(where.grok, add);
-  try { await scanAntigravity(where.antigravity, add, where.antigravityCli); } catch (e) { notes.push('Antigravity: ' + e.message); }
-  try { await scanOpenCode(where.opencode, add); } catch (e) { notes.push('OpenCode: ' + e.message); }
+  // Which assistants' history was read in full: only their chats can count as gone.
+  const read = new Set();
+  if (isDir(where.claude)) read.add('claude');
+  if (where.codex.some(isDir)) read.add('codex');
+  if (isDir(where.grok)) read.add('grok');
+  await scanClaude(where.claude, add, seen);
+  await scanCodex(where.codex, add, seen);
+  await scanGrok(where.grok, add, seen);
+  try { if (fs.existsSync(where.antigravity)) { await scanAntigravity(where.antigravity, add, where.antigravityCli); read.add('antigravity'); } } catch (e) { notes.push('Antigravity: ' + e.message); }
+  try { if (fs.existsSync(where.opencode)) { await scanOpenCode(where.opencode, add); read.add('opencode'); } } catch (e) { notes.push('OpenCode: ' + e.message); }
   const imports = path.join(base, 'Imports');
   await scanWeb(imports, add);
   const skills = [];
@@ -350,7 +371,48 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
     if (n) skills.push({ label, count: n, dir });
   }
   const instructions = where.instructions.filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
-  return { items, skipped, notes: notes.slice(0, 20), skills, instructions, imports, shortcuts: await shortcuts({ home, env, desktop, reg }) };
+  const { cleanup, unread } = stale(db, gathered, { seen: seenKeys, read, archived: archivedKeys });
+  return { items, skipped, notes: notes.slice(0, 20), skills, instructions, imports, cleanup, unread, shortcuts: await shortcuts({ home, env, desktop, reg }) };
+}
+
+// Clean up (0.86): chats brought in earlier whose original is gone or archived.
+// "continued" ones have turns added in Maxwell since, so Select all leaves them out.
+function stale(db, gathered, { seen, read, archived }) {
+  const cleanup = [], unread = new Set();
+  for (const [key, record] of Object.entries(gathered)) {
+    const provider = key.slice(0, key.indexOf(':'));
+    if (!Object.hasOwn(SOURCES, provider) || provider === 'web' || !record || typeof record !== 'object') continue;
+    const chat = db.threads.find(t => t.uuid === record.uuid);
+    if (!chat) continue;
+    const reason = archived.has(key) ? 'archived' : !seen.has(key) ? 'gone' : '';
+    if (!reason) continue;
+    if (reason === 'gone' && !read.has(provider)) { unread.add(SOURCES[provider]); continue; }
+    cleanup.push({ uuid: chat.uuid, key, title: String(chat.title || '').slice(0, 120), source: SOURCES[provider], reason,
+      continued: chat.turns.length !== record.turns, updated: Number(chat.updated) || 0 });
+  }
+  cleanup.sort((a, b) => a.continued - b.continued || b.updated - a.updated);
+  return { cleanup, unread: [...unread] };
+}
+
+// Delete the chosen Clean up chats from the profile. Their record in db.gathered
+// stays, so the next scan counts them as deleted in Maxwell and never brings them back.
+function clean(db, plan, uuids, { busy = () => false } = {}) {
+  const offered = new Map((plan?.cleanup || []).map(c => [c.uuid, c]));
+  const chosen = [...new Set(uuids)].filter(u => offered.has(u));
+  const removed = [], kept = [];
+  for (const uuid of chosen) {
+    const chat = db.threads.find(t => t.uuid === uuid);
+    if (!chat) continue;
+    if (busy(uuid)) { kept.push(chat.title + ' (running)'); continue; }
+    if (chat.worktree) { kept.push(chat.title + ' (has its own branch: merge, keep or discard it first)'); continue; }
+    removed.push(uuid);
+  }
+  const gone = new Set(removed);
+  db.threads = db.threads.filter(t => !gone.has(t.uuid));
+  if (!db.threads.length) db.threads.push(thread());
+  if (gone.has(db.active) || !db.threads.some(t => t.uuid === db.active)) db.active = db.threads[0].uuid;
+  plan.cleanup = plan.cleanup.filter(c => !gone.has(c.uuid));
+  return { removed: removed.length, kept };
 }
 
 // What the window shows: counts per source, folders, skills and shortcuts.
@@ -364,7 +426,8 @@ function view(plan) {
   }
   const folders = [...new Set(plan.items.filter(it => it.cwd && isDir(it.cwd)).map(it => path.resolve(it.cwd)))];
   return { sources: Object.values(sources), folders: folders.length, folderList: folders.slice(0, 40), skipped: plan.skipped, notes: plan.notes,
-    skills: plan.skills, instructions: plan.instructions, imports: plan.imports, shortcuts: plan.shortcuts };
+    skills: plan.skills, instructions: plan.instructions, imports: plan.imports, shortcuts: plan.shortcuts,
+    cleanup: (plan.cleanup || []).map(({ uuid, title, source, reason, continued, updated }) => ({ uuid, title, source, reason, continued, updated })), unread: plan.unread || [] };
 }
 
 function chatFor(item, turns, omitted, now, files = [], fallback = 'codex') {
@@ -519,4 +582,4 @@ async function restore(backupRoot, { reg = regRun } = {}) {
   return { back, failed };
 }
 
-module.exports = { scan, view, read, commit, trim, origin, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };
+module.exports = { scan, view, read, commit, stale, clean, trim, origin, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };

@@ -65,6 +65,7 @@ const extra = {
   '0.84.0': 'Chats at right, marked and sorted by where they came from. ',
   '0.84.1': 'Brought-in Antigravity desktop chats send correctly. ',
   '0.85.0': 'Right-click menus everywhere, spelling and rewrite, and extra folders. ',
+  '0.86.0': 'Bring in cleans up chats deleted or archived in the assistants. ',
   '0.79.0': 'The Maxwell folder, with shared context for every assistant. ',
   '0.78.0': 'Updates come from the current Maxwell repository. ',
   '0.77.0': 'Codex can edit projects again on Windows, and Easy Swarm checks itself. ',

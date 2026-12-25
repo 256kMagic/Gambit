@@ -144,6 +144,25 @@ async function smoke() {
   assert.ok(fs.existsSync(shortcut),'Restore put it back');
   console.log('PASS · Put away shortcuts and Restore shortcuts');
 
+  // Clean up (0.86): the Codex session is deleted in Codex; its chat is offered, unticked, and deleted only after confirming.
+  fs.rmSync(path.join(home,'.codex','sessions','2026','12','01','rollout-2026-12-01T10-00-00-'+CODEX+'.jsonl'));
+  await run('act("gather")');
+  await until('document.querySelector("#popup [data-cleanup]")','Clean up list');
+  assert.match(await run('document.querySelector("#popup").innerText'),/Clean up[\s\S]*Gone from the assistant · 1[\s\S]*Fix the build/);
+  assert.equal(await run('document.querySelector("#popup [data-cleanup]").checked'),false,'nothing is ticked at first');
+  await run('invoke("gatherClean")');
+  await until('document.body.innerText.includes("Tick the chats to delete first.")','nothing ticked');
+  await run('act("gatherCleanAll")');
+  await run('act("gatherClean")');
+  await until('document.querySelector("#popup [data-do=gatherCleanupNow]")','confirm delete');
+  assert.ok(host.db.threads.some(t=>t.uuid===codexUuid),'nothing deleted before confirming');
+  await run('act("gatherCleanupNow")');
+  await until('!document.querySelector("#popup [data-cleanup]")&&document.querySelector("#popup")?.innerText.includes("Nothing new to bring in")','list updated');
+  assert.ok(!host.db.threads.some(t=>t.uuid===codexUuid),'the chat is gone from Maxwell');
+  assert.ok(host.db.threads.some(t=>t.uuid===uuid),'the Claude chat stays');
+  await until('!state.list.some(t=>t.uuid==='+JSON.stringify(codexUuid)+')','chat list refreshed');
+  console.log('PASS · Clean up offers a chat deleted in Codex, unticked, and deletes it after confirming');
+
   assert.deepEqual(errors,[]);
   console.log('PASS · no renderer errors');
   win.close();
