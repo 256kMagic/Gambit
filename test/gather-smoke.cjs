@@ -144,12 +144,13 @@ async function smoke() {
   assert.ok(fs.existsSync(shortcut),'Restore put it back');
   console.log('PASS · Put away shortcuts and Restore shortcuts');
 
-  // Clean up (0.86): the Codex session is deleted in Codex; its chat is offered, unticked, and deleted only after confirming.
+  // Clean up (0.86, ticked since 0.87): the Codex session is deleted in Codex; its chat is offered ticked, and deleted only after confirming.
   fs.rmSync(path.join(home,'.codex','sessions','2026','12','01','rollout-2026-12-01T10-00-00-'+CODEX+'.jsonl'));
   await run('act("gather")');
   await until('document.querySelector("#popup [data-cleanup]")','Clean up list');
-  assert.match(await run('document.querySelector("#popup").innerText'),/Clean up[\s\S]*Gone from the assistant · 1[\s\S]*Fix the build/);
-  assert.equal(await run('document.querySelector("#popup [data-cleanup]").checked'),false,'nothing is ticked at first');
+  assert.match(await run('document.querySelector("#popup").innerText'),/Clean up[\s\S]*Deleted in the assistant · 1[\s\S]*Fix the build/);
+  assert.equal(await run('document.querySelector("#popup [data-cleanup]").checked'),true,'deleted in the assistant comes ticked');
+  await run('act("gatherCleanNone")');
   await run('invoke("gatherClean")');
   await until('document.body.innerText.includes("Tick the chats to delete first.")','nothing ticked');
   await run('act("gatherCleanAll")');
@@ -161,7 +162,30 @@ async function smoke() {
   assert.ok(!host.db.threads.some(t=>t.uuid===codexUuid),'the chat is gone from Maxwell');
   assert.ok(host.db.threads.some(t=>t.uuid===uuid),'the Claude chat stays');
   await until('!state.list.some(t=>t.uuid==='+JSON.stringify(codexUuid)+')','chat list refreshed');
-  console.log('PASS · Clean up offers a chat deleted in Codex, unticked, and deletes it after confirming');
+  console.log('PASS · Clean up offers a chat deleted in Codex, ticked, and deletes it after confirming');
+  await run('act("dismiss")');
+
+  // Select in the Chats panel (0.87): pick chats, delete them with one confirmation.
+  const extra=(await host.command('new',{id:'codex'})).chat.uuid;
+  await run('call("view").then(v=>draw(v,false))');
+  await until('state.list.some(t=>t.uuid==='+JSON.stringify(extra)+')','new chat listed');
+  await run('act("showChats")');
+  await run('(()=>{const i=document.querySelector("#chatFilter");i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await run('act("panelPick")');
+  await until('document.querySelector(".panelPickBar")','Select mode');
+  for(const u of [uuid,extra])await run('document.querySelector(\'#panelChats [data-do=panelPickOne][data-arg="'+u+'"]\').click()');
+  await until('document.querySelector("#panelPicked")?.textContent==="2 selected"','two selected');
+  web.invalidate();
+  fs.writeFileSync(path.join(root,'dist','preview','chat-select.png'),(await web.capturePage()).toPNG());
+  await run('act("panelDelete")');
+  await until('document.querySelector("#popup [data-do=panelDeleteNow]")','confirm');
+  assert.match(await run('document.querySelector("#popup").innerText'),/Delete 2 chats from Maxwell\?[\s\S]*will not be brought in again/);
+  assert.ok(host.db.threads.some(t=>t.uuid===uuid),'nothing deleted before confirming');
+  await run('document.querySelector("#popup [data-do=panelDeleteNow]").click()');
+  await until('!state.list.some(t=>t.uuid==='+JSON.stringify(uuid)+'||t.uuid==='+JSON.stringify(extra)+')','list refreshed');
+  assert.ok(!host.db.threads.some(t=>t.uuid===uuid||t.uuid===extra));
+  await until('!document.querySelector(".panelPickBar")&&!document.querySelector("#popup[open]")','Select mode ends');
+  console.log('PASS · Chats panel Select deletes two chats after one confirmation');
 
   assert.deepEqual(errors,[]);
   console.log('PASS · no renderer errors');

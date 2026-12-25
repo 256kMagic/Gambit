@@ -3,22 +3,26 @@
 // assistants' history on this PC, brings the chosen conversations in as chats
 // in their project folders, and can put the other apps' shortcuts away.
 // Clean up (0.86) lists chats brought in earlier whose original is gone from the
-// assistant or archived there; nothing is ticked until the user chooses.
+// assistant or archived there. Since 0.87 it follows the desktop apps: chats
+// deleted or archived there, and Maxwell's own background runs, come ticked
+// (continued ones never do), and one confirmation deletes them.
 const gatherUI=(()=>{
   let plan=null, busy='', progress='', pending=[];
   const n=(count,word)=>count+' '+word+(count===1?'':'s');
   const SKIPPED={maxwell:'already Maxwell chats',temporary:'in temporary folders',subagent:'helper threads inside another session',unreadable:'unreadable',
-    'too large':'too large',unchanged:'already brought in',continued:'continued in Maxwell',removed:'you deleted in Maxwell',archived:'archived in Codex or OpenCode'};
+    'too large':'too large',unchanged:'already brought in',continued:'continued in Maxwell',removed:'you deleted in Maxwell',archived:'archived in the assistant',deleted:'deleted in the assistant\'s app'};
   function cleanup(){
     const list=plan.cleanup||[], unread=plan.unread||[];
     const note=unread.length?'<p><small>'+esc(unread.join(' and '))+(unread.length===1?'\'s history':'\'s histories')+' could not be read on this PC, so '+(unread.length===1?'its':'their')+' chats are left alone.</small></p>':'';
     if(!list.length)return note;
-    const group=(title,rows)=>rows.length?'<h4>'+esc(title)+' · '+rows.length+'</h4>'+rows.map(c=>'<label class="gatherSource"><input type="checkbox" data-cleanup="'+esc(c.uuid)+'"'+(c.continued?' data-continued="1"':'')+'> <b>'+esc(c.title||'Untitled chat')+'</b> · '+esc(c.source)+(c.updated?' <small>'+esc(stamp(c.updated))+'</small>':'')+'</label>').join(''):'';
-    const gone=list.filter(c=>!c.continued&&c.reason==='gone'),archived=list.filter(c=>!c.continued&&c.reason==='archived'),continued=list.filter(c=>c.continued);
-    return '<h3>Clean up</h3><p>'+esc(n(list.length,'chat'))+' you brought in earlier '+(list.length===1?'is':'are')+' no longer in the assistant\'s own history, or '+(list.length===1?'is':'are')+' archived there. Tick the ones to delete from Maxwell. Deleted chats are never brought back. Nothing is deleted from the assistants.</p>'+
-      '<p><small>Claude Code deletes its own sessions after 30 days unless you changed its cleanupPeriodDays setting, so some of these may be ones you did not delete yourself.</small></p>'+
-      '<div class="gatherSources gatherCleanup">'+group('Gone from the assistant',gone)+group('Archived in the assistant',archived)+group('Continued in Maxwell · you added turns here',continued)+'</div>'+
-      '<p>'+btn('gatherCleanAll','check','Select all'+(continued.length?' except continued':''),'link')+' '+btn('gatherCleanNone','close','Select none','link')+' '+btn('gatherClean','trash','Delete ticked chats…','outline')+'</p>'+note;
+    const group=(title,rows)=>rows.length?'<h4>'+esc(title)+' · '+rows.length+'</h4>'+rows.map(c=>'<label class="gatherSource"><input type="checkbox" data-cleanup="'+esc(c.uuid)+'"'+(c.continued?' data-continued="1"':' checked')+'> <b>'+esc(c.title||'Untitled chat')+'</b> · '+esc(c.source)+(c.updated?' <small>'+esc(stamp(c.updated))+'</small>':'')+'</label>').join(''):'';
+    const of=reason=>list.filter(c=>!c.continued&&c.reason===reason),continued=list.filter(c=>c.continued);
+    const ticked=list.length-continued.length;
+    return '<h3>Clean up · keep Maxwell in step with your apps</h3><p>'+esc(n(list.length,'chat'))+' you brought in earlier '+(list.length===1?'has':'have')+' been deleted or archived in the assistant\'s own app, or '+(list.length===1?'was':'were')+' Maxwell\'s own background '+(list.length===1?'run':'runs')+'. '+
+      (ticked?'The ticked ones are deleted from Maxwell when you choose Delete. ':'')+'Deleted chats are never brought back. Nothing is deleted from the assistants.</p>'+
+      '<div class="gatherSources gatherCleanup">'+group('Deleted in the assistant',of('gone'))+group('Archived in the assistant',of('archived'))+group('Started by Maxwell itself',of('maxwell'))+group('Continued in Maxwell · you added turns here, so not ticked',continued)+'</div>'+
+      '<p>'+btn('gatherCleanAll','check','Select all'+(continued.length?' except continued':''),'link')+' '+btn('gatherCleanNone','close','Select none','link')+' '+btn('gatherClean','trash','Delete ticked chats…','outline')+'</p>'+
+      '<p><small>Claude Code also deletes its own sessions after 30 days unless you changed its cleanupPeriodDays setting.</small></p>'+note;
   }
   function sources(){
     if(!plan.sources.length)return '<p>Nothing new to bring in from the assistants on this PC.</p>';
@@ -44,7 +48,7 @@ const gatherUI=(()=>{
     const skills=plan.skills.length?'<p>Skills: '+esc(plan.skills.map(s=>s.count+' '+s.label).join(', '))+'. Each assistant keeps using its own skills when Maxwell runs it, and they are listed in Plugins & MCP. Nothing to copy.</p>':'';
     const rules=plan.instructions.length?'<p>Instruction files: '+esc(plan.instructions.join(', '))+'. Each assistant still reads its own; for instructions every assistant should get, use <b>MAXWELL.md</b> in Settings.</p>':'';
     modal('Bring everything into Maxwell',
-      '<p>Maxwell reads each assistant\'s own history on this PC and adds every conversation as a chat in its project folder. Their files are only read, so assistants that are working right now are not disturbed, and the full history stays where it is.</p>'+
+      '<p>Maxwell reads each assistant\'s own history on this PC and adds each conversation its app still shows as a chat in its project folder: ones you deleted or archived in Claude, Codex or Antigravity stay out, and so do Maxwell\'s own background runs. Their files are only read, so assistants that are working right now are not disturbed, and the full history stays where it is.</p>'+
       '<p>Each chat keeps its recent turns. Claude Code, Codex, Grok Build and Antigravity chats continue the original session when you send, so the assistant still has everything. Antigravity\'s plans and walkthroughs come in as file snapshots.</p>'+
       sources()+(plan.folders?'<details><summary>'+esc(n(plan.folders,'project folder'))+'</summary><ul>'+plan.folderList.map(f=>'<li>'+esc(f)+'</li>').join('')+(plan.folders>plan.folderList.length?'<li>…</li>':'')+'</ul></details>':'')+
       '<label>How far back<select id="gatherDays"><option value="0">Everything</option><option value="365">The last year</option><option value="90">The last 90 days</option><option value="30">The last 30 days</option></select></label>'+

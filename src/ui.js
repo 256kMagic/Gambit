@@ -1369,7 +1369,7 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','gatherCleanAll','gatherCleanNone','gatherClean','gatherCleanBack','gatherCleanupNow','panelTab','panelSort','panelFold','showChats','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','gatherCleanAll','gatherCleanNone','gatherClean','gatherCleanBack','gatherCleanupNow','panelTab','panelSort','panelFold','panelPick','panelPickOne','panelPickGroup','panelPickAll','panelPickNone','panelDelete','panelDeleteNow','showChats','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
     'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(swarmHere()&&[...waits,'send','confirm','queueSend','interrupt','retry'].includes(op))throw Error('This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
@@ -1538,7 +1538,9 @@ async function act(op,arg='') {
       return swarmAction('swarm',goal?{goal}:undefined);
     }
     case 'liveChecks':case 'liveCheck':case 'liveChecksCopy':case 'liveCheckRun':case 'liveChecksAll': return liveChecksUI.act(op,arg);
-    case 'panelTab':case 'panelSort':case 'panelFold': chatPanel.act(op,arg); return inspector();
+    case 'panelTab':case 'panelSort':case 'panelFold':case 'panelPick':case 'panelPickOne':case 'panelPickGroup':case 'panelPickAll':case 'panelPickNone':case 'panelDelete':case 'panelDeleteNow':
+      if(await chatPanel.act(op,arg)===false)return;
+      return inspector();
     case 'gather':case 'gatherScan':case 'gatherGo':case 'gatherImports':case 'gatherShortcuts':case 'gatherShortcutsNow':case 'gatherRestore':case 'gatherCleanAll':case 'gatherCleanNone':case 'gatherClean':case 'gatherCleanBack':case 'gatherCleanupNow': return gatherUI.act(op,arg);
     case 'clearDiagnostics': await call('clearDiagnostics'); return showDiagnostics();
     case 'voiceModelRemove': await voiceModelNote(true); return say('The Moonshine voice model was removed.');
@@ -1841,6 +1843,7 @@ async function menuDo(key,ctx){
         openTabs=openTabs.filter(u=>u===ctx.uuid||keep.has(u));
         return chatTabs(true);
       }
+      if(arg==='select'){await chatPanel.act('panelPick',ctx.uuid);return act('showChats');}
       if(!await openFirst())return;
       return invoke({rename:'menu',star:'star',export:'export',delete:'delete'}[arg]);
     case 'agent':{

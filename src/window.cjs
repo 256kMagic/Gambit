@@ -113,6 +113,7 @@ async function createWindow(host, show = true) {
         case 'gatherShortcuts': return { value: await host.gatherShortcuts({ desktop: require('electron').app.getPath('desktop') }) };
         case 'gatherRestore': return { value: await host.gatherRestore() };
         case 'gatherCleanup': return { value: host.gatherCleanup(data) };
+        case 'deleteChats': return { value: host.deleteChats(data) };
         case 'gatherImports': {
           const dir = require('node:path').join(require('./workspace.cjs').root(host), 'Imports');
           require('node:fs').mkdirSync(dir, { recursive: true });

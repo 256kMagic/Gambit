@@ -13,6 +13,10 @@
 // is gone from the assistant's history, or archived there, for the user to
 // delete from Maxwell. Only assistants whose history was read count, and web
 // exports never do (removing an export file is not deleting the chat).
+// Desktop sync (0.87): the Claude, Codex and Antigravity desktop apps keep their
+// own list of conversations. A session the app deleted or archived is not
+// brought in, and an earlier copy is offered in Clean up, so Maxwell shows what
+// the apps show. Maxwell's own background runs are recognised and offered too.
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
@@ -34,7 +38,7 @@ const ARTIFACTS = 6, ARTIFACT_CHARS = 40_000;
 const SHORTENED = '\n\n[Shortened in Maxwell. The full text is in the original session.]';
 // Prompts Maxwell (and Gambit before it) sends to a CLI: those sessions are already Maxwell chats.
 // Full access adds the cli.cjs preamble in front of the others.
-const MAXWELL_PROMPT = /^\s*(?:(?:Maxwell|Gambit) access for this reply|Continue the same conversation\. Answer the current request at the end\.|Use project commands and online resources only as needed for the current user request\.)/;
+const MAXWELL_PROMPT = /^\s*(?:(?:Maxwell|Gambit) access for this reply|(?:Maxwell|Gambit) chat cannot display native tool approval prompts|(?:Maxwell|Gambit) provides optional external tools for this turn|Continue the same conversation\. Answer the current request at the end\.|Use project commands and online resources only as needed for the current user request\.|Test only\. No tools or file access\.)/;
 const SOURCES = { claude: 'Claude Code', codex: 'Codex', grok: 'Grok Build', antigravity: 'Antigravity', opencode: 'OpenCode', web: 'Web exports' };
 // The chat continues the CLI's own session; OpenCode's IDs are not UUIDs, so it gets the text only.
 const RESUMABLE = new Set(['claude', 'codex', 'grok', 'antigravity']);
@@ -59,9 +63,13 @@ const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 32
 
 function places({ home = os.homedir(), env = process.env } = {}) {
   const codex = env.CODEX_HOME || path.join(home, '.codex');
+  const local = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), roaming = env.APPDATA || path.join(home, 'AppData', 'Roaming');
   return {
     claude: path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects'),
+    // The Claude desktop app's own list of its Claude Code sessions.
+    claudeApp: [path.join(local, 'Claude-Data'), path.join(roaming, 'Claude'), path.join(local, 'Claude')],
     codex: [path.join(codex, 'sessions'), path.join(codex, 'archived_sessions')],
+    codexHome: codex,
     grok: path.join(env.GROK_HOME || path.join(home, '.grok'), 'sessions'),
     antigravity: path.join(home, '.gemini', 'antigravity', 'conversation_summaries.db'),
     brain: path.join(home, '.gemini', 'antigravity', 'brain'),
@@ -98,7 +106,35 @@ async function walk(dir, depth, test, out = []) {
 
 // ---- Finding sessions: cheap, from the start of each file or the summary tables.
 
-async function scanClaude(dir, add, seen = () => {}) {
+// The Claude desktop app keeps a local_<id>.json record for each Claude Code
+// session it shows, naming the session file (cliSessionId). Deleting a session in
+// the app removes its record; archiving sets isArchived. complete is false when
+// a record could not be read, and then no session counts as deleted.
+async function claudeDesktop(roots) {
+  const dirs = [];
+  for (const root of roots) {
+    if (isDir(path.join(root, 'claude-code-sessions'))) dirs.push(path.join(root, 'claude-code-sessions'));
+    for (const e of await list(root)) if (e.isDirectory() && isDir(path.join(root, e.name, 'claude-code-sessions'))) dirs.push(path.join(root, e.name, 'claude-code-sessions'));
+  }
+  const sessions = new Map(), archivedIds = new Set();
+  let complete = true;
+  for (const dir of dirs) {
+    for (const file of await walk(dir, 3, n => /^archived-sessions\.idx$/i.test(n))) {
+      try { for (const id of JSON.parse(await fsp.readFile(file, 'utf8')).archived || []) archivedIds.add(String(id)); } catch {}
+    }
+    for (const file of await walk(dir, 3, n => /^local_[\w-]{1,80}\.json$/i.test(n))) {
+      const st = await stat(file);
+      let r = null;
+      if (st && st.size < 4 * 1024 * 1024) { try { r = JSON.parse(await fsp.readFile(file, 'utf8')); } catch {} }
+      if (!r || typeof r !== 'object') { complete = false; continue; }
+      const app = { title: typeof r.title === 'string' ? r.title.slice(0, 200) : '', archived: !!r.isArchived || archivedIds.has(String(r.sessionId)) };
+      for (const id of [r.cliSessionId, r.lastAssistantCliSessionId]) if (typeof id === 'string' && UUID.test(id)) sessions.set(id.toLowerCase(), app);
+    }
+  }
+  return { found: dirs.length > 0, complete, sessions };
+}
+
+async function scanClaude(dir, add, seen = () => {}, desktop = { found: false, sessions: new Map() }) {
   for (const project of await list(dir)) {
     if (!project.isDirectory()) continue;
     for (const f of await list(path.join(dir, project.name))) {
@@ -108,27 +144,52 @@ async function scanClaude(dir, add, seen = () => {}) {
       seen('claude:' + id);
       const st = await stat(file);
       if (!st) continue;
-      let cwd = '', first = '';
+      let cwd = '', first = '', entry = '';
       for (const line of await head(file)) {
         const row = json(line);
         if (!row) continue;
         if (!cwd && typeof row.cwd === 'string') cwd = row.cwd;
+        if (!entry && typeof row.entrypoint === 'string') entry = row.entrypoint;
         if (!first && row.type === 'user') first = claudeLine(row)?.text || '';
-        if (cwd && first) break;
+        if (cwd && first && entry) break;
       }
-      add({ provider: 'claude', id, file, cwd, first, updated: st.mtimeMs, size: st.size });
+      // Started in the Claude desktop app: it shows what the app shows. Terminal
+      // and SDK sessions are not in the app's list and are kept as they are.
+      const app = entry === 'claude-desktop' && desktop.found ? desktop.sessions.get(id.toLowerCase()) : null;
+      if (entry === 'claude-desktop' && desktop.found && desktop.complete && !app) { add({ provider: 'claude', id, deleted: true }); continue; }
+      add({ provider: 'claude', id, file, cwd, first, title: app?.title || '', updated: st.mtimeMs, size: st.size, ...(app?.archived && { archived: true }) });
     }
   }
 }
 
-async function scanCodex(dirs, add, seen = () => {}) {
+// The Codex app's thread list (state_<n>.sqlite): which threads are archived, and their titles.
+function codexThreads(home) {
+  let file = '', best = -1;
+  for (const name of (() => { try { return fs.readdirSync(home); } catch { return []; } })()) {
+    const m = /^state_(\d+)\.sqlite$/i.exec(name);
+    if (m && Number(m[1]) > best) { best = Number(m[1]); file = path.join(home, name); }
+  }
+  if (!file) return null;
+  let opened = null;
+  try {
+    opened = openDb(file);
+    const cols = new Set(opened.db.prepare('pragma table_info(threads)').all().map(c => c.name));
+    if (!cols.has('id') || !cols.has('archived')) return null;
+    const rows = opened.db.prepare('select id, archived' + (cols.has('title') ? ', title' : '') + ' from threads').all();
+    return new Map(rows.map(r => [String(r.id).toLowerCase(), { archived: !!r.archived, title: typeof r.title === 'string' ? r.title.slice(0, 200) : '' }]));
+  } catch { return null; }
+  finally { try { opened?.db.close(); } catch {} opened?.done(); }
+}
+
+async function scanCodex(dirs, add, seen = () => {}, threads = null) {
   for (const dir of dirs) {
-    // Codex moves an archived thread to archived_sessions.
+    // Codex moves an archived thread to archived_sessions, often compressed (.jsonl.zst).
     const archived = path.basename(dir).toLowerCase() === 'archived_sessions';
-    for (const file of await walk(dir, 4, n => /^rollout-.*\.jsonl$/i.test(n))) {
+    for (const file of await walk(dir, 4, n => /^rollout-.*\.jsonl(?:\.zst)?$/i.test(n))) {
       // Seen by its file name too, so a session whose start cannot be read is never taken as deleted.
-      const named = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i.exec(file)?.[1];
+      const named = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl(?:\.zst)?$/i.exec(file)?.[1];
       if (named) seen('codex:' + named);
+      if (/\.zst$/i.test(file)) { if (named) add({ provider: 'codex', id: named, archived: true, quiet: true }); continue; }
       const st = await stat(file);
       if (!st) continue;
       let lines = await head(file), meta = json(lines[0] || '');
@@ -139,7 +200,8 @@ async function scanCodex(dirs, add, seen = () => {}) {
       if (p.source?.subagent) { add({ provider: 'codex', id, skip: 'subagent' }); continue; }
       let first = '';
       for (const line of lines) { const row = json(line); const m = row?.type === 'event_msg' && codexLine(row); if (m?.role === 'user') { first = m.text; break; } }
-      add({ provider: 'codex', id, file, cwd: typeof p.cwd === 'string' ? p.cwd : '', first, updated: st.mtimeMs, size: st.size, ...(archived && { archived: true }) });
+      const app = threads?.get(id.toLowerCase());
+      add({ provider: 'codex', id, file, cwd: typeof p.cwd === 'string' ? p.cwd : '', first, title: app?.title || '', updated: st.mtimeMs, size: st.size, ...((archived || app?.archived) && { archived: true }) });
     }
   }
 }
@@ -180,10 +242,19 @@ async function scanAntigravity(file, add, cliStore = '') {
   if (!fs.existsSync(file)) return;
   const { db, done } = openDb(file);
   try {
-    const rows = db.prepare("select conversation_id id, title, last_modified_time t, workspace_uris w, step_count n, parent_conversation_id parent, nesting_depth depth, preview from conversation_summaries").all();
+    const cols = new Set(db.prepare('pragma table_info(conversation_summaries)').all().map(c => c.name));
+    const rows = db.prepare("select conversation_id id, title, last_modified_time t, workspace_uris w, step_count n, parent_conversation_id parent, nesting_depth depth, preview" +
+      (cols.has('source') ? ', source' : ", '' source") + ' from conversation_summaries').all();
+    // Each conversation has its own file in the app's store (conversations\<id>.db),
+    // and CLI ones in the CLI's store. A summary left behind without one was deleted.
+    const stores = [path.join(path.dirname(file), 'conversations'), cliStore].map(dir => {
+      try { return dir && isDir(dir) ? new Set(fs.readdirSync(dir).map(n => n.toLowerCase().replace(/\.(?:db|pb)$/, ''))) : null; } catch { return null; }
+    }).map(s => s && s.size ? s : null);
     for (const r of rows) {
       if (!UUID.test(String(r.id))) continue;
       if (r.parent || r.depth > 0) { add({ provider: 'antigravity', id: r.id, skip: 'subagent' }); continue; }
+      const own = stores[/CLI/i.test(String(r.source || '')) ? 1 : 0];
+      if (own && !stores.some(s => s?.has(String(r.id).toLowerCase()))) { add({ provider: 'antigravity', id: r.id, deleted: true }); continue; }
       let cwd = '';
       try { const uri = JSON.parse(r.w || '[]')[0]; if (typeof uri === 'string' && uri.startsWith('file:')) cwd = fileURLToPath(uri); } catch {}
       // Conversations made in the desktop app live only in its store, so the CLI
@@ -331,20 +402,27 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
   const base = maxwellRoot || path.join(home || os.homedir(), 'Documents', 'Maxwell');
   const known = new Set(), gathered = db.gathered && typeof db.gathered === 'object' ? db.gathered : {};
   for (const t of db.threads) if (t.native?.session) known.add(String(t.native.session).toLowerCase());
-  const items = [], skipped = { maxwell: 0, temporary: 0, subagent: 0, unreadable: 0, 'too large': 0, unchanged: 0, continued: 0, removed: 0, archived: 0 }, notes = [];
-  const seenKeys = new Set(), seen = key => seenKeys.add(key), archivedKeys = new Set();
+  const items = [], skipped = { maxwell: 0, temporary: 0, subagent: 0, unreadable: 0, 'too large': 0, unchanged: 0, continued: 0, removed: 0, archived: 0, deleted: 0 }, notes = [];
+  const seenKeys = new Set(), seen = key => seenKeys.add(key), archivedKeys = new Set(), deletedKeys = new Set(), ownKeys = new Set();
   const add = item => {
     if (item.provider !== 'web' && item.id) seen(item.provider + ':' + item.id);
     if (item.skip) { skipped[item.skip] = (skipped[item.skip] || 0) + 1; if (item.note) notes.push(item.note); return; }
     const key = item.provider + ':' + item.id;
-    if (item.provider !== 'web' && (known.has(String(item.id).toLowerCase()) && !gathered[key] || MAXWELL_PROMPT.test(item.first || '') ||
-        inside(path.join(base, 'Chats'), item.cwd))) { skipped.maxwell++; return; }
-    if (item.cwd && (inside(temp, item.cwd) || (profileDir && inside(profileDir, item.cwd)))) { skipped.temporary++; return; }
     const before = gathered[key], chat = before && db.threads.find(t => t.uuid === before.uuid);
+    // Deleted in the assistant's desktop app: not brought in, and an earlier copy is offered in Clean up.
+    if (item.deleted) { if (chat) deletedKeys.add(key); else skipped.deleted++; return; }
+    if (item.provider !== 'web' && known.has(String(item.id).toLowerCase()) && !before) { skipped.maxwell++; return; }
+    // Maxwell's own background runs; ones brought in by an earlier version are offered in Clean up.
+    if (item.provider !== 'web' && (MAXWELL_PROMPT.test(item.first || '') || inside(path.join(base, 'Chats'), item.cwd))) {
+      if (chat) ownKeys.add(key);
+      skipped.maxwell++; return;
+    }
+    if (item.cwd && (inside(temp, item.cwd) || (profileDir && inside(profileDir, item.cwd)))) { skipped.temporary++; return; }
     // You deleted the chat Maxwell made from it: do not bring it back.
     if (before && !chat) { skipped.removed++; return; }
-    // Archived in Codex or OpenCode: not brought in, and an earlier copy is offered in Clean up.
-    if (item.archived) { if (chat) archivedKeys.add(key); else skipped.archived++; return; }
+    // Archived in the assistant: not brought in, and an earlier copy is offered in Clean up.
+    // Compressed archives are not read, so they are not counted either: most are helper threads.
+    if (item.archived) { if (chat) archivedKeys.add(key); else if (!item.quiet) skipped.archived++; return; }
     if (chat) {
       // Any turn added in Maxwell means you continued it here.
       if (chat.turns.length !== before.turns) { skipped.continued++; return; }
@@ -358,8 +436,8 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
   if (isDir(where.claude)) read.add('claude');
   if (where.codex.some(isDir)) read.add('codex');
   if (isDir(where.grok)) read.add('grok');
-  await scanClaude(where.claude, add, seen);
-  await scanCodex(where.codex, add, seen);
+  await scanClaude(where.claude, add, seen, await claudeDesktop(where.claudeApp));
+  await scanCodex(where.codex, add, seen, codexThreads(where.codexHome));
   await scanGrok(where.grok, add, seen);
   try { if (fs.existsSync(where.antigravity)) { await scanAntigravity(where.antigravity, add, where.antigravityCli); read.add('antigravity'); } } catch (e) { notes.push('Antigravity: ' + e.message); }
   try { if (fs.existsSync(where.opencode)) { await scanOpenCode(where.opencode, add); read.add('opencode'); } } catch (e) { notes.push('OpenCode: ' + e.message); }
@@ -371,22 +449,24 @@ async function scan({ db, home, env, temp = os.tmpdir(), profileDir = '', maxwel
     if (n) skills.push({ label, count: n, dir });
   }
   const instructions = where.instructions.filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
-  const { cleanup, unread } = stale(db, gathered, { seen: seenKeys, read, archived: archivedKeys });
+  const { cleanup, unread } = stale(db, gathered, { seen: seenKeys, read, archived: archivedKeys, deleted: deletedKeys, own: ownKeys });
   return { items, skipped, notes: notes.slice(0, 20), skills, instructions, imports, cleanup, unread, shortcuts: await shortcuts({ home, env, desktop, reg }) };
 }
 
 // Clean up (0.86): chats brought in earlier whose original is gone or archived.
-// "continued" ones have turns added in Maxwell since, so Select all leaves them out.
-function stale(db, gathered, { seen, read, archived }) {
+// "continued" ones have turns added in Maxwell since, so they start unticked.
+// 0.87: deleted in the assistant's desktop app counts as gone, and "maxwell"
+// marks Maxwell's own background runs that an earlier version brought in.
+function stale(db, gathered, { seen, read, archived, deleted = new Set(), own = new Set() }) {
   const cleanup = [], unread = new Set();
   for (const [key, record] of Object.entries(gathered)) {
     const provider = key.slice(0, key.indexOf(':'));
     if (!Object.hasOwn(SOURCES, provider) || provider === 'web' || !record || typeof record !== 'object') continue;
     const chat = db.threads.find(t => t.uuid === record.uuid);
     if (!chat) continue;
-    const reason = archived.has(key) ? 'archived' : !seen.has(key) ? 'gone' : '';
+    const reason = own.has(key) ? 'maxwell' : archived.has(key) ? 'archived' : deleted.has(key) || !seen.has(key) ? 'gone' : '';
     if (!reason) continue;
-    if (reason === 'gone' && !read.has(provider)) { unread.add(SOURCES[provider]); continue; }
+    if (reason === 'gone' && !deleted.has(key) && !read.has(provider)) { unread.add(SOURCES[provider]); continue; }
     cleanup.push({ uuid: chat.uuid, key, title: String(chat.title || '').slice(0, 120), source: SOURCES[provider], reason,
       continued: chat.turns.length !== record.turns, updated: Number(chat.updated) || 0 });
   }
@@ -397,10 +477,18 @@ function stale(db, gathered, { seen, read, archived }) {
 // Delete the chosen Clean up chats from the profile. Their record in db.gathered
 // stays, so the next scan counts them as deleted in Maxwell and never brings them back.
 function clean(db, plan, uuids, { busy = () => false } = {}) {
-  const offered = new Map((plan?.cleanup || []).map(c => [c.uuid, c]));
-  const chosen = [...new Set(uuids)].filter(u => offered.has(u));
+  const offered = new Set((plan?.cleanup || []).map(c => c.uuid));
+  const result = removeChats(db, uuids.filter(u => offered.has(u)), { busy });
+  const gone = new Set(result.uuids);
+  plan.cleanup = plan.cleanup.filter(c => !gone.has(c.uuid));
+  return { removed: result.removed, kept: result.kept };
+}
+
+// Delete chats from the profile (Clean up and the Chats panel's Select, 0.87).
+// A running chat, or one with its own branch, is kept and named in kept.
+function removeChats(db, uuids, { busy = () => false } = {}) {
   const removed = [], kept = [];
-  for (const uuid of chosen) {
+  for (const uuid of new Set(uuids)) {
     const chat = db.threads.find(t => t.uuid === uuid);
     if (!chat) continue;
     if (busy(uuid)) { kept.push(chat.title + ' (running)'); continue; }
@@ -411,8 +499,7 @@ function clean(db, plan, uuids, { busy = () => false } = {}) {
   db.threads = db.threads.filter(t => !gone.has(t.uuid));
   if (!db.threads.length) db.threads.push(thread());
   if (gone.has(db.active) || !db.threads.some(t => t.uuid === db.active)) db.active = db.threads[0].uuid;
-  plan.cleanup = plan.cleanup.filter(c => !gone.has(c.uuid));
-  return { removed: removed.length, kept };
+  return { removed: removed.length, kept, uuids: removed };
 }
 
 // What the window shows: counts per source, folders, skills and shortcuts.
@@ -582,4 +669,4 @@ async function restore(backupRoot, { reg = regRun } = {}) {
   return { back, failed };
 }
 
-module.exports = { scan, view, read, commit, stale, clean, trim, origin, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };
+module.exports = { scan, view, read, commit, stale, clean, removeChats, trim, origin, shortcuts, putAway, restore, places, SOURCES, MAXWELL_PROMPT, KEEP_TURNS, KEEP_CHARS };

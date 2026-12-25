@@ -248,6 +248,20 @@ class Host {
     if (result.removed) { this.save(); this.push?.('refresh', { uuid: this.db.active }); }
     return { ...result, view: gather.view(this.gatherPlan) };
   }
+  // Delete several chats at once from the Chats panel (0.87). Running chats and
+  // ones with their own branch stay. A brought-in chat keeps its gathered record,
+  // so Bring everything in does not bring it back.
+  deleteChats({ uuids } = {}) {
+    check(Array.isArray(uuids) && uuids.length && uuids.length <= 5000 && uuids.every(u => typeof u === 'string'), 'Choose the chats to delete.');
+    check(!this.gathering, 'Bring everything in is running. Try again when it finishes.');
+    check(!this.lock, 'Finish the current action first.');
+    const result = require('./gather.cjs').removeChats(this.db, uuids, { busy: uuid => this.busy(uuid) });
+    if (result.removed) {
+      if (this.gatherPlan?.cleanup) { const gone = new Set(result.uuids); this.gatherPlan.cleanup = this.gatherPlan.cleanup.filter(c => !gone.has(c.uuid)); }
+      this.save(); this.push?.('refresh', { uuid: this.db.active });
+    }
+    return { removed: result.removed, kept: result.kept };
+  }
   async gatherShortcuts({ desktop = '' } = {}) {
     const gather = require('./gather.cjs');
     const found = this.gatherPlan?.shortcuts || await gather.shortcuts({ desktop });

@@ -4,6 +4,8 @@
 // Codex, ChatGPT and the rest), sorted by recent, name, source or project, with
 // a filter; a click switches to it. Assistants holds the assistant list and the
 // chat's shared context, as before. The tab, sort and folded groups are remembered.
+// Select (0.87) picks several chats, a whole group or everything the filter
+// shows, and deletes them with one confirmation.
 const chatPanel=(()=>{
   const key='maxwell.panel.v1';
   let saved={};
@@ -12,7 +14,8 @@ const chatPanel=(()=>{
   let tab=saved.tab==='assistants'?'assistants':'chats';
   let sort=SORTS.some(s=>s[0]===saved.sort)?saved.sort:'recent';
   const folded=new Set(Array.isArray(saved.folded)?saved.folded.filter(x=>typeof x==='string').slice(0,100):[]);
-  let filter='';
+  let filter='', picking=false;
+  const picked=new Set();
   const store=()=>{try{localStorage.setItem(key,JSON.stringify({tab,sort,folded:[...folded]}));}catch{}};
   const HERE='Made in Maxwell';
   const day=86400000;
@@ -23,10 +26,11 @@ const chatPanel=(()=>{
   };
   const words=t=>(t.title+' '+(t.source||HERE)+' '+metalabel(t.id)+' '+(t.place||'')).toLowerCase();
   function row(t){
-    const [status,label]=activity(t),active=t.uuid===state.chat.uuid;
+    const [status,label]=activity(t),active=t.uuid===state.chat.uuid,on=picked.has(t.uuid);
     const meta=[t.source?'From '+t.source+(t.mark!==t.id?' · on '+metalabel(t.id):''):metalabel(t.id),t.place,when(t.updated)].filter(Boolean).join(' · ');
-    return '<button type="button" data-do="open" data-arg="'+esc(t.uuid)+'" data-find="'+esc(words(t))+'" title="'+esc(t.title+' · '+meta)+'" aria-label="'+esc(t.title+' · '+meta)+
-      '" aria-current="'+active+'" class="chat-entry panel-chat '+status+(active?' selected':'')+'">'+
+    return '<button type="button" data-do="'+(picking?'panelPickOne':'open')+'" data-arg="'+esc(t.uuid)+'" data-find="'+esc(words(t))+'" title="'+esc(t.title+' · '+meta)+'" aria-label="'+esc(t.title+' · '+meta)+
+      '"'+(picking?' aria-pressed="'+on+'"':' aria-current="'+active+'"')+' class="chat-entry panel-chat '+status+(active&&!picking?' selected':'')+(on?' picked':'')+'">'+
+      (picking?'<span class="panelCheck" aria-hidden="true">'+(on?icon('check',12):'')+'</span>':'')+
       '<span class="panel-mark">'+logo(t.mark||t.id,20)+(t.source?'<i class="panel-from" title="Brought in">'+icon('import',9)+'</i>':'')+'</span>'+
       '<span class="tab-label"><b class="ell">'+(t.starred?icon('star',12)+' ':'')+esc(t.title)+'</b><small class="ell">'+esc(meta)+'</small></span>'+
       (status?'<span class="tab-state">'+esc(label)+'</span>':'')+'</button>';
@@ -62,11 +66,17 @@ const chatPanel=(()=>{
     const body=list.map(([name,mark,items])=>{
       const shut=folded.has(sort+':'+name);
       return '<div class="panelGroup" data-group="'+esc(name)+'">'+(list.length>1||sort!=='name'?
-        '<button type="button" class="panelGroupHead" data-do="panelFold" data-arg="'+esc(sort+':'+name)+'" aria-expanded="'+!shut+'">'+icon(shut?'right':'down',12)+(mark?logo(mark,15):'')+
+        (picking?'<button type="button" class="panelGroupHead" data-do="panelPickGroup" data-arg="'+esc(name)+'" title="Select or clear every chat shown in this group">'+icon('check',12)+(mark?logo(mark,15):''):
+        '<button type="button" class="panelGroupHead" data-do="panelFold" data-arg="'+esc(sort+':'+name)+'" aria-expanded="'+!shut+'">'+icon(shut?'right':'down',12)+(mark?logo(mark,15):''))+
         '<span class="ell">'+esc(name)+'</span><small>'+items.length+'</small></button>':'')+
-        '<div class="panelRows"'+(shut?' hidden':'')+'>'+items.map(row).join('')+'</div></div>';
+        '<div class="panelRows"'+(shut&&!picking?' hidden':'')+'>'+items.map(row).join('')+'</div></div>';
     }).join('');
-    return '<section class="panelChats"><input id="chatFilter" type="search" placeholder="Filter chats" aria-label="Filter chats" value="'+esc(filter)+'" spellcheck="false">'+sorts+
+    for(const u of [...picked])if(!state.list.some(t=>t.uuid===u))picked.delete(u);
+    const bar=picking?'<div class="panelPickBar" role="toolbar" aria-label="Selected chats"><span id="panelPicked" role="status">'+picked.size+' selected</span>'+
+      btn('panelPickAll','check','All shown','link','Select every chat the filter shows')+btn('panelPickNone','close','None','link','Clear the selection')+
+      btn('panelDelete','trash','Delete…','danger','Delete the selected chats from Maxwell')+'</div>':'';
+    return '<section class="panelChats"><div class="panelFilterRow"><input id="chatFilter" type="search" placeholder="Filter chats" aria-label="Filter chats" value="'+esc(filter)+'" spellcheck="false">'+
+      btn('panelPick',picking?'close':'check',picking?'Done':'Select',picking?'selected':'',picking?'Stop selecting':'Select several chats to delete')+'</div>'+sorts+bar+
       '<div id="panelChats">'+(body||'<p class="panelEmpty">No chats yet.</p>')+'</div>'+
       btn('gather','import','Bring everything in','link','Bring your other assistants\' chats into Maxwell')+'</section>';
   }
@@ -78,7 +88,7 @@ const chatPanel=(()=>{
     for(const g of box.querySelectorAll('.panelGroup')){
       const rows=g.querySelector('.panelRows');
       if(q&&rows)rows.hidden=false;
-      else if(rows)rows.hidden=folded.has(sort+':'+g.dataset.group);
+      else if(rows)rows.hidden=!picking&&folded.has(sort+':'+g.dataset.group);
       g.hidden=!!q&&!g.querySelector('.panel-chat:not([hidden])');
       const count=g.querySelector('.panelGroupHead small');
       if(count)count.textContent=g.querySelectorAll('.panel-chat:not([hidden])').length;
@@ -98,11 +108,43 @@ const chatPanel=(()=>{
     box.scrollTop=scroll;
     if(typing){const i=document.getElementById('chatFilter');i.focus({preventScroll:true});i.setSelectionRange(...typing);}
   }
-  function act(op,arg){
+  // Rows the filter shows, optionally inside one group.
+  const shown=group=>Array.from(document.querySelectorAll('#panelChats .panelGroup'+(group?'[data-group="'+CSS.escape(group)+'"]':'')+' .panel-chat:not([hidden])'),b=>b.dataset.arg);
+  async function remove(){
+    const uuids=[...picked],list=state.list.filter(t=>picked.has(t.uuid));
+    const brought=list.filter(t=>t.source).length,running=list.filter(t=>t.running).length;
+    const n=(c,w)=>c+' '+w+(c===1?'':'s');
+    modal('Delete '+esc(n(uuids.length,'chat'))+' from Maxwell?','<p>Their transcripts, drafts, notes and snapshots are removed from Maxwell. Project files, the assistants\' own history and usage counts stay as they are.</p>'+
+      (brought?'<p>'+esc(n(brought,'chat'))+' brought in from other assistants will not be brought in again.</p>':'')+
+      (running?'<p><small>'+esc(n(running,'chat'))+' still running '+(running===1?'is':'are')+' kept.</small></p>':'')+
+      '<ul class="panelDeleteList">'+list.slice(0,12).map(t=>'<li>'+esc(t.title)+'</li>').join('')+(list.length>12?'<li>and '+(list.length-12)+' more</li>':'')+'</ul>',
+      btn('dismiss','','Cancel','outline')+btn('panelDeleteNow','trash','Delete '+esc(n(uuids.length,'chat')),'danger'));
+  }
+  async function removeNow(){
+    const r=await call('deleteChats',{uuids:[...picked]});
+    picked.clear();picking=false;
+    closeDialog(false);
+    const next=await call('view');
+    if(next.chat.uuid!==state.chat.uuid)draw(next,false);else chatProgress(next,{});
+    say(r.removed+' chat'+(r.removed===1?'':'s')+' deleted'+(r.kept.length?' · kept: '+r.kept.join(', '):''));
+  }
+  // Returns false when nothing needs drawing again.
+  async function act(op,arg){
+    if(op==='panelPick'){picking=!picking;picked.clear();if(picking)tab='chats';if(picking&&arg&&state.list.some(t=>t.uuid===arg))picked.add(arg);return;}
+    if(op==='panelPickOne'){if(picked.has(arg))picked.delete(arg);else if(state.list.some(t=>t.uuid===arg))picked.add(arg);return;}
+    if(op==='panelPickGroup'||op==='panelPickAll'){
+      const rows=shown(op==='panelPickGroup'?arg:'');
+      const all=rows.length&&rows.every(u=>picked.has(u));
+      for(const u of rows){if(all)picked.delete(u);else picked.add(u);}
+      return;
+    }
+    if(op==='panelPickNone'){picked.clear();return;}
+    if(op==='panelDelete'){if(!picked.size)throw Error('Select the chats to delete first.');await remove();return false;}
+    if(op==='panelDeleteNow'){if(!picked.size)throw Error('Select the chats to delete first.');await removeNow();return false;}
     if(op==='panelTab'&&['chats','assistants'].includes(arg))tab=arg;
     else if(op==='panelSort'&&SORTS.some(s=>s[0]===arg))sort=arg;
     else if(op==='panelFold'){if(folded.has(arg))folded.delete(arg);else folded.add(arg);}
     store();
   }
-  return {render,act,tab:()=>tab};
+  return {render,act,tab:()=>tab,picking:()=>picking};
 })();

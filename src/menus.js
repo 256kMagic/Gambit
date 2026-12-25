@@ -68,7 +68,7 @@ const menus=(()=>{
       ...sub('Continue with',pick('continue',env,!!ctx.current)),
       {key:'chat:export',label:'Export as Markdown…'},
       ...(ctx.tab?[sep,{key:'chat:close',label:'Close tab',enabled:!ctx.running},{key:'chat:closeOthers',label:'Close other tabs'}]:[]),
-      sep,{key:'chat:delete',label:'Delete…',enabled:!ctx.running}
+      sep,{key:'chat:select',label:'Select chats…'},{key:'chat:delete',label:'Delete…',enabled:!ctx.running}
     ];
   }
   function assistant(ctx,env){

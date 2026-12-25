@@ -378,3 +378,105 @@ test('a new archived session is left out, and Clean up through the host saves an
   assert.notEqual(host.db.active, gone.uuid);
   assert.ok(host.db.gathered['claude:' + CLAUDE], 'the record stays, so it is never brought back');
 });
+
+// 0.87 · Desktop sync: Maxwell shows what the Claude, Codex and Antigravity apps show.
+const D_SHOWN = '3b6a3c9e-1f2d-4e5a-8b7c-9d0e1f2a3b4c', D_GONE = '4b6a3c9e-1f2d-4e5a-8b7c-9d0e1f2a3b4c', D_ARCH = '5b6a3c9e-1f2d-4e5a-8b7c-9d0e1f2a3b4c';
+const CODEX_ZST = '01a006be-97d5-7fa2-b9e0-d55fbe63599f', AGY_GONE = 'a404fb7c-ffcb-4f38-9fb7-650c0b77858d', AGY_RUN = 'b404fb7c-ffcb-4f38-9fb7-650c0b77858d';
+function desktopApps(f) {
+  const claudeDir = path.join(f.home, '.claude', 'projects', 'C--work-alpha');
+  for (const [id, q] of [[D_SHOWN, 'Shown question'], [D_GONE, 'Deleted question'], [D_ARCH, 'Archived question']])
+    write(path.join(claudeDir, id + '.jsonl'), jsonl(claudeRows(f.alpha, id, [[q, 'Answer']]).map(r => ({ ...r, entrypoint: 'claude-desktop' }))));
+  // The Claude app's records: one per session it shows; the deleted one has none.
+  const store = path.join(f.home, 'AppData', 'Local', 'Claude-Data', 'claude_x', 'claude-code-sessions', 'acct', 'org');
+  write(path.join(store, 'local_1.json'), JSON.stringify({ recordKind: 'ccd', sessionId: 'local_1', cliSessionId: D_SHOWN, title: 'Shown in the app' }));
+  write(path.join(store, 'local_2.json'), JSON.stringify({ recordKind: 'ccd', sessionId: 'local_2', cliSessionId: D_ARCH, title: 'Archived', isArchived: true }));
+  write(path.join(store, 'deleted_3'), 'deleted');
+  // Codex's thread list, and a compressed archive that is not read.
+  const { DatabaseSync } = require('node:sqlite');
+  const st = new DatabaseSync(path.join(f.home, '.codex', 'state_5.sqlite'));
+  st.exec('create table threads (id text, rollout_path text, archived integer, title text)');
+  st.prepare('insert into threads values (?, ?, ?, ?)').run(CODEX, '', 0, 'Beta build fix');
+  st.close();
+  write(path.join(f.home, '.codex', 'archived_sessions', 'rollout-2026-11-01T10-00-00-' + CODEX_ZST + '.jsonl.zst'), 'zstd');
+  // Antigravity: the app's store has a file per conversation; one summary was left behind,
+  // and one CLI conversation was a Maxwell background run.
+  const agy = path.join(f.home, '.gemini', 'antigravity');
+  write(path.join(agy, 'conversations', AGY_FILES + '.db'), '');
+  write(path.join(agy, 'conversations', AGY + '.db'), '');
+  const db = new DatabaseSync(path.join(agy, 'conversation_summaries.db'));
+  db.exec("alter table conversation_summaries add column source text default ''");
+  const uri = require('node:url').pathToFileURL(f.alpha).href;
+  db.prepare("insert into conversation_summaries values (?, ?, ?, ?, ?, ?, '', 0, '')").run(AGY_GONE, 'Old idea', 'Old idea', 3, '2026-12-01 10:00:00.0+00:00', JSON.stringify([uri]));
+  db.prepare("insert into conversation_summaries values (?, ?, ?, ?, ?, ?, '', 0, 'CORTEX_TRAJECTORY_SOURCE_CLI')").run(AGY_RUN, '',
+    'Maxwell chat cannot display native tool approval prompts. Limit local file access.', 3, '2026-12-01 10:00:00.0+00:00', JSON.stringify([uri]));
+  db.close();
+  write(path.join(f.home, '.gemini', 'antigravity-cli', 'conversations', AGY_RUN + '.db'), '');
+  return { store, claudeDir };
+}
+
+test('Bring in follows the desktop apps: deleted, archived and Maxwell\'s own runs stay out', async t => {
+  const f = fixture(t);
+  desktopApps(f);
+  const db = initial();
+  const plan = await scanOf(f, db);
+  const ids = plan.items.map(i => i.id);
+  assert.ok(ids.includes(D_SHOWN) && ids.includes(CLAUDE), 'shown in the app, and terminal sessions, come in');
+  assert.ok(!ids.includes(D_GONE) && !ids.includes(D_ARCH), 'deleted or archived in the Claude app stay out');
+  assert.equal(plan.items.find(i => i.id === D_SHOWN).title, 'Shown in the app', 'the app\'s title is used');
+  assert.equal(plan.items.find(i => i.id === CODEX).title, 'Beta build fix');
+  assert.ok(!ids.includes(CODEX_ZST) && !ids.includes(AGY_GONE) && !ids.includes(AGY_RUN));
+  assert.ok(ids.includes(AGY) && ids.includes(AGY_FILES), 'Antigravity conversations in either store come in');
+  assert.equal(plan.skipped.deleted, 2);
+  assert.equal(plan.skipped.archived, 1, 'compressed Codex archives are not counted');
+  assert.ok(plan.skipped.maxwell >= 2);
+});
+
+test('Clean up offers chats deleted or archived in the apps, and Maxwell runs brought in before, ticked by reason', async t => {
+  const f = fixture(t);
+  const { store } = desktopApps(f);
+  const db = initial();
+  gather.commit(db, (await gather.read(await scanOf(f, db), { sources: ['claude', 'codex', 'antigravity'] })).chats);
+  // An earlier version brought in a Maxwell background run.
+  const run = { ...require('../src/core.cjs').thread('antigravity'), title: 'Maxwell chat cannot display…' };
+  db.threads.push(run);
+  db.gathered['antigravity:' + AGY_RUN] = { uuid: run.uuid, size: 3, mtime: 0, turns: 0 };
+  // In the apps: the shown Claude session is deleted, Codex archives its thread,
+  // and Antigravity deletes Home Lab Review.
+  fs.rmSync(path.join(store, 'local_1.json'));
+  const { DatabaseSync } = require('node:sqlite');
+  const st = new DatabaseSync(path.join(f.home, '.codex', 'state_5.sqlite'));
+  st.prepare('update threads set archived = 1 where id = ?').run(CODEX);
+  st.close();
+  fs.rmSync(path.join(f.home, '.gemini', 'antigravity', 'conversations', AGY_FILES + '.db'));
+  let plan = await scanOf(f, db);
+  const reason = Object.fromEntries(plan.cleanup.map(c => [c.key, c.reason]));
+  assert.deepEqual(reason, { ['claude:' + D_SHOWN]: 'gone', ['codex:' + CODEX]: 'archived', ['antigravity:' + AGY_FILES]: 'gone', ['antigravity:' + AGY_RUN]: 'maxwell' });
+  assert.deepEqual(plan.unread, []);
+  // A record the app is still writing (unreadable) means no Claude session counts as deleted.
+  write(path.join(store, 'local_9.json'), '{ not json');
+  plan = await scanOf(f, db);
+  assert.equal(plan.cleanup.some(c => c.key === 'claude:' + D_SHOWN), false);
+  assert.ok(plan.items.every(i => i.id !== D_SHOWN) && plan.skipped.unchanged >= 1, 'and it is left as it is');
+});
+
+test('the Chats panel deletes several chats at once, keeping running ones and branches', async t => {
+  const host = makeHost(t, async () => ({ text: 'ok' }));
+  await host.command('scan');
+  const { thread } = require('../src/core.cjs');
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(title => ({ ...thread('codex'), title }));
+  c.worktree = { path: 'x', branch: 'maxwell/c' };
+  host.db.threads.push(a, b, c, d);
+  host.db.gathered = { 'codex:x': { uuid: a.uuid, size: 1, mtime: 1, turns: 0 } };
+  host.db.active = a.uuid;
+  assert.throws(() => host.deleteChats({ uuids: [] }), /Choose the chats/);
+  assert.throws(() => host.deleteChats({ uuids: 'x' }), /Choose the chats/);
+  const r = host.deleteChats({ uuids: [a.uuid, b.uuid, c.uuid, d.uuid, 'unknown'], });
+  assert.equal(r.removed, 3);
+  assert.equal(r.kept.length, 1);
+  assert.match(r.kept[0], /own branch/);
+  assert.deepEqual(host.db.threads.filter(x => [a, b, c, d].some(y => y.uuid === x.uuid)).map(x => x.title), ['C']);
+  assert.ok(host.db.threads.some(x => x.uuid === host.db.active));
+  assert.ok(host.db.gathered['codex:x'], 'a brought-in chat is not brought back');
+  const saved = restore(JSON.parse(JSON.stringify(host.db)));
+  assert.equal(saved.threads.some(x => x.uuid === a.uuid), false);
+});
