@@ -11,6 +11,7 @@ const acp = require('../src/acp.cjs');
 const { runCli } = require('../src/cli.cjs');
 
 const cwd = process.cwd();
+const FORKED = '9be4129c-7ed8-4781-8624-c1b98862c951', MISSING = '0ae4129c-7ed8-4781-8624-c1b98862c951';
 const outside = path.resolve(cwd, '..', 'elsewhere', 'x.txt');
 const OPTIONS = [{ optionId: 'always', name: 'Always', kind: 'allow_always' }, { optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: 'Deny', kind: 'reject_once' }];
 
@@ -78,7 +79,8 @@ function installAgent(t, scenario, { resumeFails = false, capabilities = {} } = 
         if (m.method === 'initialize') reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, ...capabilities } });
         else if (m.method === 'session/new') reply({ sessionId: 'sess-1' });
         else if (m.method === 'session/resume') resumeFails ? send({ id: m.id, error: { code: -32002, message: 'session not found' } }) : (sid = m.params.sessionId, reply({}));
-        else if (m.method === 'session/set_mode' || m.method === 'session/set_model') reply({});
+        else if (m.method === 'session/fork') m.params.sessionId === MISSING ? send({ id: m.id, error: { code: -32002, message: 'Session not found' } }) : (sid = FORKED, reply({ sessionId: FORKED }));
+        else if (m.method === 'session/set_mode' || m.method === 'session/set_model' || m.method === 'session/set_config_option') reply({});
         else if (m.method === 'session/prompt') scenario(m.params.prompt.find(p => p.type === 'text').text, api, m.params.prompt).then(reply);
       }
     });
@@ -134,7 +136,8 @@ test('a resumed session continues; a missing one asks for the full transcript', 
   const reply = await runCli({ id: 'antigravity', prompt: 'Which word?', cwd, accessLevel: 'edit', allowEdits: true, session: { mode: 'resume', id }, approveCommand: async () => true });
   assert.equal(reply.text, 'PELICAN');
   assert.deepEqual(log.find(l => l.method === 'session/resume').params, { sessionId: id, cwd, mcpServers: [] });
-  await assert.rejects(runCli({ id: 'antigravity', prompt: 'x', cwd, approveCommand: async () => true, session: { mode: 'resume', id, fork: true } }), /Invalid session/);
+  // 0.88: without fork support a branch starts afresh from the transcript, as for a missing session.
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'x', cwd, approveCommand: async () => true, session: { mode: 'resume', id, fork: true } }), e => e.code === 'SESSION_MISSING');
 });
 
 test('a missing session is reported for a rebuild', async t => {
@@ -314,4 +317,54 @@ test('an agent that does not advertise extra folders gets none in the session, b
     session: { mode: 'new' }, folders: [extra], approveCommand: async () => true });
   assert.equal(reply.text, 'read it');
   assert.deepEqual(log.find(l => l.method === 'session/new').params, { cwd, mcpServers: [] });
+});
+
+// 0.88 · Branch over ACP, OpenCode's own session IDs, and thinking shown.
+test('a branch continues a fork of the agent\'s session, and a missing one asks for the full transcript', async t => {
+  const log = installAgent(t, async (prompt, api) => { api.say('Forked.'); return { stopReason: 'end_turn' }; }, { capabilities: { sessionCapabilities: { fork: {} } } });
+  const id = '7ae4129c-7ed8-4781-8624-c1b98862c951';
+  const reply = await runCli({ id: 'antigravity', prompt: 'Go on', cwd, accessLevel: 'edit', allowEdits: true, session: { mode: 'resume', id, fork: true }, approveCommand: async () => true });
+  assert.equal(reply.session, FORKED, 'the branch keeps the copy');
+  assert.deepEqual(log.find(l => l.method === 'session/fork').params, { sessionId: id, cwd, mcpServers: [] });
+  assert.equal(log.some(l => l.method === 'session/resume'), false, 'the original is not continued');
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'x', cwd, approveCommand: async () => true, session: { mode: 'resume', id: MISSING, fork: true } }), e => e.code === 'SESSION_MISSING');
+});
+
+test('Antigravity in print mode gets its branch from forkSession, without a prompt', async t => {
+  const log = installAgent(t, async () => { throw Error('no prompt expected'); }, { capabilities: { sessionCapabilities: { fork: {} } } });
+  const id = '7ae4129c-7ed8-4781-8624-c1b98862c951';
+  assert.equal(await acp.forkSession({ id: 'antigravity', sessionId: id, cwd }), FORKED);
+  assert.equal(log.some(l => l.method === 'session/prompt'), false);
+  await assert.rejects(acp.forkSession({ id: 'antigravity', sessionId: MISSING, cwd }), e => e.code === 'SESSION_MISSING');
+  await assert.rejects(acp.forkSession({ id: 'antigravity', sessionId: 'not-a-session', cwd }), /Invalid session/);
+});
+
+test('an agent without fork support is told apart from a missing session', async t => {
+  installAgent(t, async () => ({ stopReason: 'end_turn' }));
+  await assert.rejects(acp.forkSession({ id: 'antigravity', sessionId: '7ae4129c-7ed8-4781-8624-c1b98862c951', cwd }), e => e.code === 'SESSION_MISSING' && /cannot branch/.test(e.message));
+});
+
+test('OpenCode continues its own ses_ session; other IDs are refused', async t => {
+  const log = installAgent(t, async (prompt, api) => { api.say('Again.'); return { stopReason: 'end_turn' }; });
+  const reply = await runCli({ id: 'opencode', prompt: 'More', cwd, accessLevel: 'edit', allowEdits: true, chatAccess: 'project', session: { mode: 'resume', id: 'ses_d5468a253ffeIOOWCF4gkVaGIT' }, approveCommand: async () => true });
+  assert.equal(reply.text, 'Again.');
+  assert.equal(log.find(l => l.method === 'session/resume').params.sessionId, 'ses_d5468a253ffeIOOWCF4gkVaGIT');
+  await assert.rejects(runCli({ id: 'opencode', prompt: 'x', cwd, chatAccess: 'project', session: { mode: 'resume', id: '--help' }, approveCommand: async () => true }), /Invalid session/);
+  await assert.rejects(runCli({ id: 'antigravity', prompt: 'x', cwd, session: { mode: 'resume', id: 'ses_d5468a253ffeIOOWCF4gkVaGIT' }, approveCommand: async () => true }), /Invalid session/);
+});
+
+test('thought chunks come back as reasoning only when asked, a paragraph per message', async t => {
+  const script = async (prompt, api) => {
+    api.update({ sessionUpdate: 'agent_thought_chunk', messageId: 'm1', content: { type: 'text', text: 'Check the ' } });
+    api.update({ sessionUpdate: 'agent_thought_chunk', messageId: 'm1', content: { type: 'text', text: 'tests.' } });
+    api.update({ sessionUpdate: 'agent_thought_chunk', messageId: 'm2', content: { type: 'text', text: 'All pass.' } });
+    api.say('Done.');
+    return { stopReason: 'end_turn' };
+  };
+  installAgent(t, script);
+  const shown = await runCli({ id: 'antigravity', prompt: 'x', cwd, accessLevel: 'edit', allowEdits: true, approveCommand: async () => true, reasoning: true });
+  assert.equal(shown.reasoning, 'Check the tests.\n\nAll pass.');
+  assert.equal(shown.text, 'Done.', 'thinking never enters the reply');
+  const hidden = await runCli({ id: 'antigravity', prompt: 'x', cwd, accessLevel: 'edit', allowEdits: true, approveCommand: async () => true });
+  assert.equal(hidden.reasoning, undefined);
 });

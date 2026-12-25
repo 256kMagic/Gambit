@@ -624,8 +624,9 @@ class Host {
         ...(agent && p.agentOptions && {agentOptions:p.agentOptions}),
         ...(agent && p.folders?.length && {folders:p.folders}),
         ...(p.review && {review:true}),
-        // 0.55: reasoning summaries (Settings), and since 0.85 Codex and Claude Code too; PDFs as documents for API assistants only.
-        ...((!agent||id==='codex'||id==='claude') && this.db.prefs.showReasoning===true && {reasoning:true}),
+        // 0.55: reasoning summaries (Settings), since 0.85 Codex and Claude Code, and since 0.88 every coding assistant
+        // (Grok Build, and Antigravity and OpenCode over ACP); PDFs as documents for API assistants only.
+        ...(this.db.prefs.showReasoning===true && {reasoning:true}),
         ...(!agent && p.documents?.length && {documents:this.readDocuments(chat,tool,contextOnly,p.documents)}),
         ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume,...(p.native.fork&&{fork:true})}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
@@ -1429,11 +1430,11 @@ class Host {
             fresh.notes=chat.notes;
             fresh.selections=structuredClone(chat.selections||{});
             fresh.draft=retry?chat.turns[n].question.slice(0,32000):'';
-            // A branch from the latest reply continues a fork of the CLI's own session (0.51),
+            // A branch from the latest reply continues a fork of the CLI's own session (0.51; Antigravity and OpenCode 0.88),
             // so the assistant keeps its context without the handoff being sent again. Only in a
             // project folder: a chat without one has its own scratch folder, where the session is not.
             const own=chat.native;
-            if(!retry&&chat.folder&&n===chat.turns.length-1&&own&&['codex','claude','grok'].includes(own.provider)&&own.provider===chat.id&&
+            if(!retry&&chat.folder&&n===chat.turns.length-1&&own&&['codex','claude','grok','antigravity','opencode'].includes(own.provider)&&own.provider===chat.id&&
                own.turns===chat.turns.length&&own.at===chat.turns.at(-1).at&&!chat.agentOptions?.cloud)fresh.native={...own,fork:true};
             db.threads.unshift(fresh);
             db.active=fresh.uuid;

@@ -77,6 +77,8 @@ test('Grok Build: web search, subagents, memory and plan mode', () => {
   assert.match(web.input, /You can search the web and read web pages/);
   const full = run('grok', { subagents: true, memory: true }, 'full');
   assert.ok(!full.args.includes('--no-subagents') && !full.args.includes('--no-memory'));
+  assert.ok(full.args.includes('--memory-flush'), 'Grok memory waits for capture (0.88)');
+  assert.ok(!base.args.includes('--memory-flush'));
   assert.ok(!full.args.flatMap((a, i) => a === '--deny' ? [full.args[i + 1]] : []).includes('Task'));
   assert.ok(run('grok', { subagents: true }, 'edit').args.includes('--no-subagents'));
   const plan = run('grok', { plan: true }, 'full');
@@ -103,4 +105,17 @@ test('Codex (0.85): live web search when search is on, and the fast tier for new
   assert.equal(value(run('codex', { fast: true }, 'read', { session: { mode: 'resume', id: '019a0000-0000-7000-8000-000000000000', fork: true } }).args, '--service-tier'), 'fast');
   assert.ok(!run('codex', { fast: true, liveSearch: true, web: true, cloud: true }).args.includes('--service-tier'), 'never in Codex Cloud');
   assert.ok(!run('codex', { fast: true, liveSearch: true, web: true, cloud: true }).args.includes('--web-search'));
+});
+
+test('Codex (0.88): Short replies ask for low verbosity on new, resumed and forked threads, never in the cloud', () => {
+  assert.deepEqual(options.normalize('codex', { brief: true }), { brief: true });
+  assert.deepEqual(options.normalize('claude', { brief: true }), {}, 'Codex only');
+  const fresh = run('codex', { brief: true });
+  assert.equal(value(fresh.args, '--verbosity'), 'low');
+  assert.ok(fresh.args.indexOf('--verbosity') > fresh.args.indexOf('exec'), 'an exec flag');
+  const id = '019a0000-0000-7000-8000-000000000000';
+  assert.equal(value(run('codex', { brief: true }, 'read', { session: { mode: 'resume', id } }).args, '--verbosity'), 'low');
+  assert.equal(value(run('codex', { brief: true }, 'read', { session: { mode: 'resume', id, fork: true } }).args, '--verbosity'), 'low');
+  assert.ok(!run('codex', { brief: true, cloud: true }).args.includes('--verbosity'));
+  assert.ok(!run('codex', {}).args.includes('--verbosity'));
 });

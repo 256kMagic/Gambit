@@ -407,13 +407,16 @@ function agyWebReads(question) {
 }
 
 // Native sessions are opt-in. 'new' keeps the CLI's own session on disk so a
-// later turn can resume it; 'resume' continues one. All three CLIs use UUIDs.
+// later turn can resume it; 'resume' continues one. The CLIs use UUIDs; OpenCode's
+// sessions are named ses_… (0.88; before, its second turn was refused).
 // Validate before use so an ID can never be read as a flag.
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function checkSession(session) {
+const OPENCODE_SESSION = /^ses_[A-Za-z0-9]{8,64}$/;
+const sessionPattern = id => id === 'opencode' ? OPENCODE_SESSION : SESSION_ID;
+function checkSession(session, id = '') {
   if (session === undefined) return;
   if (!session || !['new', 'resume'].includes(session.mode) ||
-      ((session.mode === 'resume' || session.id) && !SESSION_ID.test(session.id)) ||
+      ((session.mode === 'resume' || session.id) && !sessionPattern(id).test(session.id)) ||
       (session.fork !== undefined && (session.fork !== true || session.mode !== 'resume'))) throw new Error('Invalid session.');
 }
 
@@ -425,14 +428,15 @@ function extraDirs(id, native, writable = true) {
 }
 
 // Codex exec flags (0.85) that follow the subcommand: live web search (instead of --search),
-// the fast service tier (new threads and forks only) and reasoning summaries.
+// the fast service tier (new threads and forks only), reasoning summaries, and (0.88) short replies.
 function codexSearch(full, native) {
   return (full || native.web) && !native.liveSearch ? ['--search'] : [];
 }
 function codexExtras(native, full, resume, fork) {
   return [...((full || native.web) && native.liveSearch ? ['--web-search', 'live'] : []),
     ...(native.fast && (!resume || fork) ? ['--service-tier', 'fast'] : []),
-    ...(native.reasoning ? ['--reasoning-summary', 'auto'] : [])];
+    ...(native.reasoning ? ['--reasoning-summary', 'auto'] : []),
+    ...(native.brief ? ['--verbosity', 'low'] : [])];
 }
 
 // native: the Assistant options in effect for this run (agent-options.cjs effective()).
@@ -532,7 +536,9 @@ function invocation(id, prompt, model, edits, effort, chatAccess, full, question
       prompt = '';
     }
     return {
-      args: [...source, '--output-format', 'stream-json', '--no-auto-update', ...extraDirs('grok', native), ...(native.subagents ? [] : ['--no-subagents']), ...(native.memory ? [] : ['--no-memory']),
+      args: [...source, '--output-format', 'stream-json', '--no-auto-update', ...extraDirs('grok', native), ...(native.subagents ? [] : ['--no-subagents']),
+        // Grok memory (0.88): a headless run waits for memory capture, or it may exit before saving.
+        ...(native.memory ? ['--memory-flush'] : ['--no-memory']),
         ...(resume ? ['--resume', resume, ...(fork ? ['--fork-session'] : [])] : session?.id ? ['--session-id', session.id] : []),
         ...(full ? [] : ['--tools', 'read_file,grep,list_dir' + (edits ? ',search_replace,write' : '') + (native.web ? ',web_search,web_fetch' : ''), ...(native.web ? [] : ['--disable-web-search'])]),
         ...allow.flatMap(rule => ['--allow', rule]), ...deny.flatMap(rule => ['--deny', rule]), ...choice],
@@ -879,6 +885,13 @@ function codexWindowsSandbox({ platform = process.platform, env = process.env, h
 }
 
 async function runCli(options) {
+  // Branch (0.88): Antigravity's print mode cannot fork, so the copy is made over ACP
+  // (session/fork, no prompt) and the reply continues that copy as usual.
+  if (options.id === 'antigravity' && options.session?.fork && typeof options.approveCommand !== 'function' && !validRequestImages(options.images).length) {
+    checkSession(options.session, 'antigravity');
+    const id = await require('./acp.cjs').forkSession({ id: 'antigravity', sessionId: options.session.id, cwd: options.cwd, folders: options.folders, signal: options.signal });
+    options = { ...options, session: { mode: 'resume', id } };
+  }
   // Per-command review for Antigravity runs over ACP (0.54), where agy asks before each command.
   if (options.id === 'antigravity' && typeof options.approveCommand === 'function') return require('./acp.cjs').runAcp(options);
   // OpenCode (0.68) always runs over ACP, with the chat's access and, when on, per-command review.
@@ -922,9 +935,10 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
   // Extra folders (0.85): only beside a project, checked again now, and never for Codex Cloud or Codex review.
   native.folders = (chatAccess === undefined || chatAccess === 'project') && !native.cloud && !native.review
     ? require('./folders.cjs').usable(folders, cwd) : [];
-  // Reasoning shown (0.85, Settings): Codex reasoning summaries and Claude's thinking, kept apart from the reply.
-  native.reasoning = reasoning === true && (id === 'codex' || id === 'claude') && !native.cloud && !native.review;
-  let thought = '';
+  // Reasoning shown (0.85, Settings): Codex reasoning summaries and Claude's thinking, and (0.88)
+  // Grok Build's thinking, kept apart from the reply.
+  native.reasoning = reasoning === true && ['codex', 'claude', 'grok'].includes(id) && !native.cloud && !native.review;
+  let thought = '', grokThinking = '';
   const think = value => { if (native.reasoning && typeof value === 'string' && value.trim() && thought.length < 40000) thought += (thought ? '\n\n' : '') + value.trim(); };
   if (native.plan) prompt = require('./agent-options.cjs').PLAN_NOTE + '\n\n' + prompt;
   // Maxwell's reviewed tools arrive as the "maxwell" MCP server for this run only (bridge-host.cjs).
@@ -986,7 +1000,13 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
         }
         return true;
       }
-      if (id === 'grok' && (e.type === 'thinking' || e.type === 'retry')) return true;
+      // Grok Build streams its thinking as deltas, each block ending with "completed".
+      if (id === 'grok' && e.type === 'thinking') {
+        if (e.subtype === 'delta' && typeof e.text === 'string' && grokThinking.length < 40000) grokThinking += e.text;
+        else if (e.subtype === 'completed') { think(grokThinking); grokThinking = ''; }
+        return true;
+      }
+      if (id === 'grok' && e.type === 'retry') return true;
       const progress = e.type === 'assistant' || e.type === 'user' || e.type === 'result' ||
         (e.type === 'stream_event' && /^(?:content_block|message)_(?:start|delta|stop)$/.test(e.event?.type));
       // Include subagent work. Edits made by a delegated task are still edits.
@@ -1092,6 +1112,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
         }
       }
       if (!streamed) emit(text);
+      if (grokThinking) { think(grokThinking); grokThinking = ''; }
       return { text, ...stats, ...(replyModel && { model: replyModel }), ...(session && sessionId && { session: sessionId }), ...(thought && { reasoning: thought.slice(0, 40000) }) };
     }
   }).catch(error => {

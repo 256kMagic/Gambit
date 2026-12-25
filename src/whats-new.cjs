@@ -1,8 +1,9 @@
 'use strict';
 // Shown once after Maxwell starts a new version. Update with each release.
 module.exports = {
-  version: '0.87.0',
+  version: '0.88.0',
   items: [
+    "Every coding assistant, further in. Branch from the latest reply now continues a copy of Antigravity's and OpenCode's own session too, as it already did for Codex, Claude Code and Grok Build. Settings → Show a summary of the reasoning now covers Grok Build, OpenCode, and Antigravity when it runs over ACP. Codex gets Short replies in Assistant options, and Grok memory now waits until Grok has saved its notes. OpenCode chats continue their own session again from the second message on.",
     "Maxwell now keeps step with your desktop apps. Bring everything in reads the Claude, Codex and Antigravity apps' own lists: conversations you deleted or archived there are not brought in, and chats brought in earlier are listed under Clean up, already ticked (chats you continued in Maxwell are not). Maxwell's own background runs no longer come in as chats either, and earlier ones are offered too. One confirmation removes them from Maxwell only.",
     "Delete many chats at once. In the Chats panel choose Select, click chats or a group heading (or All shown, to take everything the filter shows), then Delete… and confirm. Running chats and chats with their own branch are kept, and brought-in chats are not brought back. Right-click a chat → Select chats… starts with that one.",
     "Bring in can clean up. When conversations you brought in earlier have since been deleted from Claude Code, Codex, Grok Build, Antigravity or OpenCode, or archived in Codex or OpenCode, a scan lists their chats under Clean up. Tick the ones to delete (Select all leaves out chats you continued in Maxwell) and confirm; they are removed from Maxwell only and never brought back. Sessions you archived are no longer brought in.",
@@ -10,6 +11,5 @@ module.exports = {
     "Spelling and Rewrite: right-click an underlined word for suggestions or Add to dictionary (Windows spell checker, offline; Settings → Check spelling as you type). Select text in the message box and right-click → Rewrite selection to fix grammar, make it shorter, clearer, more formal or friendlier, or translate it to English, then Replace or Copy.",
     "Work beyond the project without leaving Maxwell. Assistant options → Extra folders lets a coding chat use other folders, such as a second repository, at the chat's access level. Antigravity at Full access can Ask before each command: each command waits for your approval card instead of running in its sandbox, so approved commands can reach your network and GitHub.",
     "More of each assistant, easier to find. Codex gets Live web search and Fast replies; Settings → Show a summary of the reasoning now covers Codex and Claude Code. The ✦ button is labelled Options, Ctrl + K turns each option on or off by name, and What it can do here lists every feature an assistant has in Maxwell and where it is.",
-    "Antigravity chats brought in from the Antigravity desktop app now send. The Antigravity CLI that Maxwell runs cannot open the desktop app's conversations and answered \"trajectory not found\"; Maxwell now sends the chat's turns in a new session instead. Chats you already brought in are fixed on their next send.",
   ]
 };

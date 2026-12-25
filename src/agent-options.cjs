@@ -17,12 +17,13 @@
 //              web with --web-search live instead of Codex's cached results.
 //   fast       Codex (0.85): the fast service tier (--service-tier fast) for new and forked
 //              threads; it uses the plan's limits faster.
+//   brief      Codex (0.88): shorter replies (--verbosity low), on models that support it.
 // See docs/PLATFORM-PARITY.md for the flags behind each switch.
 function check(ok, message = 'Invalid request.') { if (!ok) throw Error(message); }
 
-const SWITCHES = ['web', 'plan', 'subagents', 'memory', 'cloud', 'askCommands', 'liveSearch', 'fast'];
+const SWITCHES = ['web', 'plan', 'subagents', 'memory', 'cloud', 'askCommands', 'liveSearch', 'fast', 'brief'];
 const SUPPORT = {
-  codex: ['web', 'liveSearch', 'plan', 'subagents', 'fast', 'cloud'],
+  codex: ['web', 'liveSearch', 'plan', 'subagents', 'fast', 'brief', 'cloud'],
   claude: ['web', 'plan', 'subagents'],
   antigravity: ['plan', 'askCommands'],
   grok: ['web', 'plan', 'subagents', 'memory'],
@@ -68,7 +69,7 @@ function effective(id, options, { edits, full }) {
     subagents: !!o.subagents && (id === 'grok' ? full : edits),
     memory: !!o.memory,
     ...(id === 'antigravity' && { askCommands: !!o.askCommands && full }),
-    ...(id === 'codex' && { liveSearch: !!o.liveSearch && (full || !!o.web), fast: !!o.fast })
+    ...(id === 'codex' && { liveSearch: !!o.liveSearch && (full || !!o.web), fast: !!o.fast, brief: !!o.brief })
   };
 }
 

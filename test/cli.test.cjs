@@ -973,3 +973,22 @@ test('reasoning (0.85, Settings) comes back from Codex summaries and Claude thin
   assert.equal(off.reasoning, undefined);
   assert.ok(!calls[2].args.includes('--reasoning-summary'));
 });
+
+test('Grok Build thinking (0.88) comes back as reasoning, block by block, only when asked for', async t => {
+  const sid = '01a2ab96-da33-7552-b174-bf0a16856395';
+  // As Grok Build 1.0.116 wrote it in a live run: deltas, then completed, per block.
+  installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ type: 'system', subtype: 'init', session_id: sid, model: 'grok-4.7' });
+    for (const text of ['Seventeen ', 'times 23.']) child.send({ type: 'thinking', subtype: 'delta', text, session_id: sid });
+    child.send({ type: 'thinking', subtype: 'completed', session_id: sid });
+    child.send({ type: 'thinking', subtype: 'delta', text: 'Is 391.', session_id: sid });
+    child.send({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: '391' }] }, session_id: sid });
+    child.send({ type: 'result', subtype: 'success', is_error: false, result: '391', session_id: sid, usage: { inputTokens: 10, outputTokens: 2 } });
+    child.finish(0);
+  }));
+  const shown = await runCli({ id: 'grok', prompt: 'p', cwd, reasoning: true });
+  assert.equal(shown.reasoning, 'Seventeen times 23.\n\nIs 391.', 'an unfinished block is kept too');
+  assert.equal(shown.text, '391');
+  const hidden = await runCli({ id: 'grok', prompt: 'p', cwd });
+  assert.equal(hidden.reasoning, undefined);
+});

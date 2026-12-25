@@ -1086,3 +1086,29 @@ test('another chat is attached as a transcript snapshot the next message carries
   await cmd('new');
   await assert.rejects(cmd('attachChat', { uuid: (await cmd('view')).chat.uuid, from: second }), /no messages yet/);
 });
+
+test('a branch forks Antigravity and OpenCode sessions too, and every coding assistant gets the reasoning setting (0.88)', async t => {
+  const f = fixture(t);
+  const { cmd, send, calls, backend, host } = f;
+  host.cli.discover = async () => ({ codex: { available: true }, claude: { available: true }, antigravity: { available: true }, grok: { available: true }, opencode: { available: true } });
+  const ids = ['ses_aaaaaaaaaaaa1111', 'ses_bbbbbbbbbbbb2222'];
+  let next = 0;
+  backend.reply = async args => ({ text: 'ok', usage: { input: 1, output: 1 }, ...(args.session && { session: args.session.mode === 'new' || args.session.fork ? ids[next++] : args.session.id }) });
+  await cmd('scan');
+  await cmd('folder');
+  await cmd('switch', { id: 'opencode' });
+  await cmd('prefs', { ...host.db.prefs, showReasoning: true });
+  await send('First');
+  assert.equal(calls.at(-1).id, 'opencode');
+  assert.equal(calls.at(-1).reasoning, true);
+  await cmd('branch', { index: 0 });
+  await send('Second');
+  assert.deepEqual(calls.at(-1).session, { mode: 'resume', id: ids[0], fork: true });
+  assert.equal((await cmd('view')).chat.native.session, ids[1]);
+  await cmd('switch', { id: 'grok' });
+  await send('Third');
+  assert.equal(calls.at(-1).reasoning, true);
+  await cmd('prefs', { ...host.db.prefs, showReasoning: false });
+  await send('Fourth');
+  assert.equal(calls.at(-1).reasoning, undefined);
+});

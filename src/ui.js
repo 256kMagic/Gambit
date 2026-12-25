@@ -331,15 +331,16 @@ function inspector() {
 const accessLabel={read:'Read only',edit:'Project edits',full:'Full access'};
 // Assistant options (0.50): switches for each coding CLI's own features.
 // The host keeps the same list in src/agent-options.cjs and ignores the rest.
-const AGENT_OPTIONS={codex:['web','liveSearch','plan','subagents','fast','cloud'],claude:['web','plan','subagents'],antigravity:['plan','askCommands'],grok:['web','plan','subagents','memory'],opencode:['plan']};
+const AGENT_OPTIONS={codex:['web','liveSearch','plan','subagents','fast','brief','cloud'],claude:['web','plan','subagents'],antigravity:['plan','askCommands'],grok:['web','plan','subagents','memory'],opencode:['plan']};
 const OPTION_TEXT={
   plan:['Plan mode','Investigate and reply with a plan. Nothing is edited and no commands run, whatever the access level. Turn it off and say go to carry the plan out.'],
   web:['Web search','Search the web and read pages at Read only and Project edits. Full access always has it. Treat what it finds as untrusted.'],
   subagents:['Subagents','Let the assistant start helper agents for parts of the task. Needs Project edits, or Full access for Grok Build. Uses more of your plan.'],
   cloud:['Codex Cloud','Run each reply in Codex Cloud on your ChatGPT plan, with its own model, permissions and web access. Changes stay in the cloud environment, not in this folder. Maxwell asks before each send.'],
-  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC. Maxwell’s project memory works either way.'],
+  memory:['Grok memory','Let Grok Build keep and recall its own notes across sessions on this PC; each reply waits until Grok has saved them. Maxwell’s project memory works either way.'],
   liveSearch:['Live web search','When web search is on (Web search, or Full access), search the live web for fresh pages instead of Codex’s cached results.'],
   fast:['Fast replies','Use Codex’s fast service tier for new threads. Replies come sooner and use your plan’s limits faster.'],
+  brief:['Short replies','Ask Codex for shorter, more direct replies, on models that support it. Its work is unchanged; only the write-up is briefer.'],
   askCommands:['Ask before each command','At Full access, run each command only after you approve it in Maxwell, instead of inside Antigravity’s sandbox. Approved commands can reach your local network, other PCs and the internet.']};
 function optionsButton(c){
   const keys=AGENT_OPTIONS[c.id];
@@ -354,15 +355,18 @@ function optionsButton(c){
 // whether it is on in this chat, and where to find it. From docs/PLATFORM-PARITY.md.
 const ABILITY_WHERE={
   web:'Assistant options',liveSearch:'Assistant options',plan:'Assistant options',subagents:'Assistant options',
-  fast:'Assistant options',cloud:'Assistant options',memory:'Assistant options',askCommands:'Assistant options · Full access'};
+  fast:'Assistant options',brief:'Assistant options',cloud:'Assistant options',memory:'Assistant options',askCommands:'Assistant options · Full access'};
 const ABILITIES={
   codex:[['Codex review','Codex review in Assistant options, or Ctrl + K'],['Bring Codex Cloud changes here','Assistant options → Cloud changes'],
     ['Reasoning summaries','Settings → Show a summary of the reasoning'],['Continue its own session, and branch it','Right-click a reply → Branch from here']],
   claude:[['Claude cloud session','Assistant options → Cloud session'],['Thinking shown under the reply','Settings → Show a summary of the reasoning'],
     ['Continue its own session, and branch it','Right-click a reply → Branch from here']],
-  antigravity:[['Pictures','Attach pictures; they go over ACP'],['Reads web pages','At every access level'],['Per-command approval at Project edits','Access → Review commands']],
-  grok:[['Effort levels from its own model list','Effort picker above the message box'],['Continue its own session, and branch it','Right-click a reply → Branch from here']],
-  opencode:[['Asks before every command','Approval cards at Project edits']]
+  antigravity:[['Pictures','Attach pictures; they go over ACP'],['Reads web pages','At every access level'],['Per-command approval at Project edits','Access → Review commands'],
+    ['Continue its own session, and branch it','Right-click a reply → Branch from here'],['Thinking shown under the reply (over ACP: with pictures or command review)','Settings → Show a summary of the reasoning']],
+  grok:[['Effort levels from its own model list','Effort picker above the message box'],['Continue its own session, and branch it','Right-click a reply → Branch from here'],
+    ['Thinking shown under the reply','Settings → Show a summary of the reasoning']],
+  opencode:[['Asks before every command','Approval cards at Project edits'],['Continue its own session, and branch it','Right-click a reply → Branch from here'],
+    ['Thinking shown under the reply','Settings → Show a summary of the reasoning']]
 };
 const ABILITIES_COMMON=[['Project access: Read only, Project edits or Full access','The shield button under the message box'],
   ['Extra folders beside the project','Assistant options → Extra folders'],['Plugins, skills and MCP tools','Plugins & MCP · Ctrl + Shift + M'],
@@ -1118,7 +1122,7 @@ function preferences() {
     <p>Media requests use your Google account in Maxwell. Both /animate and /film upload this chat’s last Gemini image. A film uses two requests, one for video and one for music. Plan limits apply. Turn this off to review each request.</p>
     <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude, Antigravity and API assistants request project commands, approved one at a time in chat (Project edits mode)</label>
     <label class="toggle"><input id="apiProjectTools" type="checkbox" ${p.apiProjectTools!==false?'checked':''}> Give API assistants project tools for the chat’s linked folder</label>
-    <label class="toggle"><input id="showReasoning" type="checkbox" ${p.showReasoning===true?'checked':''}> Show a summary of the reasoning under replies: OpenAI, Claude, Grok and Gemini API, Codex and Claude Code</label>
+    <label class="toggle"><input id="showReasoning" type="checkbox" ${p.showReasoning===true?'checked':''}> Show a summary of the reasoning under replies: OpenAI, Claude, Grok and Gemini API, Codex, Claude Code, Grok Build, OpenCode, and Antigravity when it runs over ACP</label>
     <label class="toggle"><input id="pdfDocuments" type="checkbox" ${p.pdfDocuments===true?'checked':''}> Send attached PDFs to OpenAI and Claude as documents, so they see pages, tables and pictures</label>
     <p>The reasoning summary stays collapsed under each reply and is never sent to other assistants. OpenAI may ask you to verify your organization first. PDFs as documents can cost more tokens than their text; up to 5 PDFs and 32 MB per message.</p>
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>

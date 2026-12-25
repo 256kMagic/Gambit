@@ -15,6 +15,10 @@
 // OpenCode (0.68) runs every reply here. Maxwell's inline config makes it ask before
 // every tool, requests are decided as above (commands also run unasked at Full access),
 // and an edit or command that completes without having asked stops the reply.
+// Branch (0.88): a chat branched from the latest reply continues a copy of the
+// agent's session (session/fork, when the agent advertises it); Antigravity in print
+// mode gets its copy from forkSession first. Reasoning shown (0.88, Settings): the
+// agent's thought chunks come back apart from the reply.
 // Spec: https://agentclientprotocol.com (protocol version 1, JSON-RPC over stdio).
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
@@ -166,7 +170,7 @@ const id2 = update => String(update?.toolCallId ?? '');
 async function runAcp(options) {
   const cli = require('./cli.cjs');
   const { findCli, tokens, activityLog, failure, terminate, checkSession } = cli._internal;
-  const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand, policy } = options;
+  const { prompt, model = '', effort = '', cwd, signal, onDelta, onStatus, session, approveCommand, policy, reasoning } = options;
   // Extra folders (0.85), checked again now: existing, not protected, not inside the project.
   const extras = require('./folders.cjs').usable(options.folders, cwd);
   const id = options.id === 'opencode' ? 'opencode' : 'antigravity', guarded = id === 'opencode';
@@ -176,8 +180,7 @@ async function runAcp(options) {
   // Per-command review passes approveCommand; a picture reply without it passes the access policy.
   if (typeof approveCommand !== 'function' && !policy) throw Error('Command review is not ready.');
   const images = require('./images.cjs').validRequestImages(options.images);
-  checkSession(session);
-  if (session?.fork) throw Error('Invalid session.');
+  checkSession(session, id);
   const choice = cli.cliModelArgs(id, model, effort);
   const modelId = choice[0] === '--model' ? choice[1] : '';
   const found = await findCli(id);
@@ -188,8 +191,15 @@ async function runAcp(options) {
   signal?.throwIfAborted();
   const child = childProcess.spawn(found.path, ['acp'], { cwd, shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
   const log = activityLog(cwd);
-  let text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false;
+  let text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false, thought = '', block = '';
   const seen = new Map(), asked = new Set();
+  // Thought chunks of one message share a messageId; a new one starts a new paragraph.
+  const think = (chunk, messageId) => {
+    if (reasoning !== true || typeof chunk !== 'string' || thought.length >= 40000) return;
+    if (messageId !== undefined && messageId !== block && thought) thought += '\n\n';
+    if (messageId !== undefined) block = messageId;
+    thought += chunk;
+  };
   const declined = [], refused = [];
   return new Promise((resolve, reject) => {
     const finish = (error, value) => {
@@ -219,7 +229,7 @@ async function runAcp(options) {
         if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && typeof u.content.text === 'string') {
           text += u.content.text;
           onDelta?.(u.content.text);
-        } else if (u.sessionUpdate === 'agent_thought_chunk') onStatus?.('Thinking');
+        } else if (u.sessionUpdate === 'agent_thought_chunk') { onStatus?.('Thinking'); if (u.content?.type === 'text') think(u.content.text, u.messageId); }
         else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
           const id = String(u.toolCallId || '');
           const call = { ...seen.get(id), ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) };
@@ -276,7 +286,14 @@ async function runAcp(options) {
       let opened;
       // Extra folders go to agents that advertise them; the full list is resent on resume, as ACP requires.
       const roots = extras.length && init.agentCapabilities?.sessionCapabilities?.additionalDirectories ? { additionalDirectories: extras } : {};
-      if (session?.mode === 'resume') {
+      if (session?.mode === 'resume' && session.fork) {
+        // An agent that cannot fork starts afresh from the transcript, as for a missing session.
+        if (!init.agentCapabilities?.sessionCapabilities?.fork) throw Object.assign(Error(name + ' cannot branch its session.'), { code: 'SESSION_MISSING' });
+        try { opened = await rpc.request('session/fork', { sessionId: session.id, cwd, mcpServers: [], ...roots }); }
+        catch (e) { throw Object.assign(Error(name + ' could not branch its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
+        if (typeof opened?.sessionId !== 'string' || !opened.sessionId) throw Error(name + ' did not start a session.');
+        sessionId = opened.sessionId;
+      } else if (session?.mode === 'resume') {
         try { opened = await rpc.request('session/resume', { sessionId: session.id, cwd, mcpServers: [], ...roots }); }
         catch (e) { throw Object.assign(Error(name + ' could not find its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
         sessionId = session.id;
@@ -315,9 +332,50 @@ async function runAcp(options) {
         (refused.length === 1 ? quote(refused[0]) + ' did' : refused.length + ' commands did') + ' not run.*';
       if (declined.length && text.trim()) reply += '\n\n*Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
       if (reply !== text) onDelta?.(reply.slice(text.length));
-      finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }) });
+      const shown = thought.trim().slice(0, 40000);
+      finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }), ...(shown && { reasoning: shown }) });
     })().catch(error => finish(signal?.aborted ? new DOMException('Stopped.', 'AbortError') : error));
   });
 }
 
-module.exports = { PROTOCOL, PREAMBLE, NO_IMAGES, GUARDED, preamble, peer, localFile, inside, paths, commandOf, decide, runAcp };
+// Branch for Antigravity in print mode (0.88): copy a session over ACP without a prompt
+// and return the copy's ID. A missing session, or an agent without fork, is SESSION_MISSING,
+// so the branch starts afresh from the transcript.
+async function forkSession({ id = 'antigravity', sessionId, cwd, folders, signal }) {
+  const cli = require('./cli.cjs');
+  const { findCli, terminate, checkSession } = cli._internal;
+  checkSession({ mode: 'resume', id: sessionId }, id);
+  signal?.throwIfAborted();
+  if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw Error('Select an existing local project folder.');
+  const extras = require('./folders.cjs').usable(folders, cwd);
+  const name = id === 'opencode' ? 'OpenCode' : 'Antigravity';
+  const found = await findCli(id);
+  if (!found.available) throw Error(found.detail);
+  const child = childProcess.spawn(found.path, ['acp'], { cwd, shell: false, windowsHide: true, env: cli.childEnv(id), stdio: ['pipe', 'pipe', 'pipe'] });
+  const rpc = peer(child, { onRequest: async () => ({ outcome: { outcome: 'cancelled' } }), onNotify() {} });
+  child.stdin.on('error', () => {});
+  child.stderr.on('data', () => {});
+  let timer;
+  const stop = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); rpc.fail(Error('Closed.')); try { child.stdin.end(); } catch {} terminate(child); };
+  const abort = () => rpc.fail(new DOMException('Stopped.', 'AbortError'));
+  signal?.addEventListener('abort', abort, { once: true });
+  child.on('error', () => rpc.fail(Error('Could not launch ' + (id === 'opencode' ? 'opencode' : 'agy') + '.')));
+  child.on('close', () => rpc.fail(Error(name + ' stopped before branching its session.')));
+  timer = setTimeout(() => rpc.fail(Error(name + ' took too long to branch its session.')), 60_000);
+  try {
+    const init = await rpc.request('initialize', { protocolVersion: PROTOCOL, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+      clientInfo: { name: 'maxwell', title: 'Maxwell', version: require('../package.json').version } });
+    if (init.protocolVersion !== PROTOCOL || !init.agentCapabilities?.sessionCapabilities?.fork) throw Object.assign(Error(name + ' cannot branch its session.'), { code: 'SESSION_MISSING' });
+    const roots = extras.length && init.agentCapabilities.sessionCapabilities.additionalDirectories ? { additionalDirectories: extras } : {};
+    let forked;
+    try { forked = await rpc.request('session/fork', { sessionId, cwd, mcpServers: [], ...roots }); }
+    catch (e) { if (signal?.aborted) throw e; throw Object.assign(Error(name + ' could not branch its earlier session.'), { code: 'SESSION_MISSING', cause: e }); }
+    checkSession({ mode: 'resume', id: forked?.sessionId }, id);
+    return forked.sessionId;
+  } catch (e) {
+    if (signal?.aborted) throw new DOMException('Stopped.', 'AbortError');
+    throw e;
+  } finally { stop(); }
+}
+
+module.exports = { forkSession, PROTOCOL, PREAMBLE, NO_IMAGES, GUARDED, preamble, peer, localFile, inside, paths, commandOf, decide, runAcp };

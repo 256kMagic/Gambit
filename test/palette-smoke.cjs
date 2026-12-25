@@ -141,7 +141,7 @@ async function smoke() {
   await until('document.querySelector(".palRow.selected")?.textContent.includes("Assistant options")');
   await key('Return');
   await until('document.querySelector("[data-option=plan]")');
-  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','liveSearch','plan','subagents','fast','cloud']);
+  assert.deepEqual(await run('[...document.querySelectorAll("[data-option]")].map(b=>b.dataset.option)'),['web','liveSearch','plan','subagents','fast','brief','cloud']);
   assert.ok(await run('!!document.querySelector("#cloudEnv")'));
   await run('document.querySelector("[data-option=plan]").click()');
   await click('saveAgentOptions');
