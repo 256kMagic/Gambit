@@ -48,9 +48,12 @@ test('permission policy: commands go to the user, files stay in the project, the
 
 // A scripted ACP agent. scenario(prompt, api) drives one prompt turn.
 function installAgent(t, scenario, { resumeFails = false, capabilities = {} } = {}) {
-  const old = process.env.RELAY_AGY_PATH;
-  process.env.RELAY_AGY_PATH = process.execPath;
-  t.after(() => { if (old == null) delete process.env.RELAY_AGY_PATH; else process.env.RELAY_AGY_PATH = old; });
+  // Both ACP agents point at a stand-in, so no test needs the real CLIs (CI has neither).
+  for (const key of ['RELAY_AGY_PATH', 'RELAY_OPENCODE_PATH']) {
+    const old = process.env[key];
+    process.env[key] = process.execPath;
+    t.after(() => { if (old == null) delete process.env[key]; else process.env[key] = old; });
+  }
   const log = [];
   t.mock.method(childProcess, 'spawn', (exe, args, options) => {
     const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 4242, exitCode: null, kill() {} });
