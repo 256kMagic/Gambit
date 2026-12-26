@@ -19,7 +19,10 @@ const paletteUI=(()=>{
     ['library','grid','Tool library','native tools'],['studio','spark','Create','media image video music'],
     ['import','import','Import chat','export transcript'],['diagnostics','info','Diagnostics','logs errors'],['liveChecks','check','Live checks','1.0 verify test manual'],['gather','import','Bring everything into Maxwell','import all assistants history sessions claude code codex grok antigravity opencode chatgpt gemini migrate move shortcuts'],['maxwellShared','note','Edit shared context (MAXWELL.md)','all assistants instructions memory context'],['sharedReview','eye','Review shared context (MAXWELL.md)','approve shared instructions all assistants'],['maxwellFolder','folder','Open the Maxwell folder','root documents projects chats'],
     ['whatsNew','book',"What’s new",'release notes changes'],['guide','book','How handoffs work','help guide'],
-    ['search','search','Search messages','find text in chats'],['voice','mic','Voice input','dictation speech microphone talk speak']];
+    ['search','search','Search messages','find text in chats'],['voice','mic','Voice input','dictation speech microphone talk speak'],
+    ['find','search','Find in this chat','ctrl f search text conversation highlight'],['prompts','note','Saved prompts','slash commands templates snippets reuse'],
+    ['promptNew','plus','New saved prompt','slash command template snippet'],['zoomIn','plus','Zoom in','bigger larger text size ctrl plus'],
+    ['zoomOut','search','Zoom out','smaller text size ctrl minus'],['zoomReset','search','Reset zoom','100% actual size ctrl 0']];
   const CHAT_ACTIONS=c=>[
     ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
     ...(c.folder?[['memory','book','Project memory','remember notes facts conventions folder']]:[]),
@@ -31,6 +34,7 @@ const paletteUI=(()=>{
     ...(c.id==='codex'&&c.folder?[['codexReview','eye','Codex review','review changes diff commit branch findings']]:[]),
     ...(c.id==='codex'&&c.folder?[['cloudChanges','import','Bring Codex Cloud changes here','cloud task diff apply pull changes']]:[]),
     ...(c.id==='claude'?[['claudeCloud','up','Claude cloud session','cloud remote send environment teleport']]:[]),
+    c.archived?['unarchiveChat','box','Unarchive this chat','restore chat list','{uuid}']:['archiveChat','box','Archive this chat','hide move out of list','{uuid}'],
     ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],
     ...(c.turns.length>=4?[['compactChat','sync','Summarize earlier turns','compact summary','{uuid}']]:[]),
     ...(agents.includes(c.id)?[['terminal','terminal','Open terminal','cli interactive']]:[]),
@@ -40,12 +44,15 @@ const paletteUI=(()=>{
     ['apiProjectTools','API project tools','files api assistants'],['localContext','Local model context window','ollama tokens'],
     ['contextCap','Handoff context limit','characters'],['notifications','Notifications','windows toast'],
     ['checkpoints','Undo snapshots','review undo'],['nativeSessions','Continue assistant sessions','resume cache'],
-    ['reviewCommands','Project command reviews','approve commands']];
+    ['reviewCommands','Project command reviews','approve commands'],
+    ['trayMode','Keep running in the notification area','tray background close minimize system'],['startWithWindows','Start with Windows','startup login boot sign in'],
+    ['quickKey','Global shortcut Ctrl + Alt + M','hotkey quick ask anywhere']];
   function all(){
     const c=state.chat,list=[];
     for(const [op,ico,label,words,arg] of [...ACTIONS,...CHAT_ACTIONS(c)])list.push({group:'Actions',ico,label,words,op,arg:arg==='{uuid}'?c.uuid:arg||''});
+    for(const p of state.prompts||[])list.push({group:'Saved prompts',ico:'note',label:'/'+p.name,words:'prompt '+p.text.slice(0,200),op:'promptUse',arg:p.id,hint:'Insert in the message box'});
     for(const t of state.list.slice().sort((a,b)=>b.updated-a.updated))
-      list.push({group:'Chats',ico:t.running?'sync':'chat',label:t.title,words:metalabel(t.id),op:'open',arg:t.uuid,hint:metalabel(t.id)+(t.running?' · working':t.unread?' · new reply':'')});
+      list.push({group:'Chats',ico:t.running?'sync':t.archived?'box':'chat',label:t.title,words:metalabel(t.id)+(t.archived?' archived':''),op:'open',arg:t.uuid,hint:metalabel(t.id)+(t.archived?' · archived':'')+(t.running?' · working':t.unread?' · new reply':'')});
     for(const id of assistantList())if(id!==c.id)
       list.push({group:'Assistants',ico:'hand',label:(state.running?'New chat with ':'Switch to ')+metalabel(id),words:'assistant provider '+id,op:'switch',arg:id});
     for(const m of state.connections[c.id]?.choices||[])

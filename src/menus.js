@@ -55,7 +55,8 @@ const menus=(()=>{
       items.push({key:'speak',label:env.speaking?'Stop reading aloud':'Read aloud'});
     }else if(ctx.part==='question'){
       items.push({key:'copy:message',label:'Copy message'},{key:'edit',label:'Edit and send again'},
-        ...sub('Send again to',pick('retry',env)),{key:'compare',label:'Compare assistants on this question',enabled:!env.busy});
+        ...sub('Send again to',pick('retry',env)),{key:'compare',label:'Compare assistants on this question',enabled:!env.busy},
+        {key:'prompt:save',label:'Save as a prompt…'});
     }
     return items;
   }
@@ -68,7 +69,7 @@ const menus=(()=>{
       ...sub('Continue with',pick('continue',env,!!ctx.current)),
       {key:'chat:export',label:'Export as Markdown…'},
       ...(ctx.tab?[sep,{key:'chat:close',label:'Close tab',enabled:!ctx.running},{key:'chat:closeOthers',label:'Close other tabs'}]:[]),
-      sep,{key:'chat:select',label:'Select chats…'},{key:'chat:delete',label:'Delete…',enabled:!ctx.running}
+      sep,{key:'chat:archive',label:ctx.archived?'Unarchive':'Archive'},{key:'chat:select',label:'Select chats…'},{key:'chat:delete',label:'Delete…',enabled:!ctx.running}
     ];
   }
   function assistant(ctx,env){

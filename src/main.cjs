@@ -20,6 +20,7 @@ else {
   app.on('second-instance', () => {
     const w = BrowserWindow.getAllWindows()[0];
     if (w?.isMinimized()) w.restore();
+    w?.show();
     w?.focus();
   });
   app.whenReady().then(async () => {
@@ -49,7 +50,8 @@ else {
       require('./live-checks.cjs').record(host.dir, 'update', result.code === 0 && host.updated ? 'pass' : 'fail',
         'Automatic: ' + (result.code === 0 && host.updated ? 'Update now installed ' + v + (host.updated.from ? ' over ' + host.updated.from : '') + ' and reopened Maxwell.' : 'Setup ended with code ' + result.code + '.'), v);
     } catch { /* A check record must never stop Maxwell opening. */ }
-    const win = await createWindow(host);
+    // Started by Windows at sign-in (0.89): wait in the notification area.
+    const win = await createWindow(host, true, { hidden: require('./desktop-shell.cjs').startHidden(process.argv, host.db.prefs) });
     if (host.recovered) {
       const { backup, damaged } = host.recovered;
       dialog.showMessageBox(win, { type:'warning', title:'Maxwell', buttons:['OK'], noLink:true,

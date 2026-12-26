@@ -363,7 +363,7 @@ class Host {
     const active=this.db.active, job=this.jobs.get(active);
     const { origin } = require('./gather.cjs');
     const list = threads.map(t => { const { uuid, title, updated, id, starred, unread, failure, folder } = t, from = origin(t); return {
-      uuid, title, updated, id, starred, unread:!!unread && uuid!==active, failed:!!failure,
+      uuid, title, updated, id, starred, unread:!!unread && uuid!==active, failed:!!failure, ...(t.archived && { archived:true }),
       // Where it came from and its project folder, for the Chats panel (0.84).
       source: from?.source || '', mark: from?.mark || id, place: folder ? path.basename(folder) : '',
       running:this.busy(uuid), needsReview:!!this.extensions.reviewFor?.(uuid)
@@ -392,7 +392,7 @@ class Host {
       ...(refreshable && {files:rawChat.files.map(({sourcePath,...f})=>({...f,refreshable:!!sourcePath}))})} : rawChat;
     // The Create downloads folder's name (0.74): Maxwell, or an existing Gambit folder kept from before.
     const mediaFolder = this.mediaDir ? path.basename(this.mediaDir) : 'Maxwell';
-    return { ...workspace.view(this),version,prefs, configs, mediaFolder, maxwellRoot: workspace.root(this), shared: this.sharedView(), list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
+    return { ...workspace.view(this),version,prefs, prompts:this.db.prompts||[], configs, mediaFolder, maxwellRoot: workspace.root(this), shared: this.sharedView(), list, connections, chat, previews:this.previewList?.(rawChat.uuid)||[], memory:workspace.memory(this.db,rawChat).text.length, ...access, edits: access.accessLevel!=='read',
       stream:job?.stream||'',status:job?.status||'',review:this.extensions.reviewFor?.(active)||null,exclusive:!!this.exclusive,
       colab:colabUsage.status(this), update:this.update?.found?.newer?{version:this.update.found.version}:null, updateFailed:this.updateFailed||null,
       updated:this.updated?{...this.updated,items:whatsNew.version===this.updated.version?whatsNew.items:[]}:null,
@@ -1024,6 +1024,12 @@ class Host {
     if (op === 'catalog') return this.catalog(id);
     // Fuzzy over titles, messages, pinned notes and project memory (0.49).
     if (op === 'search') return require('./message-search.cjs').search(db, field(text, 200));
+    // @ in the message box (0.89): files in this chat's project folder matching what was typed.
+    if (op === 'mentionFiles') {
+      check(data.uuid === chat.uuid, 'Chat changed.');
+      const root = this.workFolder(chat);
+      return { files: root ? require('./mentions.cjs').find(root, field(data.query, 120)) : [], folder: !!root };
+    }
     if (op === 'refresh') { await this.refresh(); return this.view(); }
     if (op === 'preview') {
       check(data.uuid===undefined||data.uuid===chat.uuid,'Chat changed. Preview again before sending.');
@@ -1034,7 +1040,7 @@ class Host {
     // keep working. Settings also work during a swarm, plan or media job.
     const waits=['switch','selection','delete','folder','attachChat','chatFolderAdd','chatFolderRemove','edits','agentOptions','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
-    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs','promptSave','promptDelete','archive'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
     check(!(waits.includes(op)&&this.swarming?.chat===chat.uuid), 'This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
@@ -1268,6 +1274,15 @@ class Host {
         const why = extraFolders.refusal(item);
         check(!why, why);
         staged = { item };
+      } else if (op === 'attach' && data?.relative !== undefined) {
+        // A project file picked with @ (0.89): only inside this chat's project folder.
+        check(data.uuid === chat.uuid, 'Chat changed.');
+        const root = this.workFolder(chat);
+        check(root, 'Choose a project folder for this chat first.');
+        const file = require('./mentions.cjs').resolve(root, data.relative);
+        check(file, 'That file is not in this chat\'s project folder.');
+        const source = await require('./file-reader.cjs').readLocalText(file, 160000);
+        staged = { items: [{ name: String(data.relative).replace(/\\/g, '/').slice(0, 200), text: source, sourcePath: file }], mention: true };
       } else if (op === 'attach') {
         const picked = await this.dialog.files();
         const items = [];
@@ -1411,6 +1426,12 @@ class Host {
               db.prefs.localContext=data.localContext;
             }
             if(typeof data.notifications==='boolean')db.prefs.notifications=data.notifications;
+            // The desktop (0.89): the notification area, starting with Windows, the global shortcut and zoom.
+            for(const key of ['trayMode','startWithWindows','quickKey'])if(typeof data[key]==='boolean')db.prefs[key]=data[key];
+            if(data.zoom!==undefined){
+              check(typeof data.zoom==='number'&&data.zoom>=0.5&&data.zoom<=2,'Choose a zoom from 50% to 200%.');
+              db.prefs.zoom=Math.round(data.zoom*100)/100;
+            }
             if(data.contextCap!==undefined){
               check(contextCaps.includes(data.contextCap),'Choose a supported handoff context limit.');
               db.prefs.contextCap=data.contextCap;
@@ -1511,6 +1532,8 @@ class Host {
           }
           case 'attach':
             for (const { name, text: source, sourcePath } of staged.items) {
+              // The same file picked again with @ is already attached.
+              if (staged.mention && chat.files.some(f => f.sourcePath && f.sourcePath.toLowerCase() === sourcePath.toLowerCase())) continue;
               check(source.length + chat.files.reduce((n,f) => n + f.text.length, 0) <= 40000 && chat.files.length < 12,
                 'Attach up to 12 text snapshots totaling 40,000 characters.');
               chat.files.push({ name, text: source, sourcePath, uuid: randomUUID(), at: Date.now() });
@@ -1535,6 +1558,17 @@ class Host {
             break;
           }
           case 'detach': chat.files = chat.files.filter(f => f.uuid !== data.uuid); break;
+          // Saved prompts (0.89).
+          // { prompt, name, text }: prompt is the saved prompt's id when editing (id names an assistant here).
+          case 'promptSave': require('./prompts.cjs').save(db, { id: data.prompt || undefined, name: data.name, text: data.text }); break;
+          case 'promptDelete': require('./prompts.cjs').remove(db, data.prompt); break;
+          // Archive (0.89): out of the chat list, still searchable, back with Unarchive.
+          case 'archive': {
+            check(Array.isArray(data.uuids) && data.uuids.length && data.uuids.length <= 5000 && typeof data.archived === 'boolean', 'Choose the chats to archive.');
+            const want = new Set(data.uuids);
+            for (const t of db.threads) if (want.has(t.uuid)) { if (data.archived) t.archived = true; else delete t.archived; }
+            break;
+          }
           case 'refreshSnapshot': {
             const target = chat.files.find(f => f.uuid === staged.uuid);
             check(target, 'This snapshot is no longer attached.');

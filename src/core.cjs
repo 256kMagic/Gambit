@@ -256,11 +256,16 @@ function restore(db) {
   if (db.prefs.swarm !== undefined) { try { db.prefs.swarm = checkSwarmPrefs(db.prefs.swarm); } catch { delete db.prefs.swarm; } }
   for (const c of db.threads) {
     const n = c.native;
+    // OpenCode names its sessions ses_… (0.89; before, a restart dropped them).
     if (n !== undefined && !(n && agents.includes(n.provider) && typeof n.session === 'string' &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.session) &&
+        (n.provider === 'opencode' ? /^ses_[A-Za-z0-9]{8,64}$/ : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).test(n.session) &&
         typeof n.key === 'string' && Number.isInteger(n.turns) && Number.isFinite(n.at))) delete c.native;
     else if (n?.imported !== undefined && n.imported !== true) delete n.imported;
   }
+  // Archived chats (0.89) stay out of the chat list until unarchived.
+  for (const c of db.threads) if (c.archived !== undefined && c.archived !== true) delete c.archived;
+  // Saved prompts (0.89), inserted with /name.
+  if (db.prompts !== undefined) { db.prompts = require('./prompts.cjs').normalize(db.prompts); if (!db.prompts.length) delete db.prompts; }
   // Sessions brought in from other assistants (0.83), so a second run skips or refreshes them.
   if (db.gathered !== undefined && (!db.gathered || typeof db.gathered !== 'object' || Array.isArray(db.gathered))) delete db.gathered;
   for (const event of db.usage) if (event.id==='google' && event.state==='pending') event.state='interrupted';

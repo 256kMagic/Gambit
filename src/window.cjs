@@ -29,7 +29,8 @@ function nativeDialogs(win) {
     }
   };
 }
-async function createWindow(host, show = true) {
+// hidden (0.89): started by Windows at sign-in, the window waits in the notification area.
+async function createWindow(host, show = true, { hidden = false } = {}) {
   Menu.setApplicationMenu(null);
   const theme = host.view().prefs.theme;
   const mode = resolveTheme(theme,require('electron').nativeTheme.shouldUseDarkColors);
@@ -72,6 +73,9 @@ async function createWindow(host, show = true) {
   colabIdle.unref?.();
   win.on('closed', () => clearInterval(colabIdle));
   win.on('focus', () => win.flashFrame(false));
+  // The desktop (0.89): notification area, Start with Windows, Ctrl + Alt + M and zoom. Never for test windows.
+  const shell = show ? require('./desktop-shell.cjs').createShell({ electron: require('electron'), win, host, icon: path.join(__dirname, 'marks', mode + '.png'), send }) : null;
+  host.desktop = shell;
   // A frozen window goes in the crash log with how long it was stuck (0.80.1).
   if (show && host.dir) require('./crash-log.cjs').watchWindow({ win, dir: host.dir, version: require('../package.json').version });
   web.setWindowOpenHandler(() => ({action:'deny'}));
@@ -104,6 +108,7 @@ async function createWindow(host, show = true) {
           const value = await host.command(op,data);
           look.save(value.prefs.theme);
           applySpelling(web.session, host.db?.prefs);
+          shell?.apply(host.db?.prefs);
           return { value };
         }
         case 'desktopApp': await openDesktop(data); break;
@@ -183,6 +188,9 @@ async function createWindow(host, show = true) {
           break;
         }
         case 'copyMenu': return { value:await showCopyMenu(win,data,Menu) };
+        // The desktop (0.89): whether Ctrl + Alt + M is Maxwell's, and zoom steps from the toolbar or Settings.
+        case 'desktopStatus': return { value:{ ...(host.shell||{}), zoom:Math.round((host.db?.prefs?.zoom||1)*100) } };
+        case 'zoom': return { value:shell?Math.round(shell.zoom(data===1?1:data===-1?-1:0)*100):100 };
         // Right-click menus (0.85): labels and keys in, the chosen key out.
         case 'menu': return { value:await showMenu(win,data,Menu) };
         // Save a reply or code block where the user chooses; the dialog starts in the chat's project.
@@ -212,6 +220,8 @@ async function createWindow(host, show = true) {
     } catch (e) { return { error:e.message || 'Action failed.' }; }
   });
   win.on('close', e => {
+    // Kept in the notification area (0.89): hide; replies, schedules and Telegram keep running.
+    if (shell?.keepOpen()) { e.preventDefault(); win.hide(); return; }
     const count=host.workingCount??Number(!!host.active);
     if (!count) return;
     const result = dialog.showMessageBoxSync(win, {type:'question', buttons:['Keep working','Stop and close'],
@@ -228,7 +238,7 @@ async function createWindow(host, show = true) {
   web.on('render-process-gone',()=>{host.webJob?.abort();host.extensions?.close();});
   web.on('did-start-navigation',event=>{if(event.isMainFrame&&!event.isSameDocument){host.webJob?.abort();if(host.voice?.active?.())host.voice.close();}});
   await win.loadFile(path.join(__dirname,'index.html'));
-  if (show) { if (place.maximized) win.maximize(); win.show(); }
+  if (show && !hidden) { if (place.maximized) win.maximize(); win.show(); }
   return win;
 }
 module.exports = { createWindow };

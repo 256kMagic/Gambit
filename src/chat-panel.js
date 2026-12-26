@@ -6,6 +6,8 @@
 // chat's shared context, as before. The tab, sort and folded groups are remembered.
 // Select (0.87) picks several chats, a whole group or everything the filter
 // shows, and deletes them with one confirmation.
+// Archive (0.89) moves chats into a folded Archived group at the end, out of the
+// way but still searchable; Unarchive brings them back.
 const chatPanel=(()=>{
   const key='maxwell.panel.v1';
   let saved={};
@@ -14,9 +16,11 @@ const chatPanel=(()=>{
   let tab=saved.tab==='assistants'?'assistants':'chats';
   let sort=SORTS.some(s=>s[0]===saved.sort)?saved.sort:'recent';
   const folded=new Set(Array.isArray(saved.folded)?saved.folded.filter(x=>typeof x==='string').slice(0,100):[]);
-  let filter='', picking=false;
+  let filter='', picking=false, openArchived=saved.openArchived===true;
+  const ARCHIVED='archived';
+  const shut=key=>key===ARCHIVED?!openArchived:folded.has(key);
   const picked=new Set();
-  const store=()=>{try{localStorage.setItem(key,JSON.stringify({tab,sort,folded:[...folded]}));}catch{}};
+  const store=()=>{try{localStorage.setItem(key,JSON.stringify({tab,sort,folded:[...folded],openArchived}));}catch{}};
   const HERE='Made in Maxwell';
   const day=86400000;
   const when=t=>{
@@ -57,26 +61,29 @@ const chatPanel=(()=>{
   }
   function head(){
     return '<div class="panelTabs" role="tablist">'+
-      btn('panelTab','chat','Chats <small>'+state.list.length+'</small>',tab==='chats'?'selected':'','Chats','chats').replace('<button','<button role="tab" aria-selected="'+(tab==='chats')+'"')+
+      btn('panelTab','chat','Chats <small>'+state.list.filter(t=>!t.archived).length+'</small>',tab==='chats'?'selected':'','Chats','chats').replace('<button','<button role="tab" aria-selected="'+(tab==='chats')+'"')+
       btn('panelTab','hand','Assistants',tab==='assistants'?'selected':'','Assistants and shared context','assistants').replace('<button','<button role="tab" aria-selected="'+(tab==='assistants')+'"')+'</div>';
   }
   function chats(){
-    const list=groups(state.list);
+    const list=groups(state.list.filter(t=>!t.archived)).map(g=>[...g,sort+':'+g[0]]);
+    const archived=state.list.filter(t=>t.archived).sort((a,b)=>b.updated-a.updated);
+    if(archived.length)list.push(['Archived','',archived,ARCHIVED]);
     const sorts='<div class="panelSorts" role="group" aria-label="Sort chats">'+SORTS.map(([id,ico,label])=>btn('panelSort',ico,label,sort===id?'selected':'','Sort by '+label.toLowerCase(),id)).join('')+'</div>';
-    const body=list.map(([name,mark,items])=>{
-      const shut=folded.has(sort+':'+name);
-      return '<div class="panelGroup" data-group="'+esc(name)+'">'+(list.length>1||sort!=='name'?
+    const body=list.map(([name,mark,items,fold])=>{
+      const closed=shut(fold);
+      return '<div class="panelGroup'+(fold===ARCHIVED?' panelArchived':'')+'" data-group="'+esc(name)+'" data-fold="'+esc(fold)+'">'+(list.length>1||sort!=='name'?
         (picking?'<button type="button" class="panelGroupHead" data-do="panelPickGroup" data-arg="'+esc(name)+'" title="Select or clear every chat shown in this group">'+icon('check',12)+(mark?logo(mark,15):''):
-        '<button type="button" class="panelGroupHead" data-do="panelFold" data-arg="'+esc(sort+':'+name)+'" aria-expanded="'+!shut+'">'+icon(shut?'right':'down',12)+(mark?logo(mark,15):''))+
+        '<button type="button" class="panelGroupHead" data-do="panelFold" data-arg="'+esc(fold)+'" aria-expanded="'+!closed+'">'+icon(closed?'right':'down',12)+(mark?logo(mark,15):''))+
         '<span class="ell">'+esc(name)+'</span><small>'+items.length+'</small></button>':'')+
-        '<div class="panelRows"'+(shut&&!picking?' hidden':'')+'>'+items.map(row).join('')+'</div></div>';
+        '<div class="panelRows"'+(closed&&!picking?' hidden':'')+'>'+items.map(row).join('')+'</div></div>';
     }).join('');
     for(const u of [...picked])if(!state.list.some(t=>t.uuid===u))picked.delete(u);
     const bar=picking?'<div class="panelPickBar" role="toolbar" aria-label="Selected chats"><span id="panelPicked" role="status">'+picked.size+' selected</span>'+
       btn('panelPickAll','check','All shown','link','Select every chat the filter shows')+btn('panelPickNone','close','None','link','Clear the selection')+
+      (picked.size&&[...picked].every(u=>state.list.find(t=>t.uuid===u)?.archived)?btn('panelArchive','box','Unarchive','link','Put the selected chats back in your chat list','off'):btn('panelArchive','box','Archive','link','Move the selected chats into Archived','on'))+
       btn('panelDelete','trash','Delete…','danger','Delete the selected chats from Maxwell')+'</div>':'';
     return '<section class="panelChats"><div class="panelFilterRow"><input id="chatFilter" type="search" placeholder="Filter chats" aria-label="Filter chats" value="'+esc(filter)+'" spellcheck="false">'+
-      btn('panelPick',picking?'close':'check',picking?'Done':'Select',picking?'selected':'',picking?'Stop selecting':'Select several chats to delete')+'</div>'+sorts+bar+
+      btn('panelPick',picking?'close':'check',picking?'Done':'Select',picking?'selected':'',picking?'Stop selecting':'Select several chats to archive or delete')+'</div>'+sorts+bar+
       '<div id="panelChats">'+(body||'<p class="panelEmpty">No chats yet.</p>')+'</div>'+
       btn('gather','import','Bring everything in','link','Bring your other assistants\' chats into Maxwell')+'</section>';
   }
@@ -88,7 +95,7 @@ const chatPanel=(()=>{
     for(const g of box.querySelectorAll('.panelGroup')){
       const rows=g.querySelector('.panelRows');
       if(q&&rows)rows.hidden=false;
-      else if(rows)rows.hidden=!picking&&folded.has(sort+':'+g.dataset.group);
+      else if(rows)rows.hidden=!picking&&shut(g.dataset.fold);
       g.hidden=!!q&&!g.querySelector('.panel-chat:not([hidden])');
       const count=g.querySelector('.panelGroupHead small');
       if(count)count.textContent=g.querySelectorAll('.panel-chat:not([hidden])').length;
@@ -140,9 +147,20 @@ const chatPanel=(()=>{
     }
     if(op==='panelPickNone'){picked.clear();return;}
     if(op==='panelDelete'){if(!picked.size)throw Error('Select the chats to delete first.');await remove();return false;}
+    if(op==='panelArchive'){
+      if(!picked.size)throw Error('Select the chats to archive first.');
+      const archived=arg!=='off',n=picked.size;
+      const next=await call('archive',{uuids:[...picked],archived});
+      picked.clear();picking=false;
+      if(archived){openArchived=false;store();}
+      chatProgress(next,{});
+      say(n+' chat'+(n===1?'':'s')+(archived?' archived':' back in your chat list'));
+      return false;
+    }
     if(op==='panelDeleteNow'){if(!picked.size)throw Error('Select the chats to delete first.');await removeNow();return false;}
     if(op==='panelTab'&&['chats','assistants'].includes(arg))tab=arg;
     else if(op==='panelSort'&&SORTS.some(s=>s[0]===arg))sort=arg;
+    else if(op==='panelFold'&&arg===ARCHIVED)openArchived=!openArchived;
     else if(op==='panelFold'){if(folded.has(arg))folded.delete(arg);else folded.add(arg);}
     store();
   }

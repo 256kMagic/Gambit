@@ -529,3 +529,25 @@ pre.codeFile code{font:inherit;white-space:inherit}
 /* Bring in → Clean up (0.86) */
 .gatherCleanup{max-height:280px;overflow:auto;padding-right:6px}
 .gatherCleanup h4{margin:8px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}
+/* 0.89: the / and @ menu over the message box, saved prompts, find in chat and Archived. */
+#compose{position:relative}
+#composerMenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:30;max-height:min(320px,45vh);overflow:auto;padding:5px;border:1px solid var(--edge);border-radius:11px;background:var(--bg);box-shadow:0 8px 28px var(--shadow),0 2px 6px var(--shadow)}
+.composerItem{display:flex;align-items:baseline;gap:10px;padding:6px 9px;border-radius:7px;cursor:pointer;min-width:0}
+.composerItem b{flex:none;font-weight:600}
+.composerItem small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.composerItem:hover{background:var(--hover)}
+.composerItem.selected{background:var(--soft);color:var(--accent)}
+.composerEmpty{margin:4px 8px;color:var(--muted);font-size:13px}
+.promptList{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto;margin:8px 0}
+.promptRow{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--line);border-radius:9px}
+.promptRow>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.promptRow small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#findBar{position:absolute;top:46px;right:18px;z-index:40;display:flex;align-items:center;gap:4px;padding:5px 6px 5px 8px;border:1px solid var(--edge);border-radius:10px;background:var(--bg);box-shadow:0 6px 22px var(--shadow)}
+#findBar input{width:220px;border:1px solid var(--line);border-radius:7px;padding:4px 8px;background:var(--well);color:var(--text);font:inherit}
+#findBar input:focus{outline:none;border-color:var(--accent)}
+#findBar.none input{border-color:var(--bad)}
+#findBar .flip svg{transform:rotate(180deg)}
+#findCount{min-width:72px;text-align:center;color:var(--muted);font-size:12px}
+::highlight(maxwell-find){background:#ffe36e;color:#000}
+::highlight(maxwell-find-current){background:#ff9b3d;color:#000}
+.panelArchived .panelGroupHead{color:var(--muted)}

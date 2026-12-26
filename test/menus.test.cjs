@@ -36,14 +36,16 @@ test('selected text, code, links and Windows paths add their own items before th
   assert.match(spec.find(i => i.key === 'search:selection').label, /water boils/);
 });
 
-test('a question offers copy, edit, send again to another assistant and compare', () => {
+test('a question offers copy, edit, send again to another assistant, compare and save as a prompt', () => {
   const spec = menus.spec({ kind: 'turn', part: 'question', index: 1 }, env);
-  assert.deepEqual(keys(spec), ['copy:message', 'edit', 'retry:codex', 'retry:claude', 'retry:grok', 'compare']);
+  assert.deepEqual(keys(spec), ['copy:message', 'edit', 'retry:codex', 'retry:claude', 'retry:grok', 'compare', 'prompt:save']);
 });
 
 test('chats, tabs, assistants and file chips have their own menus', () => {
   const chat = keys(menus.spec({ kind: 'chat', uuid: 'u', current: false, starred: true, tab: true }, env));
-  assert.deepEqual(chat, ['chat:open', 'chat:attach', 'chat:rename', 'chat:star', 'continue:codex', 'continue:claude', 'continue:grok', 'chat:export', 'chat:close', 'chat:closeOthers', 'chat:select', 'chat:delete']);
+  assert.deepEqual(chat, ['chat:open', 'chat:attach', 'chat:rename', 'chat:star', 'continue:codex', 'continue:claude', 'continue:grok', 'chat:export', 'chat:close', 'chat:closeOthers', 'chat:archive', 'chat:select', 'chat:delete']);
+  assert.equal(menus.spec({ kind: 'chat', uuid: 'u' }, env).find(i => i.key === 'chat:archive').label, 'Archive');
+  assert.equal(menus.spec({ kind: 'chat', uuid: 'u', archived: true }, env).find(i => i.key === 'chat:archive').label, 'Unarchive');
   const spec = menus.spec({ kind: 'chat', uuid: 'u', current: true, starred: true, running: true, tab: true }, env);
   assert.equal(spec.find(i => i.key === 'chat:star').label, 'Unstar');
   assert.equal(spec.find(i => i.key === 'chat:delete').enabled, false, 'a running chat cannot be deleted');

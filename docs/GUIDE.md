@@ -43,6 +43,8 @@ Choose the assistants and how far back to go, then **Bring in**. Run it again wh
 
 The panel at right has two tabs. **Chats** lists every conversation with the mark of where it came from: the assistant you started it with in Maxwell, or the assistant or website it was [brought in](#bring-everything-into-maxwell) from, with a small download badge. Click a chat to switch to it. Sort by **Recent** (Starred, Today, Last 7 days, Older), **Name**, **Source** or **Project**, fold a group by clicking its heading, and type in **Filter chats** to narrow the list by title, source, assistant or project. **Assistants** holds the assistant list and this chat's shared context (folder, notes, memory, attachments). **All chats** in the sidebar opens the Chats tab, and Maxwell remembers your tab, sort and folded groups.
 
+**Archive (0.89).** Right-click a chat → **Archive**, type **/archive** in the message box, or **Ctrl + K** → *Archive this chat* to move it out of your list into a folded **Archived** group at the end. It keeps everything and still turns up in search; **Unarchive** puts it back. **Select** → **Archive** or **Unarchive** does several at once. The chat counts leave archived chats out.
+
 **Delete many chats at once (0.87).** Choose **Select** beside the filter. Click chats to tick them, click a group heading to tick or clear every chat it shows, or **All shown** for everything the filter shows (filter by an assistant or project first to take all of those), then **Delete…**. The confirmation names the chats; running chats and chats with their own branch are kept, and chats brought in from other assistants are not brought in again. **Done** leaves Select. Right-click any chat → **Select chats…** starts with that one ticked.
 
 ### Right-click menus
@@ -53,14 +55,42 @@ Right-click almost anything for what you can do with it. Nothing is sent until y
 |---|---|
 | **A reply** | Copy it as Markdown or plain text, **Quote in message**, **Ask another assistant about this** (the chat switches to that assistant, or a new chat opens with it while this one replies), **Retry with** any assistant (a new branch of the chat with your question ready to send), **Compare assistants on this question**, **Branch from here**, **Pin to notes**, **Remember for project**, **Save reply as file…**, and **Read aloud** with the Windows voice (right-click again to stop). |
 | **Text you selected in a reply** | Copy, Quote, **Explain with** or **Check with** any assistant, **Search the web**, add it to pinned notes or project memory. |
-| **Your message** | Copy, **Edit and send again**, **Send again to** another assistant, Compare. |
+| **Your message** | Copy, **Edit and send again**, **Send again to** another assistant, Compare, **Save as a prompt…** (0.89). |
 | **A code block** | Copy, **Save code as file…** (starting in the project folder), **Explain this code**, **Review code with** any assistant. |
 | **A link or a Windows path** | Open the link in Maxwell or your default browser, copy it; show a path in File Explorer or copy it. |
-| **A chat** (tab or Chats list) | Open, **Attach to this chat**, Rename, Star, **Continue with** another assistant, Export, Close tab, **Close other tabs**, Delete. |
+| **A chat** (tab or Chats list) | Open, **Attach to this chat**, Rename, Star, **Continue with** another assistant, Export, Close tab, **Close other tabs**, **Archive** or **Unarchive**, Select chats, Delete. |
 | **An assistant** (Assistants tab) | New chat with it, Switch this chat to it, its terminal, Assistant options, **What it can do here**, its tools, connection and sign-in, usage. |
 | **An attached file** | Refresh from disk, remove. |
 
 **Attach to this chat** lets the open chat's assistant read another Maxwell chat: it adds that chat's transcript as a file snapshot (its Compact summary and the turns after it, shortened to fit the 40,000-character snapshot limit), marked as data from another conversation. Assistants cannot open other chats on their own; only the chats you attach go along, and you can remove the snapshot like any other.
+
+### Saved prompts, / commands and @ files
+
+**Saved prompts (0.89).** Text you send often, such as a review checklist, is kept under a short name. Type **/** at the start of the message box: a menu lists your saved prompts and Maxwell's commands, narrowing as you type. **↑ ↓** move, **Enter** or **Tab** picks, **Esc** closes. A saved prompt goes into the message box for you to edit; nothing is sent until you press Send. Make one with **/prompts** (or **Ctrl + K** → *Saved prompts* or *New saved prompt*), or right-click a message you sent → **Save as a prompt…**. Names use letters, numbers and dashes. Each saved prompt is also in **Ctrl + K**.
+
+| Command | What it does |
+|---|---|
+| **/new** | A new chat. |
+| **/prompts** | Add, edit or delete saved prompts. |
+| **/compare** · **/swarm** | Compare assistants, or give one message to a team. |
+| **/plan** | Plan mode on or off, for assistants that have it. |
+| **/find** | Find in this chat. |
+| **/archive** | Archive this chat. |
+| **/help** | What this assistant can do here. |
+
+**@ project files (0.89).** In a chat with a project folder, type **@** and part of a file name anywhere in the message: Maxwell lists matching files in the project (best matches first) and attaches the one you pick as a snapshot, the same as **Attach**, with `@path` left in your message so the assistant knows which file you mean. Folders such as `.git`, `node_modules`, `dist` and other hidden or generated folders are skipped, files that usually hold secrets (such as `.env` and keys) are never listed, and the same file is attached only once.
+
+### Find, zoom and the desktop
+
+**Find in chat (0.89).** **Ctrl + F** (or **/find**) opens a find bar over the conversation. Matches are highlighted as you type, with *n of m*; **Enter** goes to the next, **Shift + Enter** to the previous, **Esc** closes. Folded thinking and tool sections that hold a match open. Text you selected first is searched for. To search every chat, use **Ctrl + K**.
+
+**Zoom.** **Ctrl + plus** and **Ctrl + minus** make everything larger or smaller (50% to 200%), **Ctrl + 0** goes back to 100%, and so does **Ctrl + mouse wheel**. Maxwell remembers the zoom.
+
+**Keep Maxwell running.** In **Settings**:
+
+- **Keep Maxwell running in the notification area when you close the window**: closing hides the window, and replies, [scheduled tasks](#scheduled-tasks) and [Telegram](#approve-from-telegram) keep running. Click the Maxwell icon in the notification area to open it again, or right-click it for **New chat** and **Quit Maxwell**. Updates still close and reopen Maxwell.
+- **Start Maxwell in the notification area when you sign in to Windows** (installed copy only).
+- **Ctrl + Alt + M opens Maxwell on a new message from any app** (on by default). If another app already uses that shortcut, Settings says so and Maxwell leaves it alone.
 
 ### Spelling and Rewrite selection
 

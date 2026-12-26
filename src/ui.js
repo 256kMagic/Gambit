@@ -270,7 +270,7 @@ function chatHistory(){
     btn('openProjectQuick',p.pinned?'pin':p.web?'globe':'folder','<span class="ell">'+esc(p.name)+'</span>',
       'quickProject','Open project · '+p.name,p.key)).join(''):'';
   replaceChoices($('#chats'),marks()+shortcuts+'<div class="eyebrow">Conversations</div>'+
-    btn('showChats','chat','All chats <small>'+state.list.length+'</small>','showChats','Show your chats in the right panel'));
+    btn('showChats','chat','All chats <small>'+state.list.filter(t=>!t.archived).length+'</small>','showChats','Show your chats in the right panel'));
 }
 // The sidebar shows the everyday places. The rest sit behind More, which
 // stays open or closed as you left it, and Ctrl K finds every one of them.
@@ -1133,6 +1133,10 @@ function preferences() {
     <p id="ocrLanguageNote">OCR always reads English. A second language downloads its model once, the first time OCR uses it.</p>
     <p id="voiceModelNote">Both recognize speech on this PC and never save audio. Moonshine downloads its model once, the first time you use voice with it.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
+    <label class="toggle"><input id="trayMode" type="checkbox" ${p.trayMode===true?'checked':''}> Keep Maxwell running in the notification area when you close the window</label>
+    <label class="toggle"><input id="startWithWindows" type="checkbox" ${p.startWithWindows===true?'checked':''}> Start Maxwell in the notification area when you sign in to Windows</label>
+    <label class="toggle"><input id="quickKey" type="checkbox" ${p.quickKey!==false?'checked':''}> Ctrl + Alt + M opens Maxwell on a new message from any app</label>
+    <p id="desktopNote">In the notification area, replies, schedules and Telegram keep running after you close the window. Right-click the Maxwell icon there to quit. Zoom is <span id="zoomNow">${Math.round((p.zoom||1)*100)}%</span>: Ctrl + plus, Ctrl + minus, Ctrl + 0 to reset, or Ctrl + mouse wheel.</p>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
     <label class="toggle"><input id="toolBridge" type="checkbox" ${p.toolBridge!==false?'checked':''}> Give Codex and Claude Code reviewed tools directly (up to 50 calls per reply, no restarts)</label>
     <label>Open links in<select id="linkTarget"><option value="ask" ${(p.linkTarget||'ask')==='ask'?'selected':''}>Ask each time</option><option value="gambit" ${(p.linkTarget||'ask')==='gambit'?'selected':''}>The Maxwell viewer</option><option value="browser" ${(p.linkTarget||'ask')==='browser'?'selected':''}>My default browser</option></select></label>
@@ -1143,6 +1147,13 @@ function preferences() {
   $('#theme').oninput=$('#theme').onchange=e=>sampleTheme(e.target.value);
   voiceModelNote();
   ocrLanguageOptions();
+  desktopNote();
+}
+// Settings (0.89): say when another app already uses Ctrl + Alt + M.
+async function desktopNote(){
+  const d=await call('desktopStatus').catch(()=>null), note=$('#desktopNote');
+  if(!d||!note)return;
+  if(d.quickKeyTaken&&!$('#quickKeyTaken'))note.insertAdjacentHTML('beforeend',' <b id="quickKeyTaken">Another app is using Ctrl + Alt + M, so the shortcut is off until that app lets it go.</b>');
 }
 // OCR languages in Settings (0.73): fill the list, show what is downloaded.
 async function ocrLanguageOptions(remove){
@@ -1373,8 +1384,8 @@ async function act(op,arg='') {
     'diffRevert','diffCommit','manual','readerBuild','retryContext','chatOnly','checkFix','pickModel','pickEffort'];
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
-    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','gatherCleanAll','gatherCleanNone','gatherClean','gatherCleanBack','gatherCleanupNow','panelTab','panelSort','panelFold','panelPick','panelPickOne','panelPickGroup','panelPickAll','panelPickNone','panelDelete','panelDeleteNow','showChats','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory'];
+    'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','gatherCleanAll','gatherCleanNone','gatherClean','gatherCleanBack','gatherCleanupNow','panelTab','panelSort','panelFold','panelPick','panelPickOne','panelPickGroup','panelPickAll','panelPickNone','panelDelete','panelDeleteNow','panelArchive','showChats','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory','prompts','promptNew','promptEdit','promptSave','promptDelete','promptFrom','promptUse','archiveChat','unarchiveChat','find','zoomIn','zoomOut','zoomReset'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(swarmHere()&&[...waits,'send','confirm','queueSend','interrupt','retry'].includes(op))throw Error('This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
@@ -1455,6 +1466,19 @@ async function act(op,arg='') {
       await call('copy',p.prompt);say('Copied to the clipboard'+(p.skipped||p.compacted?' with excerpts':''));break;
     }
     case 'new':case 'newTab': return change('new',{},true);
+    // 0.89: saved prompts, archive, find and zoom.
+    case 'prompts':case 'promptNew':case 'promptEdit':case 'promptSave':case 'promptDelete':case 'promptFrom':case 'promptUse': return composerMenu.act(op,arg);
+    case 'archiveChat':case 'unarchiveChat':{
+      const uuid=arg||c.uuid, row=state.list.find(t=>t.uuid===uuid), archived=op==='archiveChat';
+      draw(await call('archive',{uuids:[uuid],archived}));
+      if(archived&&openTabs.includes(uuid)&&uuid!==state.chat.uuid){openTabs=openTabs.filter(u=>u!==uuid);chatTabs(true);}
+      return say((row?'“'+row.title+'”':'The chat')+(archived?' archived. Find it under Archived in All chats.':' is back in your chat list.'));
+    }
+    case 'find': return findBar.open();
+    case 'zoomIn':case 'zoomOut':case 'zoomReset':{
+      const v=await call('zoom',op==='zoomIn'?1:op==='zoomOut'?-1:0);
+      return say('Zoom '+v+'%');
+    }
     case 'closeTab':return closeTab(arg);
     case 'chatList':return chatList();
     case 'open':
@@ -1500,7 +1524,7 @@ async function act(op,arg='') {
     }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,spellcheck:$('#spellcheck').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,spellcheck:$('#spellcheck').checked,trayMode:$('#trayMode').checked,startWithWindows:$('#startWithWindows').checked,quickKey:$('#quickKey').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
@@ -1542,7 +1566,7 @@ async function act(op,arg='') {
       return swarmAction('swarm',goal?{goal}:undefined);
     }
     case 'liveChecks':case 'liveCheck':case 'liveChecksCopy':case 'liveCheckRun':case 'liveChecksAll': return liveChecksUI.act(op,arg);
-    case 'panelTab':case 'panelSort':case 'panelFold':case 'panelPick':case 'panelPickOne':case 'panelPickGroup':case 'panelPickAll':case 'panelPickNone':case 'panelDelete':case 'panelDeleteNow':
+    case 'panelTab':case 'panelSort':case 'panelFold':case 'panelPick':case 'panelPickOne':case 'panelPickGroup':case 'panelPickAll':case 'panelPickNone':case 'panelDelete':case 'panelDeleteNow':case 'panelArchive':
       if(await chatPanel.act(op,arg)===false)return;
       return inspector();
     case 'gather':case 'gatherScan':case 'gatherGo':case 'gatherImports':case 'gatherShortcuts':case 'gatherShortcutsNow':case 'gatherRestore':case 'gatherCleanAll':case 'gatherCleanNone':case 'gatherClean':case 'gatherCleanBack':case 'gatherCleanupNow': return gatherUI.act(op,arg);
@@ -1741,7 +1765,7 @@ function menuTarget(target){
   const chatButton=target.closest('button[data-do="open"][data-arg]');
   if(chatButton&&!selected){
     const uuid=chatButton.dataset.arg,row=state.list.find(t=>t.uuid===uuid);
-    if(row)return {kind:'chat',uuid,tab:!!chatButton.closest('.chat-tab'),current:uuid===state.chat.uuid,starred:!!row.starred,running:!!row.running};
+    if(row)return {kind:'chat',uuid,tab:!!chatButton.closest('.chat-tab'),current:uuid===state.chat.uuid,starred:!!row.starred,archived:!!row.archived,running:!!row.running};
   }
   const agent=target.closest('.provider-block button[data-do="switch"][data-arg]');
   if(agent&&all.includes(agent.dataset.arg))return {kind:'assistant',id:agent.dataset.arg,cli:agents.includes(agent.dataset.arg)};
@@ -1819,6 +1843,7 @@ async function menuDo(key,ctx){
       const text={selection:sel,code:ctx.code,link:ctx.link,path:ctx.path,reply:ctx.reply,plain:ctx.plain,message:ctx.question||ctx.plain,notice:ctx.text,text:ctx.text}[arg];
       return text&&copy(text,arg==='reply'?'Reply copied':'Copied');
     }
+    case 'prompt':return composerMenu.act('promptFrom',ctx.question||ctx.plain);
     case 'quote':return addToBox(menus.quote(arg==='selection'?sel:ctx.reply,4000)+'\n\n');
     case 'ask':return askWith(arg,p.ask(metalabel(state.chat.id),sel||ctx.reply));
     case 'explain':return arg==='code'?askWith(state.chat.id,p.explainCode(ctx.code)):askWith(arg,p.explain(sel));
@@ -1848,6 +1873,7 @@ async function menuDo(key,ctx){
         return chatTabs(true);
       }
       if(arg==='select'){await chatPanel.act('panelPick',ctx.uuid);return act('showChats');}
+      if(arg==='archive')return act(ctx.archived?'unarchiveChat':'archiveChat',ctx.uuid);
       if(!await openFirst())return;
       return invoke({rename:'menu',star:'star',export:'export',delete:'delete'}[arg]);
     case 'agent':{
@@ -1954,6 +1980,7 @@ document.addEventListener('keydown',e=>{
       return;
     }
   }
+  if(e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();findBar.open();return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='p'){e.preventDefault();invoke('projects');return;}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='b'){e.preventDefault();invoke('sites');return;}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();invoke('extensions');return;}
@@ -2040,6 +2067,13 @@ window.relay.onEvent((key,value)=>{
     if(el)el.textContent=text;else if(updateBusy)say(text);
     return;
   }
+  // The global shortcut or the notification area's New chat (0.89).
+  if(key==='quickAsk'&&state){
+    const c=state.chat;
+    Promise.resolve(c.turns.length||c.pending?invoke('new'):null).then(()=>box.focus());
+    return;
+  }
+  if(key==='zoom'){say('Zoom '+value+'%');const z=document.getElementById('zoomNow');if(z)z.textContent=value+'%';return;}
   if(key==='openChat'&&state){if(value?.uuid&&value.uuid!==state.chat.uuid)invoke('open',value.uuid);return;}
   if(key==='colabIdle'&&state){say('Colab: no cell has run for '+value.minutes+' minutes. Release the runtime in Colab if you are done.');return;}
   if(key==='colabIdleOpen'&&state){colabUI.panel();return;}
