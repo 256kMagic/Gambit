@@ -167,6 +167,20 @@ async function decide(params, cwd, approve, policy = { reads: true, edits: true,
 }
 
 const id2 = update => String(update?.toolCallId ?? '');
+// PDFs sent as documents (0.90): up to 5 and 32 MB, checked as for the API assistants.
+function validDocuments(list) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 5) throw Error('Send up to 5 PDFs as documents at a time.');
+  let total = 0;
+  return list.map(d => {
+    if (!d || typeof d.name !== 'string' || !/\.pdf$/i.test(d.name) || d.name.length > 255 || /[\x00-\x1f]/.test(d.name) ||
+        d.mime !== 'application/pdf' || typeof d.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(d.data) || !d.data.startsWith('JVBERi')) throw Error('A PDF could not be prepared. Attach it again.');
+    total += d.data.length * 3 / 4;
+    if (total > 32 * 1024 * 1024) throw Error('PDFs over 32 MB in total cannot be sent as documents. Turn the option off to send their text.');
+    const uri = typeof d.path === 'string' && path.isAbsolute(d.path) ? require('node:url').pathToFileURL(d.path).href : 'file:///' + encodeURIComponent(d.name);
+    return { data: d.data, uri };
+  });
+}
 async function runAcp(options) {
   const cli = require('./cli.cjs');
   const { findCli, tokens, activityLog, failure, terminate, checkSession } = cli._internal;
@@ -180,6 +194,7 @@ async function runAcp(options) {
   // Per-command review passes approveCommand; a picture reply without it passes the access policy.
   if (typeof approveCommand !== 'function' && !policy) throw Error('Command review is not ready.');
   const images = require('./images.cjs').validRequestImages(options.images);
+  const documents = validDocuments(options.documents);
   checkSession(session, id);
   const choice = cli.cliModelArgs(id, model, effort);
   const modelId = choice[0] === '--model' ? choice[1] : '';
@@ -191,7 +206,7 @@ async function runAcp(options) {
   signal?.throwIfAborted();
   const child = childProcess.spawn(found.path, ['acp'], { cwd, shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
   const log = activityLog(cwd);
-  let text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false, thought = '', block = '';
+  let context, text = '', stderr = '', waiting = 0, sessionId = '', usage, idleTimer, ceiling, settled = false, thought = '', block = '';
   const seen = new Map(), asked = new Set();
   // Thought chunks of one message share a messageId; a new one starts a new paragraph.
   const think = (chunk, messageId) => {
@@ -229,7 +244,8 @@ async function runAcp(options) {
         if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text' && typeof u.content.text === 'string') {
           text += u.content.text;
           onDelta?.(u.content.text);
-        } else if (u.sessionUpdate === 'agent_thought_chunk') { onStatus?.('Thinking'); if (u.content?.type === 'text') think(u.content.text, u.messageId); }
+        } else if (u.sessionUpdate === 'usage_update') { context = require('./context-meter.cjs').valid({ used: u.used, size: u.size }) || context; }
+        else if (u.sessionUpdate === 'agent_thought_chunk') { onStatus?.('Thinking'); if (u.content?.type === 'text') think(u.content.text, u.messageId); }
         else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
           const id = String(u.toolCallId || '');
           const call = { ...seen.get(id), ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) };
@@ -318,6 +334,8 @@ async function runAcp(options) {
       signal?.throwIfAborted();
       const result = await rpc.request('session/prompt', { sessionId, prompt: [
         ...images.map(({ mime, data }) => ({ type: 'image', mimeType: mime, data })),
+        // PDFs (0.90): the file itself, which Antigravity and OpenCode both read (checked live).
+        ...documents.map(d => ({ type: 'resource', resource: { uri: d.uri, mimeType: 'application/pdf', blob: d.data } })),
         { type: 'text', text: preamble(policy, typeof approveCommand === 'function', extras) + prompt }] });
       const u = result.usage || {};
       usage = tokens(id, { input_tokens: u.inputTokens, output_tokens: u.outputTokens, cached_input_tokens: u.cachedReadTokens });
@@ -333,7 +351,7 @@ async function runAcp(options) {
       if (declined.length && text.trim()) reply += '\n\n*Maxwell note: you declined ' + (declined.length === 1 ? 'one command' : declined.length + ' commands') + ', so anything that depended on ' + (declined.length === 1 ? 'it' : 'them') + ' was not checked.*';
       if (reply !== text) onDelta?.(reply.slice(text.length));
       const shown = thought.trim().slice(0, 40000);
-      finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }), ...(shown && { reasoning: shown }) });
+      finish(null, { text: reply, ...(usage && { usage }), ...(modelId && { model: modelId }), ...(session && { session: sessionId }), ...(shown && { reasoning: shown }), ...(context && { context }) });
     })().catch(error => finish(signal?.aborted ? new DOMException('Stopped.', 'AbortError') : error));
   });
 }

@@ -6,7 +6,7 @@
 const paletteUI=(()=>{
   let items=[], index=0, ticket=0, found=[];
   const ACTIONS=[
-    ['new','plus','New chat','start conversation'],['files','folder','Open files','viewer read document pdf word excel'],
+    ['new','plus','New chat','start conversation'],['newTemporary','clock','New temporary chat','incognito private not saved throwaway ctrl shift n'],['shortcuts','info','Keyboard shortcuts','keys hotkeys help ctrl /'],['files','folder','Open files','viewer read document pdf word excel'],
     ['projects','folders','Projects','library brief'],['compareNew','compare','Compare assistants','branches side by side'],
     ['swarm','swarm','Swarm','team parallel workers'],['swarm','swarm','Swarm · Ask the room','team parallel compare answers','ask'],
     ['swarm','swarm','Swarm · Code on branches','team parallel git worktree coding','code'],['swarm','swarm','Swarm · Build + Review','team build reviewer','review'],
@@ -22,7 +22,8 @@ const paletteUI=(()=>{
     ['search','search','Search messages','find text in chats'],['voice','mic','Voice input','dictation speech microphone talk speak'],
     ['find','search','Find in this chat','ctrl f search text conversation highlight'],['prompts','note','Saved prompts','slash commands templates snippets reuse'],
     ['promptNew','plus','New saved prompt','slash command template snippet'],['zoomIn','plus','Zoom in','bigger larger text size ctrl plus'],
-    ['zoomOut','search','Zoom out','smaller text size ctrl minus'],['zoomReset','search','Reset zoom','100% actual size ctrl 0']];
+    ['zoomOut','search','Zoom out','smaller text size ctrl minus'],['zoomReset','search','Reset zoom','100% actual size ctrl 0'],
+    ['quit','close','Quit Maxwell','exit close stop tray notification area ctrl q']];
   const CHAT_ACTIONS=c=>[
     ...(c.folder?[['worktree','branch','Work on a branch','git worktree merge'],['edits','shield','Change access','permissions read edit full check']]:[]),
     ...(c.folder?[['memory','book','Project memory','remember notes facts conventions folder']]:[]),
@@ -34,6 +35,7 @@ const paletteUI=(()=>{
     ...(c.id==='codex'&&c.folder?[['codexReview','eye','Codex review','review changes diff commit branch findings']]:[]),
     ...(c.id==='codex'&&c.folder?[['cloudChanges','import','Bring Codex Cloud changes here','cloud task diff apply pull changes']]:[]),
     ...(c.id==='claude'?[['claudeCloud','up','Claude cloud session','cloud remote send environment teleport']]:[]),
+    ...(c.temporary?[['keepChat','check','Keep this temporary chat','save temporary']]:[]),
     c.archived?['unarchiveChat','box','Unarchive this chat','restore chat list','{uuid}']:['archiveChat','box','Archive this chat','hide move out of list','{uuid}'],
     ['folder','folder','Choose project folder','link folder'],['preview','eye','Preview handoff','context tokens'],
     ...(c.turns.length>=4?[['compactChat','sync','Summarize earlier turns','compact summary','{uuid}']]:[]),
@@ -45,13 +47,13 @@ const paletteUI=(()=>{
     ['contextCap','Handoff context limit','characters'],['notifications','Notifications','windows toast'],
     ['checkpoints','Undo snapshots','review undo'],['nativeSessions','Continue assistant sessions','resume cache'],
     ['reviewCommands','Project command reviews','approve commands'],
-    ['trayMode','Keep running in the notification area','tray background close minimize system'],['startWithWindows','Start with Windows','startup login boot sign in'],
+    ['closeToTray','Keep running in the notification area','tray background close minimize system quit exit'],['startWithWindows','Start with Windows','startup login boot sign in'],
     ['quickKey','Global shortcut Ctrl + Alt + M','hotkey quick ask anywhere']];
   function all(){
     const c=state.chat,list=[];
     for(const [op,ico,label,words,arg] of [...ACTIONS,...CHAT_ACTIONS(c)])list.push({group:'Actions',ico,label,words,op,arg:arg==='{uuid}'?c.uuid:arg||''});
     for(const p of state.prompts||[])list.push({group:'Saved prompts',ico:'note',label:'/'+p.name,words:'prompt '+p.text.slice(0,200),op:'promptUse',arg:p.id,hint:'Insert in the message box'});
-    for(const t of state.list.slice().sort((a,b)=>b.updated-a.updated))
+    for(const t of state.list.filter(t=>!t.temporary).sort((a,b)=>b.updated-a.updated))
       list.push({group:'Chats',ico:t.running?'sync':t.archived?'box':'chat',label:t.title,words:metalabel(t.id)+(t.archived?' archived':''),op:'open',arg:t.uuid,hint:metalabel(t.id)+(t.archived?' · archived':'')+(t.running?' · working':t.unread?' · new reply':'')});
     for(const id of assistantList())if(id!==c.id)
       list.push({group:'Assistants',ico:'hand',label:(state.running?'New chat with ':'Switch to ')+metalabel(id),words:'assistant provider '+id,op:'switch',arg:id});

@@ -14,10 +14,13 @@ app.setName('Maxwell');
 // Setup gives the Start menu shortcut the same ID, so notifications say Maxwell.
 app.setAppUserModelId('Maxwell.Desktop');
 app.setPath('userData', folders.profileDir(app.getPath('appData')));
+let mainHost = null;
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   require('./crash-log.cjs').install({ app, dir: app.getPath('userData'), version: require('../package.json').version, dialog });
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    // A taskbar jump list task (0.90) opens a new chat in the running Maxwell.
+    if (mainHost?.desktop?.launch(argv)) return;
     const w = BrowserWindow.getAllWindows()[0];
     if (w?.isMinimized()) w.restore();
     w?.show();
@@ -52,6 +55,8 @@ else {
     } catch { /* A check record must never stop Maxwell opening. */ }
     // Started by Windows at sign-in (0.89): wait in the notification area.
     const win = await createWindow(host, true, { hidden: require('./desktop-shell.cjs').startHidden(process.argv, host.db.prefs) });
+    mainHost = host;
+    host.desktop?.launch(process.argv);
     if (host.recovered) {
       const { backup, damaged } = host.recovered;
       dialog.showMessageBox(win, { type:'warning', title:'Maxwell', buttons:['OK'], noLink:true,

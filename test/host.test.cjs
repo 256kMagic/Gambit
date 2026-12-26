@@ -1112,3 +1112,61 @@ test('a branch forks Antigravity and OpenCode sessions too, and every coding ass
   await send('Fourth');
   assert.equal(calls.at(-1).reasoning, undefined);
 });
+
+test('a temporary chat is not listed or searched, goes when you leave it, and Keep this chat keeps it (0.90)', async t => {
+  const { cmd, send, host } = fixture(t);
+  await cmd('scan');
+  const first = (await cmd('view')).chat.uuid;
+  let v = await cmd('new', { temporary: true });
+  const temp = v.chat.uuid;
+  assert.equal(v.chat.temporary, true);
+  assert.equal(v.chat.title, 'Temporary chat');
+  assert.equal(v.list.find(x => x.uuid === temp).temporary, true);
+  await send('Secret zebra plan');
+  assert.deepEqual((await cmd('search', { text: 'zebra' })).filter(r => r.uuid === temp), [], 'never searched');
+  v = await cmd('open', { uuid: first });
+  assert.equal(v.list.some(x => x.uuid === temp), false, 'gone once you leave it');
+  // Kept: an ordinary chat named after its first message.
+  v = await cmd('new', { temporary: true });
+  await send('Plan the garden');
+  v = await cmd('keepChat');
+  assert.equal(v.chat.temporary, undefined);
+  assert.equal(v.chat.title, 'Plan the garden');
+  const kept = v.chat.uuid;
+  v = await cmd('open', { uuid: first });
+  assert.ok(v.list.some(x => x.uuid === kept));
+  // A temporary chat that is still replying stays until it finishes and you leave again.
+  v = await cmd('new', { temporary: true });
+  const busy = v.chat.uuid;
+  host.busy = uuid => uuid === busy;
+  v = await cmd('open', { uuid: first });
+  assert.ok(v.list.some(x => x.uuid === busy));
+  host.busy = () => false;
+  v = await cmd('open', { uuid: kept });
+  assert.equal(v.list.some(x => x.uuid === busy), false);
+});
+
+test('PDFs go to OpenCode and Antigravity as documents, and a reply\'s context numbers are kept (0.90)', async t => {
+  const { cmd, preview, send, calls, backend, host, file } = fixture(t);
+  host.cli.discover = async () => ({ codex: { available: true }, claude: { available: true }, opencode: { available: true }, antigravity: { available: true } });
+  await cmd('scan');
+  await cmd('folder');
+  await cmd('switch', { id: 'opencode' });
+  const chat = host.db.threads.find(x => x.uuid === host.db.active);
+  const pdf = file('report.pdf', '%PDF-1.7\nfixture\n%%EOF\n');
+  chat.files.push({ name: 'report.pdf', text: 'EXTRACTED TEXT', sourcePath: pdf, uuid: 'f1', at: Date.now() });
+  await cmd('prefs', { ...host.db.prefs, pdfDocuments: true });
+  const packet = await preview('Summarize');
+  assert.deepEqual(packet.documents, [{ name: 'report.pdf', size: fs.statSync(pdf).size }]);
+  backend.reply = async () => ({ text: 'Read it.', usage: { input: 3, output: 2 }, context: { used: 14392, size: 1048576 } });
+  const v = await send('Summarize');
+  assert.equal(calls.at(-1).documents[0].data, fs.readFileSync(pdf).toString('base64'));
+  assert.equal(calls.at(-1).documents[0].path, path.resolve(pdf));
+  assert.deepEqual(v.chat.turns.at(-1).context, { used: 14392, size: 1048576 });
+  await cmd('switch', { id: 'antigravity' });
+  assert.equal((await preview('Again')).documents.length, 1);
+  await cmd('switch', { id: 'codex' });
+  assert.equal((await preview('Again')).documents, undefined, 'Codex reads the extracted text');
+  backend.reply = async () => ({ text: 'ok', usage: { input: 1, output: 1 }, context: { used: 'lots', size: 5 } });
+  assert.equal((await send('More')).chat.turns.at(-1).context, undefined);
+});

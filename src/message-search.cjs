@@ -21,6 +21,8 @@ function sync(db) {
   if (!store) indexes.set(db, store = fuzzy.store(['title', 'text'], { title: 2 }));
   const live = new Set();
   for (const t of db.threads) {
+    // Temporary chats (0.90) are never searchable.
+    if (t.temporary) continue;
     live.add(t.uuid);
     store.put(t.uuid, signature(t), () => [
       { id: t.uuid + '/title', uuid: t.uuid, index: -1, kind: 'title', title: t.title, text: '' },
@@ -49,7 +51,7 @@ function memoryChat(db, key) {
 function search(db, text) {
   const query = String(text || '').trim().slice(0, 200).toLowerCase();
   // An empty box lists chats, as before 0.49.
-  if (!query) return db.threads.slice(0, LIMIT).map(t => ({ uuid: t.uuid, title: t.title, index: -1, kind: 'title', snippet: '' }));
+  if (!query) return db.threads.filter(t => !t.temporary).slice(0, LIMIT).map(t => ({ uuid: t.uuid, title: t.title, index: -1, kind: 'title', snippet: '' }));
   const results = [], seen = new Set();
   const byUuid = new Map(db.threads.map(t => [t.uuid, t]));
   for (const hit of sync(db).search(query)) {
@@ -71,7 +73,7 @@ function search(db, text) {
   }
   // Substring matches the index misses, such as part of a word ("ctor" in "vector").
   for (const t of db.threads) {
-    if (seen.has(t.uuid)) continue;
+    if (seen.has(t.uuid) || t.temporary) continue;
     const match = value => String(value || '').toLowerCase().indexOf(query);
     const index = t.turns.findLastIndex(m => match(m.question) >= 0 || match(m.answer) >= 0);
     let snip = '', kind = 'title';

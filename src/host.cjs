@@ -273,6 +273,14 @@ class Host {
   async refresh() {
     const logs = this.db.prefs.readLogs ? await this.readMeters() : {};
     const meters = this.db.prefs.readLogs ? logs : {};
+    // OpenCode's own totals (0.90), at most every 5 minutes.
+    const oc = this.clis?.opencode;
+    if (this.db.prefs.readLogs && oc?.available && oc.path) {
+      if (!this.opencodeStats || this.opencodeStats.at < Date.now() - 300000) {
+        this.opencodeStats = { at: Date.now(), meter: await require('./meters.cjs').opencodeMeter(oc.path).catch(() => null) };
+      }
+      if (this.opencodeStats.meter && !meters.opencode) meters.opencode = this.opencodeStats.meter;
+    }
     for (const [id, m] of Object.entries(this.live)) {
       if (m.observedAt > Date.now() - 3600000 && (!meters[id]?.windows?.length || meters[id].observedAt < m.observedAt)) meters[id] = m;
     }
@@ -363,7 +371,7 @@ class Host {
     const active=this.db.active, job=this.jobs.get(active);
     const { origin } = require('./gather.cjs');
     const list = threads.map(t => { const { uuid, title, updated, id, starred, unread, failure, folder } = t, from = origin(t); return {
-      uuid, title, updated, id, starred, unread:!!unread && uuid!==active, failed:!!failure, ...(t.archived && { archived:true }),
+      uuid, title, updated, id, starred, unread:!!unread && uuid!==active, failed:!!failure, ...(t.archived && { archived:true }), ...(t.temporary && { temporary:true }),
       // Where it came from and its project folder, for the Chats panel (0.84).
       source: from?.source || '', mark: from?.mark || id, place: folder ? path.basename(folder) : '',
       running:this.busy(uuid), needsReview:!!this.extensions.reviewFor?.(uuid)
@@ -509,9 +517,10 @@ class Host {
   }
   // Where an agent works for this chat: its own branch folder when it has one.
   workFolder(chat){return chat.folder&&chat.worktree?chat.worktree.folder:chat.folder||'';}
-  // Attached PDFs that go to OpenAI or Claude as documents (Settings, 0.55): up to 5 and 32 MB.
+  // Attached PDFs that go as documents (Settings, 0.55): up to 5 and 32 MB. OpenAI and Claude over
+  // their APIs; since 0.90 Antigravity and OpenCode too, as ACP embedded resources (checked live).
   pdfDocuments(chat,tool='',contextOnly=false){
-    if(this.db.prefs.pdfDocuments!==true||!['openai','anthropic'].includes(chat.id)||contextOnly||tool==='imageGeneration')return [];
+    if(this.db.prefs.pdfDocuments!==true||!['openai','anthropic','antigravity','opencode'].includes(chat.id)||contextOnly||tool==='imageGeneration')return [];
     const out=[];let total=0;
     for(const f of chat.files||[]){
       if(out.length>=5||typeof f.sourcePath!=='string'||!/\.pdf$/i.test(f.sourcePath))continue;
@@ -528,7 +537,7 @@ class Host {
     return list.map(d=>{
       const bytes=fs.readFileSync(d.path);
       check(bytes.length===d.size&&bytes.subarray(0,5).toString('latin1')==='%PDF-','An attached file is not a readable PDF. Turn off sending PDFs as documents, or attach it again.');
-      return {name:d.name,mime:'application/pdf',data:bytes.toString('base64')};
+      return {name:d.name,mime:'application/pdf',data:bytes.toString('base64'),path:d.path};
     });
   }
   agentCwd(chat,contextOnly){
@@ -627,7 +636,7 @@ class Host {
         // 0.55: reasoning summaries (Settings), since 0.85 Codex and Claude Code, and since 0.88 every coding assistant
         // (Grok Build, and Antigravity and OpenCode over ACP); PDFs as documents for API assistants only.
         ...(this.db.prefs.showReasoning===true && {reasoning:true}),
-        ...(!agent && p.documents?.length && {documents:this.readDocuments(chat,tool,contextOnly,p.documents)}),
+        ...((!agent||id==='antigravity'||id==='opencode') && p.documents?.length && {documents:this.readDocuments(chat,tool,contextOnly,p.documents)}),
         ...(agent && p.native && {session:p.native.resume?{mode:'resume',id:p.native.resume,...(p.native.fork&&{fork:true})}:{mode:'new',...(id==='claude'&&{id:randomUUID()})}}),
         signal: controller.signal, onDelta: text => progress('delta',text), onStatus: s => progress('status',s) };
       let toolbox;
@@ -1040,7 +1049,7 @@ class Host {
     // keep working. Settings also work during a swarm, plan or media job.
     const waits=['switch','selection','delete','folder','attachChat','chatFolderAdd','chatFolderRemove','edits','agentOptions','compactChat','compactClear','checkpointRevert','checkpointCommit','readerSnapshot','checkChat',
       'projectUse','projectRoot','projectDetach','projectCreate','manual'];
-    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs','promptSave','promptDelete','archive'];
+    const appWide=['prefs','theme','telegramSettings','spendSettings','scheduleSave','scheduleDelete','inbox','inboxRead','sharedApprove','linkTarget','draft','queue','queueClear','interrupt','projectMemory','projectMemorySave','swarmPrefs','promptSave','promptDelete','archive','keepChat'];
     check(!this.lock && (!this.exclusive||appWide.includes(op)), 'Finish or stop the current request first. Settings and themes still work.');
     check(!(waits.includes(op)&&this.jobs.has(chat.uuid)), 'Finish or stop this reply first. Everything else works while it runs.');
     check(!(waits.includes(op)&&this.swarming?.chat===chat.uuid), 'This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
@@ -1426,8 +1435,8 @@ class Host {
               db.prefs.localContext=data.localContext;
             }
             if(typeof data.notifications==='boolean')db.prefs.notifications=data.notifications;
-            // The desktop (0.89): the notification area, starting with Windows, the global shortcut and zoom.
-            for(const key of ['trayMode','startWithWindows','quickKey'])if(typeof data[key]==='boolean')db.prefs[key]=data[key];
+            // The desktop (0.89; closeToTray 0.90): the notification area, starting with Windows, the global shortcut and zoom.
+            for(const key of ['closeToTray','startWithWindows','quickKey'])if(typeof data[key]==='boolean')db.prefs[key]=data[key];
             if(data.zoom!==undefined){
               check(typeof data.zoom==='number'&&data.zoom>=0.5&&data.zoom<=2,'Choose a zoom from 50% to 200%.');
               db.prefs.zoom=Math.round(data.zoom*100)/100;
@@ -1463,6 +1472,8 @@ class Host {
           }
           case 'new': {
             const fresh = thread(id||chat.id);
+            // A temporary chat (0.90) is removed when you leave it, and never searched or listed.
+            if (data.temporary === true) { fresh.temporary = true; fresh.title = 'Temporary chat'; }
             if(chat.projectDir||workspace.access(this).projectAccessDefault!==null){
               fresh.folder=chat.folder;
               if(chat.projectDir)fresh.projectDir=chat.projectDir;
@@ -1482,6 +1493,8 @@ class Host {
             break;
           case 'rename': chat.title = field(text,120).trim() || 'New chat'; break;
           case 'star': chat.starred = !chat.starred; break;
+          // Keep a temporary chat (0.90): it becomes an ordinary one.
+          case 'keepChat': delete chat.temporary; if (chat.title === 'Temporary chat' && chat.turns.length) chat.title = field(chat.turns[0].question, 60).trim() || 'New chat'; break;
           case 'delete':
             check(!chat.worktree,'This chat has its own branch. Merge, keep or discard the branch before deleting the chat.');
             db.threads = db.threads.filter(t => t.uuid !== chat.uuid);
@@ -1605,6 +1618,8 @@ class Host {
           const selected=current(db);
           this.rememberModel(selected);
           delete selected.unread;
+          // Leaving a temporary chat removes it, once nothing runs in it.
+          db.threads = db.threads.filter(t => !t.temporary || t.uuid === db.active || this.busy(t.uuid));
         }
         this.save();
       } catch (error) {

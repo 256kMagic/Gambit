@@ -6,7 +6,7 @@
 // Saved prompts are managed here too (Ctrl + K → Saved prompts, or /prompts).
 const composerMenu=(()=>{
   const COMMANDS=[
-    ['new','New chat','Start a new chat'],['prompts','Saved prompts','Add, edit or delete your saved prompts'],
+    ['new','New chat','Start a new chat'],['temp','Temporary chat','A chat that is deleted when you leave it'],['prompts','Saved prompts','Add, edit or delete your saved prompts'],
     ['compare','Compare assistants','Ask several assistants the same question'],['swarm','Swarm','Give one message to a team'],
     ['plan','Plan mode','Turn Plan mode on or off for this chat'],['find','Find in chat','Search this conversation · Ctrl + F'],
     ['archive','Archive this chat','Move it out of the chat list'],['help','What this assistant can do here','Features and where to find them']];
@@ -89,6 +89,7 @@ const composerMenu=(()=>{
     const c=state.chat;
     switch(it.name){
       case 'new':return invoke('new');
+      case 'temp':return invoke('newTemporary');
       case 'prompts':return manage();
       case 'compare':return invoke('compareNew');
       case 'swarm':return invoke('swarm');

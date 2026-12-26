@@ -214,7 +214,9 @@ function finish(db, chat, response, failure) {
     const { id, at, question } = pending;
     chat.turns.push({ id, at, question, answer: response.text, model: response.model || (pending.model ?? db.configs[id].model),
       effort: pending.effort ?? db.configs[id].effort ?? '', ...(pending.tool && {tool:pending.tool}), usage: response.usage,
-      ...(response.activity && { activity: response.activity }) });
+      ...(response.activity && { activity: response.activity }),
+      // How full the assistant's context is after this reply (0.90), when it says.
+      ...(require('./context-meter.cjs').valid(response.context) && { context: require('./context-meter.cjs').valid(response.context) }) });
     if (event) {
       event.state = 'ok';
       event.usage = response.usage;
@@ -253,6 +255,10 @@ function restore(db) {
   if (db.prefs.fallback !== undefined && !(Array.isArray(db.prefs.fallback) && db.prefs.fallback.length <= 3 && db.prefs.fallback.every(id => providers.includes(id)))) delete db.prefs.fallback;
   if (db.prefs.localContext !== undefined && localContext(db.prefs) !== db.prefs.localContext) delete db.prefs.localContext;
   if (db.prefs.lastVersion !== undefined && !/^\d+\.\d+\.\d+$/.test(db.prefs.lastVersion)) delete db.prefs.lastVersion;
+  // The desktop (0.89, 0.90). 0.89's opt-in trayMode gave way to closing to the tray by default.
+  delete db.prefs.trayMode;
+  for (const key of ['closeToTray', 'startWithWindows', 'quickKey', 'trayTipShown']) if (db.prefs[key] !== undefined && typeof db.prefs[key] !== 'boolean') delete db.prefs[key];
+  if (db.prefs.zoom !== undefined && !(Number.isFinite(db.prefs.zoom) && db.prefs.zoom >= 0.5 && db.prefs.zoom <= 2)) delete db.prefs.zoom;
   if (db.prefs.swarm !== undefined) { try { db.prefs.swarm = checkSwarmPrefs(db.prefs.swarm); } catch { delete db.prefs.swarm; } }
   for (const c of db.threads) {
     const n = c.native;
@@ -262,6 +268,14 @@ function restore(db) {
         typeof n.key === 'string' && Number.isInteger(n.turns) && Number.isFinite(n.at))) delete c.native;
     else if (n?.imported !== undefined && n.imported !== true) delete n.imported;
   }
+  // Context meter numbers (0.90) on each reply.
+  const meter = require('./context-meter.cjs');
+  for (const t of db.threads) for (const turn of t.turns || []) if (turn.context !== undefined) { const ok = meter.valid(turn.context); if (ok) turn.context = ok; else delete turn.context; }
+  // Temporary chats (0.90) last until you leave them, and never past a restart.
+  db.threads = db.threads.filter(t => t.temporary !== true);
+  for (const t of db.threads) delete t.temporary;
+  if (!db.threads.length) db.threads.push(thread());
+  if (!db.threads.some(t => t.uuid === db.active)) db.active = db.threads[0].uuid;
   // Archived chats (0.89) stay out of the chat list until unarchived.
   for (const c of db.threads) if (c.archived !== undefined && c.archived !== true) delete c.archived;
   // Saved prompts (0.89), inserted with /name.

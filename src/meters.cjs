@@ -148,4 +148,29 @@ async function readMeters({
   return { ...(codex && { codex }), ...(claude && { claude }) };
 }
 
-module.exports = { readMeters };
+// OpenCode (0.90): its own totals from `opencode stats --json`, today and the last 7 days,
+// including use outside Maxwell. --standalone runs a private server that exits afterwards,
+// so Maxwell never leaves OpenCode's background service running. No prompt is sent.
+const { execFile } = require('node:child_process');
+function opencodeStats(exe, days, run = execFile) {
+  return new Promise(resolve => run(exe, ['stats', '--standalone', '--days', String(days), '--cost', '--json'],
+    { shell: false, windowsHide: true, timeout: 20000, maxBuffer: 2 * 1024 * 1024, cwd: os.tmpdir() },
+    (error, stdout) => { if (error) return resolve(null); try { resolve(JSON.parse(String(stdout))); } catch { resolve(null); } }));
+}
+function opencodeLine(stats) {
+  const t = stats?.tokens, n = v => Number.isSafeInteger(v) && v >= 0 ? v : 0;
+  if (!t || typeof t !== 'object') return null;
+  const tokens = n(t.input) + n(t.output) + n(t.reasoning) + n(t.cache?.read) + n(t.cache?.write);
+  const sessions = n(stats.sessions), cost = Number.isFinite(stats.cost) && stats.cost >= 0 ? stats.cost : 0;
+  return tokens.toLocaleString('en-US') + ' tokens in ' + sessions + (sessions === 1 ? ' session' : ' sessions') + (cost ? ', $' + cost.toFixed(2) : '');
+}
+async function opencodeMeter(exe, { now = Date.now(), run } = {}) {
+  if (typeof exe !== 'string' || !path.isAbsolute(exe)) return null;
+  const [today, week] = await Promise.all([opencodeStats(exe, 0, run), opencodeStats(exe, 7, run)]);
+  const a = opencodeLine(today), b = opencodeLine(week);
+  if (!a && !b) return null;
+  return { source: 'OpenCode stats', observedAt: now, windows: [],
+    detail: [a && 'Today ' + a, b && 'last 7 days ' + b].filter(Boolean).join(' · ') + ', as OpenCode counts it on this PC (including use outside Maxwell).' };
+}
+
+module.exports = { readMeters, opencodeMeter, opencodeLine };

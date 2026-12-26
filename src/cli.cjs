@@ -887,7 +887,9 @@ function codexWindowsSandbox({ platform = process.platform, env = process.env, h
 async function runCli(options) {
   // Branch (0.88): Antigravity's print mode cannot fork, so the copy is made over ACP
   // (session/fork, no prompt) and the reply continues that copy as usual.
-  if (options.id === 'antigravity' && options.session?.fork && typeof options.approveCommand !== 'function' && !validRequestImages(options.images).length) {
+  // PDFs as documents (0.90) go to Antigravity over ACP, as embedded resources.
+  const documents = options.id === 'antigravity' && Array.isArray(options.documents) && options.documents.length > 0;
+  if (options.id === 'antigravity' && options.session?.fork && typeof options.approveCommand !== 'function' && !validRequestImages(options.images).length && !documents) {
     checkSession(options.session, 'antigravity');
     const id = await require('./acp.cjs').forkSession({ id: 'antigravity', sessionId: options.session.id, cwd: options.cwd, folders: options.folders, signal: options.signal });
     options = { ...options, session: { mode: 'resume', id } };
@@ -896,6 +898,7 @@ async function runCli(options) {
   if (options.id === 'antigravity' && typeof options.approveCommand === 'function') return require('./acp.cjs').runAcp(options);
   // OpenCode (0.68) always runs over ACP, with the chat's access and, when on, per-command review.
   if (options.id === 'opencode') return require('./acp.cjs').runAcp({ ...options, ...acpAccess(options, 'opencode') });
+  if (documents) return require('./acp.cjs').runAcp({ ...options, ...acpAccess(options) });
   const images = validRequestImages(options.images);
   if (!images.length) return runCliTurn(options, []);
   // Antigravity pictures (0.60) go over ACP with the chat's access, since print mode takes none.
@@ -949,7 +952,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
   if (bridged) args.splice(id === 'codex' ? args.length - 1 : args.length, 0, ...require('./bridge-host.cjs').cliArgs(id, bridge));
   const extraEnv = bridged && id === 'claude' ? { MCP_TOOL_TIMEOUT: String(bridge.timeout * 1000) } : id === 'grok' ? GROK_ISOLATION : undefined;
   if(formatSearch && id==='codex' && !allowEdits && !native.cloud)args.unshift('--search');
-  let text = '', streamed = '', error = '', usage, done = false;
+  let text = '', streamed = '', error = '', usage, done = false, context, lastCall = 0;
   let replyModel = id === 'antigravity' && model ? args[args.indexOf('--model') + 1] : '';
   const quota = new Map();
   let denied = '', finished = '';
@@ -1020,6 +1023,8 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
       if (id === 'claude' && e.type === 'assistant' && Array.isArray(e.message?.content)) {
         for (const block of e.message.content.slice(0, 200)) if (block?.type === 'thinking') think(block.thinking);
       }
+      // The context meter (0.90): the last top-level message's usage is what Claude holds now.
+      if (id === 'claude' && e.type === 'assistant') { const used = require('./context-meter.cjs').claudeUsed(e.message?.usage); if (used) lastCall = used; }
       if ((e.type === 'system' && e.subtype === 'init') || e.type === 'result') reportSession(e.session_id);
       // Claude can resolve an alias, remap an older ID or change models
       // mid-turn. Preserve the main assistant's actual version in history.
@@ -1047,6 +1052,7 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
         const used = Object.keys(e.modelUsage || {});
         if (used.length === 1 && MODEL_ID.test(used[0])) replyModel = used[0];
         replyModel ||= model;
+        if (lastCall) context = require('./context-meter.cjs').valid({ used: lastCall, size: require('./context-meter.cjs').claudeWindow(replyModel, e.modelUsage) });
       }
       return progress;
     } else {
@@ -1113,7 +1119,9 @@ async function runCliTurn({ id, prompt, model, effort, cwd, allowEdits, signal, 
       }
       if (!streamed) emit(text);
       if (grokThinking) { think(grokThinking); grokThinking = ''; }
-      return { text, ...stats, ...(replyModel && { model: replyModel }), ...(session && sessionId && { session: sessionId }), ...(thought && { reasoning: thought.slice(0, 40000) }) };
+      // Codex writes its context numbers to its session file, so read them after the turn.
+      if (id === 'codex' && sessionId) context = require('./context-meter.cjs').codexContext(sessionId);
+      return { text, ...stats, ...(replyModel && { model: replyModel }), ...(session && sessionId && { session: sessionId }), ...(thought && { reasoning: thought.slice(0, 40000) }), ...(context && { context }) };
     }
   }).catch(error => {
     // Stops and timeouts can follow real edits. Report them with the failure.

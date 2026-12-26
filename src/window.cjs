@@ -74,7 +74,11 @@ async function createWindow(host, show = true, { hidden = false } = {}) {
   win.on('closed', () => clearInterval(colabIdle));
   win.on('focus', () => win.flashFrame(false));
   // The desktop (0.89): notification area, Start with Windows, Ctrl + Alt + M and zoom. Never for test windows.
-  const shell = show ? require('./desktop-shell.cjs').createShell({ electron: require('electron'), win, host, icon: path.join(__dirname, 'marks', mode + '.png'), send }) : null;
+  // The tray icon follows the theme, like the window's.
+  const desktop = require('./desktop-shell.cjs'), electron = require('electron');
+  const trayIcon = () => desktop.trayIconPath(resolveTheme(host.db?.prefs?.theme, electron.nativeTheme.shouldUseDarkColors), { packaged: electron.app.isPackaged, exe: process.execPath });
+  const shell = show ? desktop.createShell({ electron, win, host, icon: trayIcon, send }) : null;
+  if (shell) { const themed = () => shell.apply(); electron.nativeTheme.on('updated', themed); win.on('closed', () => electron.nativeTheme.removeListener('updated', themed)); }
   host.desktop = shell;
   // A frozen window goes in the crash log with how long it was stuck (0.80.1).
   if (show && host.dir) require('./crash-log.cjs').watchWindow({ win, dir: host.dir, version: require('../package.json').version });
@@ -190,6 +194,8 @@ async function createWindow(host, show = true, { hidden = false } = {}) {
         case 'copyMenu': return { value:await showCopyMenu(win,data,Menu) };
         // The desktop (0.89): whether Ctrl + Alt + M is Maxwell's, and zoom steps from the toolbar or Settings.
         case 'desktopStatus': return { value:{ ...(host.shell||{}), zoom:Math.round((host.db?.prefs?.zoom||1)*100) } };
+        // Quit Maxwell (0.90): Ctrl + Q or Ctrl + K, since closing the window keeps it running.
+        case 'quit': if (shell) shell.quit(); else win.close(); break;
         case 'zoom': return { value:shell?Math.round(shell.zoom(data===1?1:data===-1?-1:0)*100):100 };
         // Right-click menus (0.85): labels and keys in, the chosen key out.
         case 'menu': return { value:await showMenu(win,data,Menu) };
@@ -221,7 +227,7 @@ async function createWindow(host, show = true, { hidden = false } = {}) {
   });
   win.on('close', e => {
     // Kept in the notification area (0.89): hide; replies, schedules and Telegram keep running.
-    if (shell?.keepOpen()) { e.preventDefault(); win.hide(); return; }
+    if (shell?.keepOpen()) { e.preventDefault(); shell.hide(); return; }
     const count=host.workingCount??Number(!!host.active);
     if (!count) return;
     const result = dialog.showMessageBoxSync(win, {type:'question', buttons:['Keep working','Stop and close'],

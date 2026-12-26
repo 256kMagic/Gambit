@@ -992,3 +992,16 @@ test('Grok Build thinking (0.88) comes back as reasoning, block by block, only w
   const hidden = await runCli({ id: 'grok', prompt: 'p', cwd });
   assert.equal(hidden.reasoning, undefined);
 });
+
+test('Claude: the context meter is the last top-level message against the model\'s window (0.90)', async t => {
+  installMock(t, child => child.stdin.on('finish', () => {
+    child.send({ type: 'system', subtype: 'init', model: 'claude-opus-5-5', session_id: '11111111-2222-4333-8444-555555555555' });
+    child.send({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 5, cache_read_input_tokens: 9000, output_tokens: 10 }, content: [] } });
+    child.send({ type: 'assistant', parent_tool_use_id: 'sub', message: { model: 'claude-opus-5-5', usage: { input_tokens: 900000 }, content: [] } });
+    child.send({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 2, cache_creation_input_tokens: 1706, cache_read_input_tokens: 234377, output_tokens: 1833 }, content: [] } });
+    child.send({ type: 'result', subtype: 'success', result: 'done', usage: { input_tokens: 7, output_tokens: 1843 }, modelUsage: { 'claude-opus-5-5': { contextWindow: 1000000 } } });
+    child.finish();
+  }));
+  const reply = await runCli({ id: 'claude', cwd, prompt });
+  assert.deepEqual(reply.context, { used: 237918, size: 1000000 });
+});

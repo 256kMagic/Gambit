@@ -62,18 +62,22 @@ test('desktop shell: zoom steps, when a tray is needed, and starting hidden', ()
   assert.equal(shell.stepZoom(0.5, -1), 0.5);
   assert.equal(shell.stepZoom(1.75, 0), 1);
   assert.equal(shell.stepZoom(NaN, 1), 1.1);
-  assert.equal(shell.needsTray({}), false);
-  assert.equal(shell.needsTray({ trayMode: true }), true);
-  assert.equal(shell.needsTray({ startWithWindows: true }), true);
+  // 0.90: closing to the notification area is the default, as in the Claude and Codex apps.
+  assert.equal(shell.needsTray({}), true);
+  assert.equal(shell.needsTray({ closeToTray: false }), false);
+  assert.equal(shell.needsTray({ closeToTray: false, startWithWindows: true }), true);
   assert.equal(shell.startHidden(['maxwell.exe', '--hidden'], { startWithWindows: true }), true);
-  assert.equal(shell.startHidden(['maxwell.exe', '--hidden'], {}), false, 'no tray, so never hidden');
-  assert.equal(shell.startHidden(['maxwell.exe'], { trayMode: true }), false);
+  assert.equal(shell.startHidden(['maxwell.exe', '--hidden'], { closeToTray: false }), false, 'no tray, so never hidden');
+  assert.equal(shell.startHidden(['maxwell.exe'], {}), false);
 });
 
 test('desktop shell: the tray keeps Maxwell open on close, the shortcut opens a new chat, and zoom is saved', async () => {
   const sent = [], registered = new Map(), login = [];
   let trays = 0, zoomFactor = 1, closed = null, shown = 0;
-  class Tray { constructor() { trays++; } setToolTip() {} setContextMenu(m) { this.menu = m; } on() {} destroy() { trays--; } }
+  let tray;
+  class Tray { constructor(image, guid) { trays++; tray = this; this.image = image; this.guid = guid; this.events = {}; this.balloons = []; }
+    setToolTip(t) { this.tip = t; } setImage(i) { this.image = i; } on(e, f) { this.events[e] = f; } popUpContextMenu(m) { this.popped = m; }
+    displayBalloon(b) { this.balloons.push(b); } destroy() { trays--; } }
   const appEvents = {};
   const electron = {
     app: { isPackaged: true, setLoginItemSettings: o => login.push(o), on: (e, f) => { appEvents[e] = f; }, removeListener: e => { delete appEvents[e]; } },
@@ -86,9 +90,23 @@ test('desktop shell: the tray keeps Maxwell open on close, the shortcut opens a 
     on: (e, f) => { if (e === 'closed') closed = f; },
     webContents: { setZoomFactor: z => { zoomFactor = z; }, on: (e, f) => { handlers[e] = f; } }
   };
-  const host = { db: { prefs: { trayMode: true, zoom: 1.25 } }, saved: 0, save() { this.saved++; } };
+  const host = { db: { prefs: { zoom: 1.25 }, active: 'a', threads: [
+      { uuid: 'a', title: 'Open one', updated: 3 }, { uuid: 'b', title: 'Fix & ship', updated: 2 }, { uuid: 'c', title: 'Old', updated: 1, archived: true }] },
+    saved: 0, save() { this.saved++; }, busy: uuid => uuid === 'b' };
   const s = shell.createShell({ electron, win, host, icon: 'x.png', send: (k, v) => sent.push([k, v]) });
   assert.equal(trays, 1);
+  assert.equal(tray.image, 'x.png');
+  assert.equal(tray.guid, undefined, 'the fixed GUID only for the installed copy');
+  assert.equal(tray.tip, 'Maxwell · 1 reply running');
+  // Right-click: a fresh menu with the chats, New chat, settings and Quit.
+  tray.events['right-click']();
+  const labels = tray.popped.map(i => i.label || '—');
+  assert.deepEqual(labels, ['Working', 'Fix && ship', '—', 'Recent', 'Open one', '—', 'New chat', 'Open Maxwell', '—', 'Keep running when the window is closed', 'Start with Windows', '—', 'Quit Maxwell']);
+  tray.popped.find(i => i.label === 'Fix && ship').click();
+  assert.deepEqual(sent.at(-1), ['openChat', { uuid: 'b' }]);
+  assert.equal(shown, 1);
+  tray.events.click();
+  assert.equal(shown, 2);
   assert.equal(zoomFactor, 1.25);
   assert.equal(s.keepOpen(), true);
   appEvents['before-quit']();
@@ -98,7 +116,7 @@ test('desktop shell: the tray keeps Maxwell open on close, the shortcut opens a 
   assert.deepEqual(login.at(-1), { openAtLogin: false, args: ['--hidden'] });
   assert.deepEqual(host.shell, { quickKey: 'Ctrl + Alt + M', quickKeyTaken: false, tray: true });
   registered.get('Control+Alt+M')();
-  assert.equal(shown, 1);
+  assert.equal(shown, 3);
   assert.deepEqual(sent.at(-1), ['quickAsk', undefined]);
   let prevented = false;
   handlers['before-input-event']({ preventDefault: () => { prevented = true; } }, { type: 'keyDown', control: true, key: '=' });
@@ -108,16 +126,41 @@ test('desktop shell: the tray keeps Maxwell open on close, the shortcut opens a 
   assert.deepEqual(sent.at(-1), ['zoom', 150]);
   handlers['before-input-event']({ preventDefault() {} }, { type: 'keyDown', control: true, key: '0' });
   assert.equal(zoomFactor, 1);
-  host.db.prefs = { trayMode: false, quickKey: false, startWithWindows: false };
+  // The first close hides and says where Maxwell went, once.
+  let hidden = 0;
+  win.hide = () => hidden++;
+  s.hide(); s.hide();
+  assert.equal(hidden, 2);
+  assert.equal(tray.balloons.length, 1);
+  assert.match(tray.balloons[0].content, /right-click it and choose Quit Maxwell/);
+  assert.equal(host.db.prefs.trayTipShown, true);
+  // Turning Keep running off from the tray's menu.
+  tray.events['right-click']();
+  tray.popped.find(i => i.label === 'Keep running when the window is closed').click();
+  assert.equal(host.db.prefs.closeToTray, false);
+  assert.deepEqual(sent.at(-1), ['prefsChanged', { closeToTray: false }]);
+  assert.equal(trays, 0, 'no tray when closing quits');
+  host.db.prefs.closeToTray = true;
+  s.apply();
+  assert.equal(trays, 1);
+  host.db.prefs = { closeToTray: false, quickKey: false, startWithWindows: false };
   s.apply();
   assert.equal(trays, 0);
   assert.equal(registered.size, 0);
   assert.equal(s.keepOpen(), false);
-  host.db.prefs = { startWithWindows: true };
+  host.db.prefs = { closeToTray: false, startWithWindows: true };
   s.apply();
   assert.equal(trays, 1);
   assert.deepEqual(login.at(-1), { openAtLogin: true, args: ['--hidden'] });
   assert.equal(s.keepOpen(), false, 'only Keep running hides on close');
+  // Quit Maxwell from the menu closes the window for real.
+  let closes = 0;
+  win.close = () => { closes++; assert.equal(s.keepOpen(), false); };
+  host.db.prefs = {};
+  s.apply();
+  tray.events['right-click']();
+  tray.popped.find(i => i.label === 'Quit Maxwell').click();
+  assert.equal(closes, 1);
   closed();
   assert.equal(trays, 0);
   assert.equal(appEvents['before-quit'], undefined);
@@ -193,9 +236,9 @@ test('host: saved prompts and archive are saved, @ attaches a project file once,
   assert.equal(v.chat.archived, true);
   await assert.rejects(cmd('archive', { uuids: [], archived: true }), /Choose the chats/);
 
-  await cmd('prefs', { ...host.db.prefs, trayMode: true, startWithWindows: true, quickKey: false, zoom: 1.256 });
+  await cmd('prefs', { ...host.db.prefs, closeToTray: false, startWithWindows: true, quickKey: false, zoom: 1.256 });
   assert.equal(host.db.prefs.zoom, 1.26);
-  assert.equal(host.db.prefs.trayMode, true);
+  assert.equal(host.db.prefs.closeToTray, false);
   assert.equal(host.db.prefs.quickKey, false);
   await assert.rejects(cmd('prefs', { ...host.db.prefs, zoom: 3 }), /50% to 200%/);
   await host.save?.();

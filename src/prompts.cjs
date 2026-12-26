@@ -5,7 +5,7 @@
 // slash commands keep their names.
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const MAX = 100, MAX_TEXT = 8000;
-const RESERVED = new Set(['new', 'prompts', 'compare', 'swarm', 'plan', 'find', 'archive', 'help']);
+const RESERVED = new Set(['new', 'temp', 'prompts', 'compare', 'swarm', 'plan', 'find', 'archive', 'help']);
 function check(ok, message) { if (!ok) throw Error(message); }
 
 // Keep only well-formed entries, as a damaged profile could hold anything.

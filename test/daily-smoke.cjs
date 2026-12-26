@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(work,'src','notes.md'),'# Notes\nThe zebra parser rea
 fs.writeFileSync(path.join(work,'.env'),'SECRET=1\n');
 cli.listModels = async ({id}) => cli.fallbackModels(id).map((item,i)=>({...item,isDefault:id==='codex'&&i===0}));
 const prompts=[];
-cli.runCli = async options => { prompts.push(options.prompt); return { text: 'The zebra parser is fixed. Every zebra now has stripes.' }; };
+cli.runCli = async options => { prompts.push(options.prompt); return { text: 'The zebra parser is fixed. Every zebra now has stripes.', context: { used: 48098, size: 258400 } }; };
 async function smoke() {
   const host=new Host({dir:profile,vault:await require(path.join(src,'vault.cjs')).createVault({storage:safeStorage,dir:profile}),cli,api:{checkApi:async()=>({models:[]})},readMeters:async()=>({}),
     dialog:{directory:async()=>work,files:async()=>[]}});
@@ -144,6 +144,38 @@ async function smoke() {
   await run('composerMenu.act("promptFrom","Summarize the zebra parser")');
   await until('document.querySelector("#promptText")?.value==="Summarize the zebra parser"');
   await click('dismiss');
+  await until('!document.querySelector("#popup[open]")');
+
+  // 0.90: the context meter shows what the assistant reported after its reply.
+  await run('invoke("open",'+JSON.stringify(first)+')');
+  await until('state.chat.uuid==='+JSON.stringify(first));
+  await until('document.querySelector("#caption .contextMeter")');
+  assert.equal(await run('document.querySelector("#caption .contextMeter").textContent'),'Context 19% · 48k of 258k');
+  await shot('context-meter');
+  console.log('PASS · the context meter shows the assistant\'s reported context');
+
+  // 0.90: Ctrl + Shift + N opens a temporary chat; leaving it removes it; Keep this chat keeps it.
+  await run('document.querySelector("#stream").focus()');
+  await key('N',{modifiers:['control','shift']});
+  await until('state.chat.temporary&&document.querySelector(".notice.temporary")');
+  const temp=await run('state.chat.uuid');
+  await shot('temporary');
+  assert.equal(await run('[...document.querySelectorAll("#panelChats .panel-chat")].some(b=>b.dataset.arg==='+JSON.stringify(temp)+')'),false,'not in the Chats panel');
+  await run('invoke("open",'+JSON.stringify(first)+')');
+  await until('!state.list.some(t=>t.uuid==='+JSON.stringify(temp)+')');
+  await key('N',{modifiers:['control','shift']});
+  await until('state.chat.temporary');
+  await click('keepChat');
+  await until('!state.chat.temporary&&!document.querySelector(".notice.temporary")');
+  console.log('PASS · a temporary chat goes when you leave it, and Keep this chat keeps it');
+
+  // 0.90: Ctrl + / lists the keyboard shortcuts.
+  await run('document.querySelector("#stream").focus()');
+  await key('/',{modifiers:['control']});
+  await until('document.querySelector(".shortcutSheet")');
+  assert.match(await run('document.querySelector(".shortcutSheet").textContent'),/Ctrl \+ QQuit Maxwell/);
+  await click('dismiss');
+  console.log('PASS · Ctrl + / lists the keyboard shortcuts');
   assert.equal(prompts.length,1,'nothing else was sent');
   assert.deepEqual(errors,[]);
   console.log('PASS · no renderer errors');

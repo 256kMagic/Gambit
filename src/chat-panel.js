@@ -61,11 +61,11 @@ const chatPanel=(()=>{
   }
   function head(){
     return '<div class="panelTabs" role="tablist">'+
-      btn('panelTab','chat','Chats <small>'+state.list.filter(t=>!t.archived).length+'</small>',tab==='chats'?'selected':'','Chats','chats').replace('<button','<button role="tab" aria-selected="'+(tab==='chats')+'"')+
+      btn('panelTab','chat','Chats <small>'+state.list.filter(t=>!t.archived&&!t.temporary).length+'</small>',tab==='chats'?'selected':'','Chats','chats').replace('<button','<button role="tab" aria-selected="'+(tab==='chats')+'"')+
       btn('panelTab','hand','Assistants',tab==='assistants'?'selected':'','Assistants and shared context','assistants').replace('<button','<button role="tab" aria-selected="'+(tab==='assistants')+'"')+'</div>';
   }
   function chats(){
-    const list=groups(state.list.filter(t=>!t.archived)).map(g=>[...g,sort+':'+g[0]]);
+    const list=groups(state.list.filter(t=>!t.archived&&!t.temporary)).map(g=>[...g,sort+':'+g[0]]);
     const archived=state.list.filter(t=>t.archived).sort((a,b)=>b.updated-a.updated);
     if(archived.length)list.push(['Archived','',archived,ARCHIVED]);
     const sorts='<div class="panelSorts" role="group" aria-label="Sort chats">'+SORTS.map(([id,ico,label])=>btn('panelSort',ico,label,sort===id?'selected':'','Sort by '+label.toLowerCase(),id)).join('')+'</div>';

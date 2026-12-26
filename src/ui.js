@@ -112,11 +112,23 @@ function resize() {
     b.title=target||'Send message';
     b.setAttribute('aria-label',b.title);
   }
-  if(caption.dataset.target===target)return;
-  caption.dataset.target=target;
+  const meter=intent?'':contextMeter(state.chat);
+  if(caption.dataset.target===target+meter)return;
+  caption.dataset.target=target+meter;
   caption.innerHTML=intent?logo('google',15)+'<strong>'+target+'</strong>'+
     (automatic?'<span>· Uses account quota</span>':'')+'<span>·</span>'+btn('chatOnly','','Send as chat'):
-    icon('hand',14)+btn('preview','','Preview context')+'<span>·</span>Shift + Enter for a new line';
+    icon('hand',14)+btn('preview','','Preview context')+'<span>·</span>Shift + Enter for a new line'+meter;
+}
+// The context meter (0.90): how full the assistant's own context was after its last
+// reply here, from the numbers it reports (Codex, Claude Code, ACP agents that send them).
+const kTokens=n=>n>=1e6?(n/1e6).toFixed(n%1e6?1:0)+'M':Math.round(n/1000)+'k';
+function contextMeter(c){
+  const last=c.turns.at(-1),m=last?.context;
+  if(!m||last.id!==c.id||c.pending)return '';
+  const pct=Math.min(100,Math.round(100*m.used/m.size)),level=pct>=85?' full':pct>=60?' high':'';
+  const info=metalabel(c.id)+'’s context after its last reply: '+m.used.toLocaleString()+' of '+m.size.toLocaleString()+' tokens ('+pct+'%). '+
+    (pct>=85?'It is nearly full: the assistant may compact it on its own, or start a new chat or use Summarize earlier turns in Ctrl + K.':'It grows with each message and the files and tool results the assistant reads.');
+  return '<span>·</span><span class="contextMeter'+level+'" role="img" title="'+esc(info)+'" aria-label="'+esc(info)+'"><i style="--pct:'+pct+'%"></i>Context '+pct+'% · '+kTokens(m.used)+' of '+kTokens(m.size)+'</span>';
 }
 function saveDraft() {
   clearTimeout(timer);
@@ -270,7 +282,7 @@ function chatHistory(){
     btn('openProjectQuick',p.pinned?'pin':p.web?'globe':'folder','<span class="ell">'+esc(p.name)+'</span>',
       'quickProject','Open project · '+p.name,p.key)).join(''):'';
   replaceChoices($('#chats'),marks()+shortcuts+'<div class="eyebrow">Conversations</div>'+
-    btn('showChats','chat','All chats <small>'+state.list.filter(t=>!t.archived).length+'</small>','showChats','Show your chats in the right panel'));
+    btn('showChats','chat','All chats <small>'+state.list.filter(t=>!t.archived&&!t.temporary).length+'</small>','showChats','Show your chats in the right panel'));
 }
 // The sidebar shows the everyday places. The rest sit behind More, which
 // stays open or closed as you left it, and Ctrl K finds every one of them.
@@ -295,7 +307,7 @@ function sidebar() {
 }
 function topbar() {
   $('#thread-title').innerHTML=mini('side','panel','Toggle history')+btn('menu','', '<b class="ell">'+esc(state.chat.title)+'</b>'+icon('down',14),'title','Chat actions');
-  $('#win').innerHTML=mini('guide','info','How handoffs work')+mini('inspect','inspect','Toggle assistant panel')+'<span class="sep"></span>'+mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close','Close Maxwell');
+  $('#win').innerHTML=mini('guide','info','How handoffs work')+mini('inspect','inspect','Toggle assistant panel')+'<span class="sep"></span>'+mini('minimize','small','Minimize')+mini('maximize','max','Maximize or restore')+mini('close','close',state.prefs?.closeToTray!==false?'Close · Maxwell keeps running in the notification area (Ctrl + Q quits)':'Close Maxwell');
 }
 function bar(value) {
   return '<span class="bar"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></span>';
@@ -496,6 +508,8 @@ function notices() {
   const c=state.chat,u=state.usage[c.id],alt=pickAlternative(),last=c.turns.at(-1);
   const action=alt?btn('switch','hand','Switch to '+metalabel(alt),'','',alt):btn('choose','hand','Switch');
   let html='';
+  // Temporary chat (0.90): say so while it is open, with a way to keep it.
+  if(c.temporary)html+='<div class="notice temporary">'+icon('clock',14)+'<span>Temporary chat. It is not listed or searched, and it is deleted when you leave it or quit. The assistant\'s own app may still keep its session.</span>'+btn('keepChat','check','Keep this chat','','Turn it into an ordinary chat')+'</div>';
   if(!state.running) {
     if(c.failure && (!c.failedProvider || c.failedProvider===c.id)) {
       const legacy='Antigravity did not finish. Check agy in a terminal and verify usage before retrying.';
@@ -1112,7 +1126,7 @@ function preferences() {
     <label>Local model context window (tokens)<input id="localContext" type="number" min="2048" max="262144" step="1024" value="${p.localContext||8192}"></label>
     <p>Local servers often run a small context window and silently drop the start of a longer prompt. Maxwell sizes handoffs to local models to fit, leaving room for the reply. Match the window your server uses, such as Ollama’s num_ctx.</p>
     <label>Warn when usage reaches (%)<input type="number" id="threshold" min="1" max="100" value="${p.threshold}"></label>
-    <label class="toggle"><input id="logs" type="checkbox" ${p.readLogs?'checked':''}> Read recent Codex and Claude usage from this PC</label>
+    <label class="toggle"><input id="logs" type="checkbox" ${p.readLogs?'checked':''}> Read recent Codex, Claude and OpenCode usage from this PC</label>
     <p>Maxwell scans portions of recent session files for usage numbers and discards message text. Set daily budgets in Connections.</p>
     <label class="toggle"><input id="autoQuota" type="checkbox" ${p.autoQuota?'checked':''}> Refresh signed-in Codex and Antigravity limits every 10 minutes</label>
     <label>When an assistant reaches a limit, continue with</label><div class="fallbackRow">${[0,1,2].map(i=>'<select id="fallback'+i+'" aria-label="Fallback '+(i+1)+'"><option value="">'+(i?'Then nothing':'Nothing · show the error')+'</option>'+all.map(id=>'<option value="'+id+'"'+((p.fallback||[])[i]===id?' selected':'')+'>'+esc(metalabel(id))+'</option>').join('')+'</select>').join('')}</div>
@@ -1123,7 +1137,7 @@ function preferences() {
     <label class="toggle"><input id="reviewCommands" type="checkbox" ${p.reviewCommands===true?'checked':''}> Let Claude, Antigravity and API assistants request project commands, approved one at a time in chat (Project edits mode)</label>
     <label class="toggle"><input id="apiProjectTools" type="checkbox" ${p.apiProjectTools!==false?'checked':''}> Give API assistants project tools for the chat’s linked folder</label>
     <label class="toggle"><input id="showReasoning" type="checkbox" ${p.showReasoning===true?'checked':''}> Show a summary of the reasoning under replies: OpenAI, Claude, Grok and Gemini API, Codex, Claude Code, Grok Build, OpenCode, and Antigravity when it runs over ACP</label>
-    <label class="toggle"><input id="pdfDocuments" type="checkbox" ${p.pdfDocuments===true?'checked':''}> Send attached PDFs to OpenAI and Claude as documents, so they see pages, tables and pictures</label>
+    <label class="toggle"><input id="pdfDocuments" type="checkbox" ${p.pdfDocuments===true?'checked':''}> Send attached PDFs to OpenAI, Claude, Antigravity and OpenCode as documents, so they see pages, tables and pictures</label>
     <p>The reasoning summary stays collapsed under each reply and is never sent to other assistants. OpenAI may ask you to verify your organization first. PDFs as documents can cost more tokens than their text; up to 5 PDFs and 32 MB per message.</p>
     <p>OpenAI, Anthropic, Grok, Nyquest and local models can then list, read and search project files, and with Project edits change them, like the coding assistants. Files such as .env and keys are never shared. Turn this off to send only attached snapshots.</p>
     <p>Lets Claude Code and Antigravity run tests and checks through an inline Maxwell approval card instead of granting blanket Full access.</p>
@@ -1133,10 +1147,10 @@ function preferences() {
     <p id="ocrLanguageNote">OCR always reads English. A second language downloads its model once, the first time OCR uses it.</p>
     <p id="voiceModelNote">Both recognize speech on this PC and never save audio. Moonshine downloads its model once, the first time you use voice with it.</p>
     <label class="toggle"><input id="notifications" type="checkbox" ${p.notifications!==false?'checked':''}> Show a Windows notification when a reply finishes or needs approval while you are elsewhere</label>
-    <label class="toggle"><input id="trayMode" type="checkbox" ${p.trayMode===true?'checked':''}> Keep Maxwell running in the notification area when you close the window</label>
+    <label class="toggle"><input id="closeToTray" type="checkbox" ${p.closeToTray!==false?'checked':''}> Keep Maxwell running in the notification area when you close the window</label>
     <label class="toggle"><input id="startWithWindows" type="checkbox" ${p.startWithWindows===true?'checked':''}> Start Maxwell in the notification area when you sign in to Windows</label>
     <label class="toggle"><input id="quickKey" type="checkbox" ${p.quickKey!==false?'checked':''}> Ctrl + Alt + M opens Maxwell on a new message from any app</label>
-    <p id="desktopNote">In the notification area, replies, schedules and Telegram keep running after you close the window. Right-click the Maxwell icon there to quit. Zoom is <span id="zoomNow">${Math.round((p.zoom||1)*100)}%</span>: Ctrl + plus, Ctrl + minus, Ctrl + 0 to reset, or Ctrl + mouse wheel.</p>
+    <p id="desktopNote">Like the Claude and Codex apps, closing the window leaves Maxwell running in the notification area, so replies, schedules and Telegram carry on. Click the Maxwell icon there to open it again. To exit, right-click the icon → Quit Maxwell, or press Ctrl + Q. With this off, closing the window quits. Zoom is <span id="zoomNow">${Math.round((p.zoom||1)*100)}%</span>: Ctrl + plus, Ctrl + minus, Ctrl + 0 to reset, or Ctrl + mouse wheel.</p>
     <label class="toggle"><input id="checkpoints" type="checkbox" ${p.checkpoints!==false?'checked':''}> Save an undo snapshot before agents edit a project</label>
     <label class="toggle"><input id="toolBridge" type="checkbox" ${p.toolBridge!==false?'checked':''}> Give Codex and Claude Code reviewed tools directly (up to 50 calls per reply, no restarts)</label>
     <label>Open links in<select id="linkTarget"><option value="ask" ${(p.linkTarget||'ask')==='ask'?'selected':''}>Ask each time</option><option value="gambit" ${(p.linkTarget||'ask')==='gambit'?'selected':''}>The Maxwell viewer</option><option value="browser" ${(p.linkTarget||'ask')==='browser'?'selected':''}>My default browser</option></select></label>
@@ -1148,6 +1162,15 @@ function preferences() {
   voiceModelNote();
   ocrLanguageOptions();
   desktopNote();
+}
+// Keyboard shortcuts (0.90): Ctrl + / or Ctrl + K → Keyboard shortcuts.
+const SHORTCUTS=[
+  ['Chats',[['Ctrl + N','New chat'],['Ctrl + Shift + N','New temporary chat'],['Ctrl + Tab · Ctrl + Shift + Tab','Next or previous tab'],['Ctrl + 1 … 9','Go to a tab'],['Ctrl + W','Close the tab'],['Ctrl + F','Find in this chat'],['Ctrl + K','Search chats and run commands']]],
+  ['Message box',[['Enter · Shift + Enter','Send · new line'],['/','Saved prompts and commands'],['@','Attach a project file'],['Ctrl + Shift + Space','Voice input']]],
+  ['Open',[['Ctrl + P','Projects'],['Ctrl + O','Files'],['Ctrl + G','Swarm'],['Ctrl + J','Tool library'],['Ctrl + Shift + M','Plugins & MCP'],['Ctrl + Shift + B','Browser'],['Ctrl + `','PowerShell'],['Ctrl + /','This list']]],
+  ['Window',[['Ctrl + plus · Ctrl + minus · Ctrl + 0','Zoom in, out, reset'],['Ctrl + Alt + M','Open Maxwell on a new message, from any app'],['Ctrl + Q','Quit Maxwell']]]];
+function shortcutsSheet(){
+  modal('Keyboard shortcuts','<div class="shortcutSheet">'+SHORTCUTS.map(([group,rows])=>'<section><h3>'+esc(group)+'</h3><dl>'+rows.map(([k,v])=>'<dt>'+k.split(' · ').map(x=>'<kbd>'+esc(x)+'</kbd>').join(' ')+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl></section>').join('')+'</div>',btn('dismiss','','Done','primary'),true);
 }
 // Settings (0.89): say when another app already uses Ctrl + Alt + M.
 async function desktopNote(){
@@ -1328,7 +1351,7 @@ async function openBrowserProject(key){
 }
 const planningBusy = () => typeof isPlanning === 'function' ? isPlanning() : false;
 async function act(op,arg='') {
-  if(['minimize','maximize','close'].includes(op)) { if(op==='close')await saveDraft(); return call(op); }
+  if(['minimize','maximize','close','quit'].includes(op)) { if(op==='close'||op==='quit')await saveDraft(); return call(op); }
   if(webId==='generation')return geminiControl(op,arg);
   if(op.startsWith('site') || op==='allowSave' || op==='browser' || op==='openChatGPT')
     return browserWorkspace.action(op,arg);
@@ -1385,7 +1408,7 @@ async function act(op,arg='') {
   const appWide=['palette','paletteGo','prefs','savePrefs','themes','saveTheme','sampleTheme','updates','updateCheck','updateSave','updateDownload','updateFolder','updateInstall','updateNow','whatsNew',
     'dismissUpdated','telegram','telegramFind','telegramPick','telegramTest','telegramSave','inbox','inboxRead','usage','spending','spendSave',
     'diagnostics','copyDiagnostics','clearDiagnostics','oldProfileRemove','oldProfileRemoveNow','liveChecks','liveCheck','liveChecksCopy','liveCheckRun','liveChecksAll','gather','gatherScan','gatherGo','gatherImports','gatherShortcuts','gatherShortcutsNow','gatherRestore','gatherCleanAll','gatherCleanNone','gatherClean','gatherCleanBack','gatherCleanupNow','panelTab','panelSort','panelFold','panelPick','panelPickOne','panelPickGroup','panelPickAll','panelPickNone','panelDelete','panelDeleteNow','panelArchive','showChats','maxwellFolder','maxwellShared','sharedReview','sharedUse','sharedOff','guide','schedules','scheduleNew','scheduleEdit','scheduleSave','scheduleOpen','scheduleDelete',
-    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory','prompts','promptNew','promptEdit','promptSave','promptDelete','promptFrom','promptUse','archiveChat','unarchiveChat','find','zoomIn','zoomOut','zoomReset'];
+    'scheduleDeleteConfirm','copyReply','search','match','chatList','menu','export','connect','previewOpen','previewReload','previewShot','voice','voiceModelRemove','ocrLanguagesRemove','memory','rememberReply','saveMemory','prompts','promptNew','promptEdit','promptSave','promptDelete','promptFrom','promptUse','archiveChat','unarchiveChat','find','zoomIn','zoomOut','zoomReset','keepChat','shortcuts'];
   if(sending||preparing)throw Error('Wait a moment while the message is sent.');
   if(swarmHere()&&[...waits,'send','confirm','queueSend','interrupt','retry'].includes(op))throw Error('This chat is running a swarm. Open another chat to keep working, or stop the swarm.');
   if(state.running&&parallel&&waits.includes(op))throw Error('Finish or stop this reply first. Use Stop & send to change direction.');
@@ -1466,6 +1489,9 @@ async function act(op,arg='') {
       await call('copy',p.prompt);say('Copied to the clipboard'+(p.skipped||p.compacted?' with excerpts':''));break;
     }
     case 'new':case 'newTab': return change('new',{},true);
+    case 'newTemporary': return change('new',{temporary:true},true);
+    case 'shortcuts': return shortcutsSheet();
+    case 'keepChat': await change('keepChat',{}); return say('Kept. It is in your chat list now.');
     // 0.89: saved prompts, archive, find and zoom.
     case 'prompts':case 'promptNew':case 'promptEdit':case 'promptSave':case 'promptDelete':case 'promptFrom':case 'promptUse': return composerMenu.act(op,arg);
     case 'archiveChat':case 'unarchiveChat':{
@@ -1524,7 +1550,7 @@ async function act(op,arg='') {
     }
     case 'compactChat': return compactChat(arg);
     case 'compactClear': await change('compactClear',{uuid:arg}); return say('Summary removed. Handoffs send excerpts again.');
-    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,spellcheck:$('#spellcheck').checked,trayMode:$('#trayMode').checked,startWithWindows:$('#startWithWindows').checked,quickKey:$('#quickKey').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
+    case 'savePrefs': return change('prefs',{threshold:Number($('#threshold').value),theme:$('#theme').value,contextCap:Number($('#contextCap').value),readLogs:$('#logs').checked,autoQuota:$('#autoQuota').checked,autoWebMedia:$('#autoWebMedia').checked,reviewCommands:$('#reviewCommands').checked,nativeSessions:$('#nativeSessions').checked,checkpoints:$('#checkpoints').checked,toolBridge:$('#toolBridge').checked,linkTarget:$('#linkTarget').value,notifications:$('#notifications').checked,apiProjectTools:$('#apiProjectTools').checked,showReasoning:$('#showReasoning').checked,pdfDocuments:$('#pdfDocuments').checked,spellcheck:$('#spellcheck').checked,closeToTray:$('#closeToTray').checked,startWithWindows:$('#startWithWindows').checked,quickKey:$('#quickKey').checked,voiceEngine:$('#voiceEngine').value,...($('#ocrLanguage')?.dataset.loaded&&{ocrLanguage:$('#ocrLanguage').value}),localContext:Number($('#localContext').value),fallback:[...new Set([0,1,2].map(i=>$('#fallback'+i).value).filter(Boolean))]});
     case 'usage': return usage();
     case 'spending': return spendUI.panel();
     case 'worktree': return branchUI.open();
@@ -1981,6 +2007,7 @@ document.addEventListener('keydown',e=>{
     }
   }
   if(e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();findBar.open();return;}
+  if(e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='q'){e.preventDefault();invoke('quit');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='p'){e.preventDefault();invoke('projects');return;}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='b'){e.preventDefault();invoke('sites');return;}
   if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();invoke('extensions');return;}
@@ -1989,6 +2016,8 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='g'){e.preventDefault();invoke('swarm');return;}
   if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();invoke('library');return;}
   if(e.ctrlKey&&!e.shiftKey&&e.code==='Backquote'){e.preventDefault();invoke('powershell');return;}
+  if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='n'){e.preventDefault();invoke('newTemporary');return;}
+  if(e.ctrlKey&&!e.shiftKey&&!e.altKey&&(e.key==='/'||e.code==='Slash')){e.preventDefault();invoke('shortcuts');return;}
   if(e.ctrlKey&&['k','n'].includes(e.key.toLowerCase())){e.preventDefault();invoke(e.key.toLowerCase()==='k'?'palette':'new');}
   if(e.target===box&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();invoke(state?.running&&!state.exclusive&&!swarmHere()?'queueSend':'send');}
 });
@@ -2068,9 +2097,19 @@ window.relay.onEvent((key,value)=>{
     return;
   }
   // The global shortcut or the notification area's New chat (0.89).
-  if(key==='quickAsk'&&state){
-    const c=state.chat;
-    Promise.resolve(c.turns.length||c.pending?invoke('new'):null).then(()=>box.focus());
+  // A jump list task (0.90) can arrive before the first view: wait for it.
+  if(key==='quickAsk'){
+    const go=()=>{
+      if(!state)return setTimeout(go,200);
+      const c=state.chat;
+      Promise.resolve(value?.temporary?invoke('newTemporary'):c.turns.length||c.pending?invoke('new'):null).then(()=>box.focus());
+    };
+    go();
+    return;
+  }
+  // A setting changed from the tray icon's menu (0.90).
+  if(key==='prefsChanged'&&state&&value&&typeof value==='object'){
+    for(const [k,v] of Object.entries(value))if(['closeToTray','startWithWindows'].includes(k)&&typeof v==='boolean'){state.prefs[k]=v;const box=document.getElementById(k);if(box)box.checked=v;}
     return;
   }
   if(key==='zoom'){say('Zoom '+value+'%');const z=document.getElementById('zoomNow');if(z)z.textContent=value+'%';return;}

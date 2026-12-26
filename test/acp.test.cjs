@@ -371,3 +371,24 @@ test('thought chunks come back as reasoning only when asked, a paragraph per mes
   const hidden = await runCli({ id: 'antigravity', prompt: 'x', cwd, accessLevel: 'edit', allowEdits: true, approveCommand: async () => true });
   assert.equal(hidden.reasoning, undefined);
 });
+
+// 0.90 · PDFs as embedded resources, and the context meter from usage_update.
+test('PDFs go as embedded resources, and usage_update gives the context meter', async t => {
+  const pdf = Buffer.from('%PDF-1.4\nfixture\n%%EOF\n').toString('base64');
+  const file = path.join(cwd, 'report.pdf');
+  let blocks;
+  installAgent(t, async (prompt, api, all) => {
+    blocks = all;
+    api.update({ sessionUpdate: 'usage_update', used: 0, size: 1048576 });
+    api.update({ sessionUpdate: 'usage_update', used: 12453, size: 1048576, _meta: { antigravity: { turnUsage: { totalTokens: 12453 } } } });
+    api.say('PELICAN 42');
+    return { stopReason: 'end_turn' };
+  });
+  const reply = await runCli({ id: 'antigravity', prompt: 'Read it', cwd, accessLevel: 'read', chatAccess: 'project', documents: [{ name: 'report.pdf', mime: 'application/pdf', data: pdf, path: file }] });
+  assert.equal(reply.text, 'PELICAN 42');
+  assert.deepEqual(reply.context, { used: 12453, size: 1048576 });
+  assert.deepEqual(blocks[0], { type: 'resource', resource: { uri: require('node:url').pathToFileURL(file).href, mimeType: 'application/pdf', blob: pdf } });
+  assert.equal(blocks.at(-1).type, 'text');
+  await assert.rejects(runCli({ id: 'opencode', prompt: 'x', cwd, chatAccess: 'project', approveCommand: async () => true, documents: [{ name: 'a.txt', mime: 'application/pdf', data: pdf }] }), /could not be prepared/);
+  await assert.rejects(runCli({ id: 'opencode', prompt: 'x', cwd, chatAccess: 'project', approveCommand: async () => true, documents: Array(6).fill({ name: 'a.pdf', mime: 'application/pdf', data: pdf }) }), /up to 5/);
+});

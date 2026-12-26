@@ -551,3 +551,17 @@ pre.codeFile code{font:inherit;white-space:inherit}
 ::highlight(maxwell-find){background:#ffe36e;color:#000}
 ::highlight(maxwell-find-current){background:#ff9b3d;color:#000}
 .panelArchived .panelGroupHead{color:var(--muted)}
+/* 0.90: temporary chat notice and the keyboard shortcuts sheet. */
+.notice.temporary{display:flex;align-items:center;gap:8px;border-style:dashed}
+.notice.temporary>span{flex:1}
+.shortcutSheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 24px}
+.shortcutSheet h3{margin:8px 0 4px;font-size:13px;color:var(--muted);font-weight:650}
+.shortcutSheet dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;align-items:baseline}
+.shortcutSheet dt{white-space:nowrap}
+.shortcutSheet dd{margin:0}
+kbd{display:inline-block;padding:1px 6px;border:1px solid var(--edge);border-bottom-width:2px;border-radius:5px;background:var(--well);font:12px/1.4 'Segoe UI',sans-serif}
+.contextMeter{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums}
+.contextMeter i{width:36px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--accent2) var(--pct),var(--track) var(--pct))}
+.contextMeter.high i{background:linear-gradient(90deg,var(--warn) var(--pct),var(--track) var(--pct))}
+.contextMeter.full{color:var(--bad)}
+.contextMeter.full i{background:linear-gradient(90deg,var(--bad) var(--pct),var(--track) var(--pct))}

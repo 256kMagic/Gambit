@@ -71,6 +71,7 @@ Right-click almost anything for what you can do with it. Nothing is sent until y
 | Command | What it does |
 |---|---|
 | **/new** | A new chat. |
+| **/temp** | A [temporary chat](#find-zoom-and-the-desktop) (0.90). |
 | **/prompts** | Add, edit or delete saved prompts. |
 | **/compare** · **/swarm** | Compare assistants, or give one message to a team. |
 | **/plan** | Plan mode on or off, for assistants that have it. |
@@ -86,11 +87,23 @@ Right-click almost anything for what you can do with it. Nothing is sent until y
 
 **Zoom.** **Ctrl + plus** and **Ctrl + minus** make everything larger or smaller (50% to 200%), **Ctrl + 0** goes back to 100%, and so does **Ctrl + mouse wheel**. Maxwell remembers the zoom.
 
-**Keep Maxwell running.** In **Settings**:
+**Maxwell keeps running (0.90).** Like the Claude and Codex apps, closing the window does not exit Maxwell: it keeps running as a small Maxwell icon in the notification area (beside the clock; Windows may put it under the **^** overflow at first, and you can drag it out), so replies, [scheduled tasks](#scheduled-tasks) and [Telegram](#approve-from-telegram) carry on. The first time, a notice says where it went.
 
-- **Keep Maxwell running in the notification area when you close the window**: closing hides the window, and replies, [scheduled tasks](#scheduled-tasks) and [Telegram](#approve-from-telegram) keep running. Click the Maxwell icon in the notification area to open it again, or right-click it for **New chat** and **Quit Maxwell**. Updates still close and reopen Maxwell.
-- **Start Maxwell in the notification area when you sign in to Windows** (installed copy only).
-- **Ctrl + Alt + M opens Maxwell on a new message from any app** (on by default). If another app already uses that shortcut, Settings says so and Maxwell leaves it alone.
+| On the Maxwell icon | What happens |
+|---|---|
+| **Click** | Opens Maxwell. |
+| **Hover** | Says how many replies are running and approvals waiting. |
+| **Right-click** | Chats that **need you** (an approval), are **working**, are **unread**, and five **recent** ones (click one to open it), then **New chat**, **Open Maxwell**, **Keep running when the window is closed**, **Start with Windows** and **Quit Maxwell**. |
+
+To exit Maxwell, right-click the icon → **Quit Maxwell**, press **Ctrl + Q**, or **Ctrl + K** → *Quit Maxwell*. If a reply is still running, Maxwell asks first. Updates and Windows signing out still close it. To have closing the window quit Maxwell instead, as before 0.90, turn off **Settings → Keep Maxwell running in the notification area when you close the window** (or the same item on the icon's menu).
+
+Also in **Settings**: **Start Maxwell in the notification area when you sign in to Windows** (installed copy only), and **Ctrl + Alt + M opens Maxwell on a new message from any app** (on by default; if another app already uses that shortcut, Settings says so and Maxwell leaves it alone). Right-click Maxwell on the taskbar for **New chat** and **New temporary chat**.
+
+**Temporary chats (0.90).** **Ctrl + Shift + N**, **/temp**, **Ctrl + K** → *New temporary chat* or the taskbar's jump list opens a chat that is not listed in Chats, the tray or Ctrl + K, never searched, and deleted as soon as you open another chat or quit Maxwell (a reply still running finishes first). **Keep this chat** on its notice turns it into an ordinary chat. The assistant's own app may still keep its side of the session, as it does for any chat.
+
+**Context meter (0.90).** After a reply, the line under the message box shows how full the assistant's own context is, such as *Context 19% · 48k of 258k*, when the assistant reports it: Codex (from its session file, as the Codex app shows), Claude Code, and Antigravity and OpenCode over ACP. It turns amber from 60% and red from 85%; when it is nearly full, start a new chat or use **Summarize earlier turns** in Ctrl + K. Other assistants show no meter.
+
+**Keyboard shortcuts.** **Ctrl + /** lists them all.
 
 ### Spelling and Rewrite selection
 
@@ -220,7 +233,7 @@ Click the access level beside the message box and enter **Check after edits**, s
 
 ### API assistants
 
-**Reasoning, PDFs and pictures (0.55).** In **Settings**, *Show a summary of the reasoning* puts a collapsed **Reasoning summary** above OpenAI, Claude and Grok API replies; it is never sent to other assistants. *Send attached PDFs to OpenAI and Claude as documents* lets them read the pages themselves instead of the extracted text. In the **Tool library**, **Image generation** (OpenAI) and **Grok Imagine picture** draw a picture for the next message and save it in Downloads, and Grok gets **Web search**. See [shared chat tools](../API-TOOLS.md).
+**Reasoning, PDFs and pictures (0.55).** In **Settings**, *Show a summary of the reasoning* puts a collapsed **Reasoning summary** above OpenAI, Claude and Grok API replies; it is never sent to other assistants. *Send attached PDFs … as documents* lets OpenAI and Claude, and since 0.90 Antigravity and OpenCode (as ACP embedded resources), read the pages themselves instead of the extracted text. In the **Tool library**, **Image generation** (OpenAI) and **Grok Imagine picture** draw a picture for the next message and save it in Downloads, and Grok gets **Web search**. See [shared chat tools](../API-TOOLS.md).
 
 OpenAI, Anthropic, Grok, Nyquest and local models use Maxwell’s project tools for the chat’s linked folder, or its branch folder when the chat [works on a branch](#work-on-a-branch). They have no shell of their own, so **Full access** works like **Project edits** for them.
 

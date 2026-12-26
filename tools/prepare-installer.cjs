@@ -69,6 +69,7 @@ const extra = {
   '0.87.0': 'Maxwell follows your desktop apps, and Select deletes many chats at once. ',
   '0.88.0': 'Branch and reasoning summaries for every coding assistant. ',
   '0.89.0': 'Saved prompts, @ files, find, zoom, archive and the notification area. ',
+  '0.90.0': 'Maxwell keeps running in the notification area, with temporary chats and a context meter. ',
   '0.79.0': 'The Maxwell folder, with shared context for every assistant. ',
   '0.78.0': 'Updates come from the current Maxwell repository. ',
   '0.77.0': 'Codex can edit projects again on Windows, and Easy Swarm checks itself. ',
